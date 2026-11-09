@@ -1,0 +1,3321 @@
+{
+  "_generated": "2026-09-21",
+  "_source": "https://matbao.in/sitemap.xml",
+  "_note": "301 tu URL cu sang URL hien tai. Da loai cac slug trung voi trang top-level.",
+  "_reserved_excluded": [
+    "articles",
+    "dsmbi",
+    "gui-yeu-cau-ho-tro",
+    "hoa-don-dien-tu",
+    "huong-dan-su-dung",
+    "thong-tin-api",
+    "tra-cuu-chung-thu-so",
+    "tra-cuu-hoa-don"
+  ],
+  "_from_sitemap": 660,
+  "_from_manual_map": 0,
+  "_manual_not_yet_approved": 26,
+  "_count": 660,
+  "redirects": [
+    {
+      "source": "/10-diem-moi-nghi-dinh-70-2025-ve-hoa-don-dien-tu",
+      "destination": "/articles/10-diem-moi-nghi-dinh-70-2025-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/3-buoc-dang-ky-hoc-chung-chi-cima-va-thong-tin-quan-trong-ban-can-biet",
+      "destination": "/articles/3-buoc-dang-ky-hoc-chung-chi-cima-va-thong-tin-quan-trong-ban-can-biet",
+      "permanent": true
+    },
+    {
+      "source": "/3-buoc-don-gian-de-quan-ly-hoa-don-dien-tu-hieu-qua",
+      "destination": "/articles/3-buoc-don-gian-de-quan-ly-hoa-don-dien-tu-hieu-qua",
+      "permanent": true
+    },
+    {
+      "source": "/3-buoc-quy-trinh-khoi-tao-hoa-don-dien-tu-tu-may-tinh-tien-nhanh-chong",
+      "destination": "/articles/3-buoc-quy-trinh-khoi-tao-hoa-don-dien-tu-tu-may-tinh-tien-nhanh-chong",
+      "permanent": true
+    },
+    {
+      "source": "/3-cach-tra-cuu-mst-ca-nhan-va-doanh-nghiep-su-khac-biet-giua-2-loai-mst",
+      "destination": "/articles/3-cach-tra-cuu-mst-ca-nhan-va-doanh-nghiep-su-khac-biet-giua-2-loai-mst",
+      "permanent": true
+    },
+    {
+      "source": "/3-mau-cach-viet-don-xin-viec-nganh-ke-toan-chuyen-nghiep-an-tuong",
+      "destination": "/articles/3-mau-cach-viet-don-xin-viec-nganh-ke-toan-chuyen-nghiep-an-tuong",
+      "permanent": true
+    },
+    {
+      "source": "/3-rui-ro-giao-ket-hop-dong-dien-tu-nguy-hiem-nhat-va-cach-phong-tranh-hieu-qua",
+      "destination": "/articles/3-rui-ro-giao-ket-hop-dong-dien-tu-nguy-hiem-nhat-va-cach-phong-tranh-hieu-qua",
+      "permanent": true
+    },
+    {
+      "source": "/4-cach-tim-nguon-hang-si-uy-tin-gia-tan-xuong-tai-viet-nam",
+      "destination": "/articles/4-cach-tim-nguon-hang-si-uy-tin-gia-tan-xuong-tai-viet-nam",
+      "permanent": true
+    },
+    {
+      "source": "/4-giai-phap-tiet-kiem-chi-phi-cho-doanh-nghiep",
+      "destination": "/articles/4-giai-phap-tiet-kiem-chi-phi-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/4-loai-hinh-doanh-nghiep-pho-bien-so-sanh-cac-loai-hinh-doanh-nghiep",
+      "destination": "/articles/4-loai-hinh-doanh-nghiep-pho-bien-so-sanh-cac-loai-hinh-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/4-thong-tin-quan-trong-khi-su-dung-hoa-don-ke-toan-vien-can-phai-biet",
+      "destination": "/articles/4-thong-tin-quan-trong-khi-su-dung-hoa-don-ke-toan-vien-can-phai-biet",
+      "permanent": true
+    },
+    {
+      "source": "/4-tieu-chi-kiem-tra-hoa-on-ien-tu-ieu-chinh-chuan-thue",
+      "destination": "/articles/4-tieu-chi-kiem-tra-hoa-on-ien-tu-ieu-chinh-chuan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/5-fag-ve-hoa-don-dien-tu-chu-doanh-nghiep-can-quan-tam",
+      "destination": "/articles/5-fag-ve-hoa-don-dien-tu-chu-doanh-nghiep-can-quan-tam",
+      "permanent": true
+    },
+    {
+      "source": "/5-giai-phap-giup-doanh-nghiep-tiet-kiem-chi-phi-van-hanh",
+      "destination": "/articles/5-giai-phap-giup-doanh-nghiep-tiet-kiem-chi-phi-van-hanh",
+      "permanent": true
+    },
+    {
+      "source": "/5-ham-toan-hoc-thong-dung-ke-toan-can-phai-biet-vi-du-cu-the",
+      "destination": "/articles/5-ham-toan-hoc-thong-dung-ke-toan-can-phai-biet-vi-du-cu-the",
+      "permanent": true
+    },
+    {
+      "source": "/5-quy-dinh-moi-ve-hoa-don-dien-tu-tu-ngay-01-11-2021-ma-ke-toan-can-luu-y",
+      "destination": "/articles/5-quy-dinh-moi-ve-hoa-don-dien-tu-tu-ngay-01-11-2021-ma-ke-toan-can-luu-y",
+      "permanent": true
+    },
+    {
+      "source": "/5-thong-tu-moi-nhat-ma-moi-ke-toan-vien-can-nam",
+      "destination": "/articles/5-thong-tu-moi-nhat-ma-moi-ke-toan-vien-can-nam",
+      "permanent": true
+    },
+    {
+      "source": "/6-cach-nhanh-nhat-de-xuong-dong-trong-excel-cho-ke-toan-vien",
+      "destination": "/articles/6-cach-nhanh-nhat-de-xuong-dong-trong-excel-cho-ke-toan-vien",
+      "permanent": true
+    },
+    {
+      "source": "/6-dieu-lam-lang-phi-thoi-gian-cua-doanh-nghiep",
+      "destination": "/articles/6-dieu-lam-lang-phi-thoi-gian-cua-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/8-dang-chu-ky-so-benh-vien-ma-ban-can-biet",
+      "destination": "/articles/8-dang-chu-ky-so-benh-vien-ma-ban-can-biet",
+      "permanent": true
+    },
+    {
+      "source": "/9-buoc-ca-nhan-tu-quyet-toan-thue-thu-nhap-ca-nhan-online-2022",
+      "destination": "/articles/9-buoc-ca-nhan-tu-quyet-toan-thue-thu-nhap-ca-nhan-online-2022",
+      "permanent": true
+    },
+    {
+      "source": "/account-payable-la-gi-so-sanh-account-payable-va-account-receivable",
+      "destination": "/articles/account-payable-la-gi-so-sanh-account-payable-va-account-receivable",
+      "permanent": true
+    },
+    {
+      "source": "/account-receivable-la-gicach-ke-toan-quan-ly-ar-nhu-the-nao",
+      "destination": "/articles/account-receivable-la-gicach-ke-toan-quan-ly-ar-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/ai-hoa-don-dien-tu-trong-ke-toan",
+      "destination": "/articles/ai-hoa-don-dien-tu-trong-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/ai-kiem-soat-gian-lan-hoa-don-dien-tu-bao-ve-tai-chinh-doanh-nghiep",
+      "destination": "/articles/ai-kiem-soat-gian-lan-hoa-don-dien-tu-bao-ve-tai-chinh-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/ai-phan-tich-du-lieu-tai-chinh-toi-uu-hoa-bao-cao",
+      "destination": "/articles/ai-phan-tich-du-lieu-tai-chinh-toi-uu-hoa-bao-cao",
+      "permanent": true
+    },
+    {
+      "source": "/ap-dung-hoa-don-dien-tu-doanh-nghiep-dung-de-nuoc-den-chan-moi-nhay",
+      "destination": "/articles/ap-dung-hoa-don-dien-tu-doanh-nghiep-dung-de-nuoc-den-chan-moi-nhay",
+      "permanent": true
+    },
+    {
+      "source": "/ap-dung-hoa-don-dien-tu-phu-song-khap-57-tinh-theo-qd-206",
+      "destination": "/articles/ap-dung-hoa-don-dien-tu-phu-song-khap-57-tinh-theo-qd-206",
+      "permanent": true
+    },
+    {
+      "source": "/ap-dung-thong-tu-32-2025-tt-btc-thay-the-thong-tu-78",
+      "destination": "/articles/ap-dung-thong-tu-32-2025-tt-btc-thay-the-thong-tu-78",
+      "permanent": true
+    },
+    {
+      "source": "/baemin-cung-dong-minh-mifi-tung-uu-dai-hoa-don-dien-tu-cho-doi-tac-nha-hang",
+      "destination": "/articles/baemin-cung-dong-minh-mifi-tung-uu-dai-hoa-don-dien-tu-cho-doi-tac-nha-hang",
+      "permanent": true
+    },
+    {
+      "source": "/bai-hoc-ky-nang-ke-toan-khong-duoc-day-trong-truong-hoc",
+      "destination": "/articles/bai-hoc-ky-nang-ke-toan-khong-duoc-day-trong-truong-hoc",
+      "permanent": true
+    },
+    {
+      "source": "/bang-can-doi-ke-toan",
+      "destination": "/articles/bang-can-doi-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/bang-can-doi-so-phat-sinh",
+      "destination": "/articles/bang-can-doi-so-phat-sinh",
+      "permanent": true
+    },
+    {
+      "source": "/bang-gia-chu-ky-so-moi-nhat-doanh-nghiep-ca-nhan",
+      "destination": "/articles/bang-gia-chu-ky-so-moi-nhat-doanh-nghiep-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/bang-he-thong-tai-khoan-ke-toan-hanh-chinh-su-nghiep",
+      "destination": "/articles/bang-he-thong-tai-khoan-ke-toan-hanh-chinh-su-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/bang-he-thong-tai-khoan-moi-nhat-cac-ke-toan-can-cap-nhat",
+      "destination": "/articles/bang-he-thong-tai-khoan-moi-nhat-cac-ke-toan-can-cap-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/bao-cao-tai-chinh-theo-thong-tu-133-tren-httk",
+      "destination": "/articles/bao-cao-tai-chinh-theo-thong-tu-133-tren-httk",
+      "permanent": true
+    },
+    {
+      "source": "/bao-mat-du-lieu-doanh-nghiep-tren-dam-may-trong-chuyen-doi-so-hien-nay",
+      "destination": "/articles/bao-mat-du-lieu-doanh-nghiep-tren-dam-may-trong-chuyen-doi-so-hien-nay",
+      "permanent": true
+    },
+    {
+      "source": "/bao-mat-du-lieu-hoa-don-nen-tang-nao-an-toan-cho-doanh-nghiep",
+      "destination": "/articles/bao-mat-du-lieu-hoa-don-nen-tang-nao-an-toan-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/bao-mat-du-lieu-voi-microsoft-azure",
+      "destination": "/articles/bao-mat-du-lieu-voi-microsoft-azure",
+      "permanent": true
+    },
+    {
+      "source": "/bao-mat-thong-tin-cho-doanh-nghiep-vua-va-nho",
+      "destination": "/articles/bao-mat-thong-tin-cho-doanh-nghiep-vua-va-nho",
+      "permanent": true
+    },
+    {
+      "source": "/bao-mat-thong-tin-quan-trong-the-nao-trong-thoi-dai-so",
+      "destination": "/articles/bao-mat-thong-tin-quan-trong-the-nao-trong-thoi-dai-so",
+      "permanent": true
+    },
+    {
+      "source": "/bao-ve-bi-mat-kinh-doanh-su-song-con-cua-doanh-nghiep",
+      "destination": "/articles/bao-ve-bi-mat-kinh-doanh-su-song-con-cua-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/bao-ve-thuong-hieu-cung-hoa-don-dien-tu-an-toan-matbao-invoice",
+      "destination": "/articles/bao-ve-thuong-hieu-cung-hoa-don-dien-tu-an-toan-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/bat-mi-tuyet-chieu-go-roi-giay-to-cho-ke-toan-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/bat-mi-tuyet-chieu-go-roi-giay-to-cho-ke-toan-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/ben-tre-chon-hoa-don-dien-tu-an-toan-mifi-dong-hanh-day-manh-chuyen-doi-so-cac-doanh-nghiep-tai-tinh",
+      "destination": "/articles/ben-tre-chon-hoa-don-dien-tu-an-toan-mifi-dong-hanh-day-manh-chuyen-doi-so-cac-doanh-nghiep-tai-tinh",
+      "permanent": true
+    },
+    {
+      "source": "/benh-vien-thoi-dai-so-cach-tra-hoa-don-dien-tu-trong-benh-vien-de-dang",
+      "destination": "/articles/benh-vien-thoi-dai-so-cach-tra-hoa-don-dien-tu-trong-benh-vien-de-dang",
+      "permanent": true
+    },
+    {
+      "source": "/bien-ban-dieu-chinh-hoa-don-dien-tu",
+      "destination": "/articles/bien-ban-dieu-chinh-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/bien-ban-dieu-chinh-hoa-don-su-dung-nhu-the-nao-de-tranh-sai-sot",
+      "destination": "/articles/bien-ban-dieu-chinh-hoa-don-su-dung-nhu-the-nao-de-tranh-sai-sot",
+      "permanent": true
+    },
+    {
+      "source": "/bien-ban-huy-hoa-don-dien-tu",
+      "destination": "/articles/bien-ban-huy-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/bien-doi-cach-thanh-toan-suc-manh-cua-hoa-don-dien-tu-nganh-giao-duc",
+      "destination": "/articles/bien-doi-cach-thanh-toan-suc-manh-cua-hoa-don-dien-tu-nganh-giao-duc",
+      "permanent": true
+    },
+    {
+      "source": "/blackfriday-san-deal-den-chot-don-mem-uu-dai-dinh-nhat-nam-2025-cung-matbao-invoice",
+      "destination": "/articles/blackfriday-san-deal-den-chot-don-mem-uu-dai-dinh-nhat-nam-2025-cung-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/bo-tai-chinh-ban-hanh-thong-tu-78-2021-tt-btc-huong-dan-trien-khai-hoa-don-dien-tu",
+      "destination": "/articles/bo-tai-chinh-ban-hanh-thong-tu-78-2021-tt-btc-huong-dan-trien-khai-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/ca-nhan-thu-nhap-2-noi-khong-du-dieu-kien-uy-quyen-quyet-toan-thue-tncn-thi-tu-quyet-toan-thue-tncn-o-dau",
+      "destination": "/articles/ca-nhan-thu-nhap-2-noi-khong-du-dieu-kien-uy-quyen-quyet-toan-thue-tncn-thi-tu-quyet-toan-thue-tncn-o-dau",
+      "permanent": true
+    },
+    {
+      "source": "/cac-buoc-thuc-hien-va-nop-to-khai-bao-thue-online",
+      "destination": "/articles/cac-buoc-thuc-hien-va-nop-to-khai-bao-thue-online",
+      "permanent": true
+    },
+    {
+      "source": "/cac-cach-quan-ly-hoa-don-dien-tu-dau-vao-mien-phi-pho-bien-nhat-hien-nay",
+      "destination": "/articles/cac-cach-quan-ly-hoa-don-dien-tu-dau-vao-mien-phi-pho-bien-nhat-hien-nay",
+      "permanent": true
+    },
+    {
+      "source": "/cac-chi-tieu-noi-dung-phieu-xuat-kho-kiem-van-chuyen-noi-bo",
+      "destination": "/articles/cac-chi-tieu-noi-dung-phieu-xuat-kho-kiem-van-chuyen-noi-bo",
+      "permanent": true
+    },
+    {
+      "source": "/cac-diem-moi-doi-voi-chung-tu-khau-tru-thue-thu-nhap-ca-nhan",
+      "destination": "/articles/cac-diem-moi-doi-voi-chung-tu-khau-tru-thue-thu-nhap-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/cac-kien-thuc-co-ban-excel-ke-toan-hang-dau-nam-2023",
+      "destination": "/articles/cac-kien-thuc-co-ban-excel-ke-toan-hang-dau-nam-2023",
+      "permanent": true
+    },
+    {
+      "source": "/cac-loai-to-khai-bao-cao-thue-trong-nam-2022",
+      "destination": "/articles/cac-loai-to-khai-bao-cao-thue-trong-nam-2022",
+      "permanent": true
+    },
+    {
+      "source": "/cac-luu-y-can-biet-ve-truong-hop-ngung-cap-hoa-don-dien-tu",
+      "destination": "/articles/cac-luu-y-can-biet-ve-truong-hop-ngung-cap-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/cac-luu-y-ve-thoi-han-gia-han-nop-thue-2021-de-tranh-bi-phat",
+      "destination": "/articles/cac-luu-y-ve-thoi-han-gia-han-nop-thue-2021-de-tranh-bi-phat",
+      "permanent": true
+    },
+    {
+      "source": "/cac-nghiep-vu-ke-toan",
+      "destination": "/articles/cac-nghiep-vu-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/cac-nghiep-vu-ke-toan-co-ban-ban-can-phai-nam-vung",
+      "destination": "/articles/cac-nghiep-vu-ke-toan-co-ban-ban-can-phai-nam-vung",
+      "permanent": true
+    },
+    {
+      "source": "/cac-nghiep-vu-ke-toan-cong-no-trong-doanh-nghiep-moi-nhat",
+      "destination": "/articles/cac-nghiep-vu-ke-toan-cong-no-trong-doanh-nghiep-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cach-doc-so-tien-bang-chu",
+      "destination": "/articles/cach-doc-so-tien-bang-chu",
+      "permanent": true
+    },
+    {
+      "source": "/cach-giai-quyet-khi-lam-mat-hoa-don-dien-tu",
+      "destination": "/articles/cach-giai-quyet-khi-lam-mat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/cach-hoat-dong-chu-ky-so-nganh-y-te-bao-mat-thong-tin-cho-benh-nhan",
+      "destination": "/articles/cach-hoat-dong-chu-ky-so-nganh-y-te-bao-mat-thong-tin-cho-benh-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/cach-lap-bao-cao-luu-chuyen-tien-te-day-du-chi-tiet-theo-luat-dinh",
+      "destination": "/articles/cach-lap-bao-cao-luu-chuyen-tien-te-day-du-chi-tiet-theo-luat-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/cach-lap-quyet-toan-thue-thu-nhap-doanh-nghiep-tndn",
+      "destination": "/articles/cach-lap-quyet-toan-thue-thu-nhap-doanh-nghiep-tndn",
+      "permanent": true
+    },
+    {
+      "source": "/cach-lua-chon-phan-mem-hoa-don-dien-tu-uy-tin-chat-luong",
+      "destination": "/articles/cach-lua-chon-phan-mem-hoa-don-dien-tu-uy-tin-chat-luong",
+      "permanent": true
+    },
+    {
+      "source": "/cach-luu-tru-hoa-don-dien-tu-an-toan",
+      "destination": "/articles/cach-luu-tru-hoa-don-dien-tu-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/cach-luu-tru-hoa-don-dien-tu-chac-han-ban-dang-quan-tam",
+      "destination": "/articles/cach-luu-tru-hoa-don-dien-tu-chac-han-ban-dang-quan-tam",
+      "permanent": true
+    },
+    {
+      "source": "/cach-luu-tru-hoa-don-dien-tu-dau-vao-theo-quy-dinh-cua-phap-luat",
+      "destination": "/articles/cach-luu-tru-hoa-don-dien-tu-dau-vao-theo-quy-dinh-cua-phap-luat",
+      "permanent": true
+    },
+    {
+      "source": "/cach-nhan-biet-doanh-nghiep-rui-ro",
+      "destination": "/articles/cach-nhan-biet-doanh-nghiep-rui-ro",
+      "permanent": true
+    },
+    {
+      "source": "/cach-quan-ly-hoa-don-dien-tu-hieu-qua-va-de-dang",
+      "destination": "/articles/cach-quan-ly-hoa-don-dien-tu-hieu-qua-va-de-dang",
+      "permanent": true
+    },
+    {
+      "source": "/cach-quan-ly-va-phan-quyen-tren-he-thong-hoa-don-dien-tu",
+      "destination": "/articles/cach-quan-ly-va-phan-quyen-tren-he-thong-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tao-to-khai-thue-mon-bai-chi-nhanh-phu-thuoc-cung-tinh-thong-tu-80",
+      "destination": "/articles/cach-tao-to-khai-thue-mon-bai-chi-nhanh-phu-thuoc-cung-tinh-thong-tu-80",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tao-to-khai-thue-mon-bai-theo-thong-tu-80",
+      "destination": "/articles/cach-tao-to-khai-thue-mon-bai-theo-thong-tu-80",
+      "permanent": true
+    },
+    {
+      "source": "/cach-thuc-lam-viec-moi-cho-ke-toan-4-0",
+      "destination": "/articles/cach-thuc-lam-viec-moi-cho-ke-toan-4-0",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tinh-thue-nha-thau-nuoc-ngoai-dung-quy-dinh-moi-nhat",
+      "destination": "/articles/cach-tinh-thue-nha-thau-nuoc-ngoai-dung-quy-dinh-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tinh-thue-thu-nhap-ca-nhan",
+      "destination": "/articles/cach-tinh-thue-thu-nhap-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tinh-thue-thu-nhap-ca-nhan-theo-dung-quy-dinh-moi-nhat",
+      "destination": "/articles/cach-tinh-thue-thu-nhap-ca-nhan-theo-dung-quy-dinh-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tra-cuu-hoa-don-dien-tu-xang-dau-tren-phan-mem-mat-bao-invoice",
+      "destination": "/articles/cach-tra-cuu-hoa-don-dien-tu-xang-dau-tren-phan-mem-mat-bao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/cach-tra-cuu-thue-thu-nhap-ca-nhan-don-gian-nhanh-nhat",
+      "destination": "/articles/cach-tra-cuu-thue-thu-nhap-ca-nhan-don-gian-nhanh-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cach-viet-chung-tu-khau-tru-thue-thu-nhap-ca-nhan",
+      "destination": "/articles/cach-viet-chung-tu-khau-tru-thue-thu-nhap-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/cach-viet-phieu-xuat-kho-kiem-van-chuyen-noi-bo-hang-xuat-khau-theo-thong-tu-78",
+      "destination": "/articles/cach-viet-phieu-xuat-kho-kiem-van-chuyen-noi-bo-hang-xuat-khau-theo-thong-tu-78",
+      "permanent": true
+    },
+    {
+      "source": "/cach-xu-ly-mat-hoa-don-cho-cac-doanh-nghiep-moi-nhat-2022",
+      "destination": "/articles/cach-xu-ly-mat-hoa-don-cho-cac-doanh-nghiep-moi-nhat-2022",
+      "permanent": true
+    },
+    {
+      "source": "/cai-bat-tay-cua-matbao-invoice-voi-cac-ong-lon-trong-chuyen-doi-so",
+      "destination": "/articles/cai-bat-tay-cua-matbao-invoice-voi-cac-ong-lon-trong-chuyen-doi-so",
+      "permanent": true
+    },
+    {
+      "source": "/cam-nang-ke-toan",
+      "destination": "/articles/cam-nang-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/can-cu-va-phuong-phap-tinh-thue-gtgt",
+      "destination": "/articles/can-cu-va-phuong-phap-tinh-thue-gtgt",
+      "permanent": true
+    },
+    {
+      "source": "/can-lam-gi-truoc-thoi-han-bat-buoc-chuyen-doi-hoa-don-dien-tu-theo-thong-tu-78",
+      "destination": "/articles/can-lam-gi-truoc-thoi-han-bat-buoc-chuyen-doi-hoa-don-dien-tu-theo-thong-tu-78",
+      "permanent": true
+    },
+    {
+      "source": "/canh-bao-du-lieu-ke-toan-dinh-ma-doc-ransomware-va-cach-xu-ly",
+      "destination": "/articles/canh-bao-du-lieu-ke-toan-dinh-ma-doc-ransomware-va-cach-xu-ly",
+      "permanent": true
+    },
+    {
+      "source": "/canh-bao-quan-trong-thu-doan-mao-danh-mat-bao-yeu-cau-thanh-toan-gia-han-dich-vu",
+      "destination": "/articles/canh-bao-quan-trong-thu-doan-mao-danh-mat-bao-yeu-cau-thanh-toan-gia-han-dich-vu",
+      "permanent": true
+    },
+    {
+      "source": "/canh-bao-ve-gia-mao-cong-chuc-co-quan-thue-huong-dan-va-cung-cap-duong-dan-cai-dat-ung-dung-gia-mao-nham-muc-dich-lua-dao",
+      "destination": "/articles/canh-bao-ve-gia-mao-cong-chuc-co-quan-thue-huong-dan-va-cung-cap-duong-dan-cai-dat-ung-dung-gia-mao-nham-muc-dich-lua-dao",
+      "permanent": true
+    },
+    {
+      "source": "/cap-nhat-moi-nhat-ve-thong-tu-78-2021-tt-btc-cua-bo-tai-chinh",
+      "destination": "/articles/cap-nhat-moi-nhat-ve-thong-tu-78-2021-tt-btc-cua-bo-tai-chinh",
+      "permanent": true
+    },
+    {
+      "source": "/cap-nhat-nhung-quy-dinh-moi-nhat-ve-xuat-hoa-don-ban-le",
+      "destination": "/articles/cap-nhat-nhung-quy-dinh-moi-nhat-ve-xuat-hoa-don-ban-le",
+      "permanent": true
+    },
+    {
+      "source": "/cap-nhat-quy-dinh-gia-han-nop-thue-gtgt-day-du-nhat",
+      "destination": "/articles/cap-nhat-quy-dinh-gia-han-nop-thue-gtgt-day-du-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cap-nhat-quy-dinh-so-sach-ke-toan-moi-nhat",
+      "destination": "/articles/cap-nhat-quy-dinh-so-sach-ke-toan-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/cau-chuyen-bao-hiem-100-tu-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/cau-chuyen-bao-hiem-100-tu-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/cau-hoi-thuong-gap-khi-dang-ky-hoan-thue-dien-tu-tren-etax",
+      "destination": "/articles/cau-hoi-thuong-gap-khi-dang-ky-hoan-thue-dien-tu-tren-etax",
+      "permanent": true
+    },
+    {
+      "source": "/cau-truc-hoa-don-theo-nd-123",
+      "destination": "/articles/cau-truc-hoa-don-theo-nd-123",
+      "permanent": true
+    },
+    {
+      "source": "/chi-phi-dang-ky-hoa-don-dien-tu-co-dat-khong-gia-bao-nhieu",
+      "destination": "/articles/chi-phi-dang-ky-hoa-don-dien-tu-co-dat-khong-gia-bao-nhieu",
+      "permanent": true
+    },
+    {
+      "source": "/chi-tiet-cach-hach-toan-thue-mon-bai-theo-quy-dinh-moi-nhat",
+      "destination": "/articles/chi-tiet-cach-hach-toan-thue-mon-bai-theo-quy-dinh-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/chi-tiet-khung-thoi-gian-khau-hao-tai-san-co-dinh-dung-nhat",
+      "destination": "/articles/chi-tiet-khung-thoi-gian-khau-hao-tai-san-co-dinh-dung-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/chi-tiet-quy-dinh-dat-ky-hieu-hoa-don-dien-tu-theo-thong-tu-68",
+      "destination": "/articles/chi-tiet-quy-dinh-dat-ky-hieu-hoa-don-dien-tu-theo-thong-tu-68",
+      "permanent": true
+    },
+    {
+      "source": "/chia-se-quy-trinh-huy-hoa-don-giay-cho-ho-kinh-doanh-gia-dinh",
+      "destination": "/articles/chia-se-quy-trinh-huy-hoa-don-giay-cho-ho-kinh-doanh-gia-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/chinh-phu-thuc-hien-quyet-liet-chinh-sach-giam-thue-vat-xuong-8",
+      "destination": "/articles/chinh-phu-thuc-hien-quyet-liet-chinh-sach-giam-thue-vat-xuong-8",
+      "permanent": true
+    },
+    {
+      "source": "/chinh-sach-giam-thue-gtgt-2024",
+      "destination": "/articles/chinh-sach-giam-thue-gtgt-2024",
+      "permanent": true
+    },
+    {
+      "source": "/chinh-thuc-matbao-invoice-validus-dong-hanh-ho-tro-doanh-nghiep-trong-cong-cuoc-kinh-doanh-va-chuyen-doi-so-ben-vung-toan-dien",
+      "destination": "/articles/chinh-thuc-matbao-invoice-validus-dong-hanh-ho-tro-doanh-nghiep-trong-cong-cuoc-kinh-doanh-va-chuyen-doi-so-ben-vung-toan-dien",
+      "permanent": true
+    },
+    {
+      "source": "/chu-ky-dien-tu-la-gi-moi-thong-tin-can-biet-ve-chu-ky-dien-tu",
+      "destination": "/articles/chu-ky-dien-tu-la-gi-moi-thong-tin-can-biet-ve-chu-ky-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/chu-ky-so-la-gi-tai-sao-can-su-dung-chu-ky-so",
+      "destination": "/articles/chu-ky-so-la-gi-tai-sao-can-su-dung-chu-ky-so",
+      "permanent": true
+    },
+    {
+      "source": "/chu-ky-so-token",
+      "destination": "/articles/chu-ky-so-token",
+      "permanent": true
+    },
+    {
+      "source": "/chuan-muc-ke-toan-la-gi-cach-download-26-chuan-muc-ke-toan-viet-nam-moi-nhat",
+      "destination": "/articles/chuan-muc-ke-toan-la-gi-cach-download-26-chuan-muc-ke-toan-viet-nam-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/chung-chi-ba-cho-ke-toan-bang-cap-co-thuc-su-quan-trong",
+      "destination": "/articles/chung-chi-ba-cho-ke-toan-bang-cap-co-thuc-su-quan-trong",
+      "permanent": true
+    },
+    {
+      "source": "/chung-chi-cima-but-pha-su-nghiep",
+      "destination": "/articles/chung-chi-cima-but-pha-su-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/chung-tu-dien-tu-la-gi-va-cac-quy-dinh-moi-nhat-ve-chung-tu-dien-tu",
+      "destination": "/articles/chung-tu-dien-tu-la-gi-va-cac-quy-dinh-moi-nhat-ve-chung-tu-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/chung-tu-ke-toan-la-gi-quy-dinh-moi-nhat",
+      "destination": "/articles/chung-tu-ke-toan-la-gi-quy-dinh-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/chuoi-workshop-doanh-nghiep-trong-xu-the-chuyen-doi-so",
+      "destination": "/articles/chuoi-workshop-doanh-nghiep-trong-xu-the-chuyen-doi-so",
+      "permanent": true
+    },
+    {
+      "source": "/chuong-trinh-chinh-thuc-cung-cap-giai-phap-ky-so-danh-cho-benh-vien",
+      "destination": "/articles/chuong-trinh-chinh-thuc-cung-cap-giai-phap-ky-so-danh-cho-benh-vien",
+      "permanent": true
+    },
+    {
+      "source": "/chuong-trinh-vong-quay-may-man-quay-lien-tay-trung-qua-hay",
+      "destination": "/articles/chuong-trinh-vong-quay-may-man-quay-lien-tay-trung-qua-hay",
+      "permanent": true
+    },
+    {
+      "source": "/chuyen-doi-hoa-don-dien-tu-xu-huong-tat-yeu-cua-thuong-mai-dien-tu",
+      "destination": "/articles/chuyen-doi-hoa-don-dien-tu-xu-huong-tat-yeu-cua-thuong-mai-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/chuyen-doi-tu-vas-sang-ifrs-chi-tiet-cho-bao-cao-tai-chinh-quoc-te",
+      "destination": "/articles/chuyen-doi-tu-vas-sang-ifrs-chi-tiet-cho-bao-cao-tai-chinh-quoc-te",
+      "permanent": true
+    },
+    {
+      "source": "/co-bat-buoc-in-hoa-don-dien-tu-ra-giay-de-luu-tru-khong",
+      "destination": "/articles/co-bat-buoc-in-hoa-don-dien-tu-ra-giay-de-luu-tru-khong",
+      "permanent": true
+    },
+    {
+      "source": "/co-duoc-khuyen-mai-ruou-bia-hay-khong",
+      "destination": "/articles/co-duoc-khuyen-mai-ruou-bia-hay-khong",
+      "permanent": true
+    },
+    {
+      "source": "/co-gi-moi-trong-thong-tu-78-2021-tt-btc-ve-hoa-don-dien-tu",
+      "destination": "/articles/co-gi-moi-trong-thong-tu-78-2021-tt-btc-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/co-nen-thue-ke-toan-dich-vu-ben-ngoai-khong-loi-ich-dem-lai",
+      "destination": "/articles/co-nen-thue-ke-toan-dich-vu-ben-ngoai-khong-loi-ich-dem-lai",
+      "permanent": true
+    },
+    {
+      "source": "/cong-bo-he-thong-hoa-don-dien-tu-toan-quoc",
+      "destination": "/articles/cong-bo-he-thong-hoa-don-dien-tu-toan-quoc",
+      "permanent": true
+    },
+    {
+      "source": "/cong-van-1902-ct-cds-tranh-rui-ro-khi-su-dung-2-so-ke-toan",
+      "destination": "/articles/cong-van-1902-ct-cds-tranh-rui-ro-khi-su-dung-2-so-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/cong-van-46776-ct-ttht-huong-dan-thue-suat-hang-mau-khong-thu-tien",
+      "destination": "/articles/cong-van-46776-ct-ttht-huong-dan-thue-suat-hang-mau-khong-thu-tien",
+      "permanent": true
+    },
+    {
+      "source": "/cong-van-796-tct-cs-huong-dan-chinh-sach-thue",
+      "destination": "/articles/cong-van-796-tct-cs-huong-dan-chinh-sach-thue",
+      "permanent": true
+    },
+    {
+      "source": "/cong-van-dang-ky-hinh-thuc-ke-toan",
+      "destination": "/articles/cong-van-dang-ky-hinh-thuc-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/cong-van-giai-trinh-ve-viec-mat-hoa-don",
+      "destination": "/articles/cong-van-giai-trinh-ve-viec-mat-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/cpa-la-gi-cach-tinh-cpa-cho-nganh-ke-toan",
+      "destination": "/articles/cpa-la-gi-cach-tinh-cpa-cho-nganh-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/cuc-thue-binh-dinh-huong-dan-cap-hoa-don-dien-tu-theo-tung-lan-phat-sinh",
+      "destination": "/articles/cuc-thue-binh-dinh-huong-dan-cap-hoa-don-dien-tu-theo-tung-lan-phat-sinh",
+      "permanent": true
+    },
+    {
+      "source": "/cuc-thue-tinh-binh-dinh-huong-dan-cach-su-dung-ma-id-khi-nop-thue",
+      "destination": "/articles/cuc-thue-tinh-binh-dinh-huong-dan-cach-su-dung-ma-id-khi-nop-thue",
+      "permanent": true
+    },
+    {
+      "source": "/cung-mot-muc-tieu-matbao-invoice-reach-dong-hanh-phat-trien-trong-thoi-dai-so",
+      "destination": "/articles/cung-mot-muc-tieu-matbao-invoice-reach-dong-hanh-phat-trien-trong-thoi-dai-so",
+      "permanent": true
+    },
+    {
+      "source": "/dang-ky-hoa-don-dien-tu-voi-co-quan-thue-don-gian-nhanh-chong",
+      "destination": "/articles/dang-ky-hoa-don-dien-tu-voi-co-quan-thue-don-gian-nhanh-chong",
+      "permanent": true
+    },
+    {
+      "source": "/dang-ky-su-dung-dich-vu-hoa-don-dien-tu-o-dau-tot",
+      "destination": "/articles/dang-ky-su-dung-dich-vu-hoa-don-dien-tu-o-dau-tot",
+      "permanent": true
+    },
+    {
+      "source": "/dang-ky-thanh-lap-ho-kinh-doanh",
+      "destination": "/articles/dang-ky-thanh-lap-ho-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/dang-ky-thay-doi-thong-tin-ma-so-thue-tncn-khi-doi-sang-cccd",
+      "destination": "/articles/dang-ky-thay-doi-thong-tin-ma-so-thue-tncn-khi-doi-sang-cccd",
+      "permanent": true
+    },
+    {
+      "source": "/danh-gia-phan-mem-hoa-don-dien-tu-bao-mat-tot-nhat-hien-nay",
+      "destination": "/articles/danh-gia-phan-mem-hoa-don-dien-tu-bao-mat-tot-nhat-hien-nay",
+      "permanent": true
+    },
+    {
+      "source": "/danh-muc-nganh-nghe-tinh-thue-gtgt-va-tncn-theo-ty-le-tren-doanh-thu",
+      "destination": "/articles/danh-muc-nganh-nghe-tinh-thue-gtgt-va-tncn-theo-ty-le-tren-doanh-thu",
+      "permanent": true
+    },
+    {
+      "source": "/danh-sach-nha-cung-cap-nuoc-ngoai-dang-ky-thue-tai-viet-nam-theo-quy-dinh-tai-thong-tu-so-80-2021-tt-btc",
+      "destination": "/articles/danh-sach-nha-cung-cap-nuoc-ngoai-dang-ky-thue-tai-viet-nam-theo-quy-dinh-tai-thong-tu-so-80-2021-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/data-driven-la-gi-cac-ung-dung-data-driven-vao-kinh-doanh",
+      "destination": "/articles/data-driven-la-gi-cac-ung-dung-data-driven-vao-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/de-lo-tinh-trang-kinh-doanh-doanh-nghiep-se-bi-anh-huong-nhu-the-nao",
+      "destination": "/articles/de-lo-tinh-trang-kinh-doanh-doanh-nghiep-se-bi-anh-huong-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/den-thang-7-2022-hon-857-trieu-hoa-don-dien-tu-duoc-phat-hanh",
+      "destination": "/articles/den-thang-7-2022-hon-857-trieu-hoa-don-dien-tu-duoc-phat-hanh",
+      "permanent": true
+    },
+    {
+      "source": "/dich-vu-matbao-invoice-cua-mat-bao-bat-tay-tay-nam-a-but-toc-cho-doanh-nghiep-trong-thoi-dai-chuyen-doi-so",
+      "destination": "/articles/dich-vu-matbao-invoice-cua-mat-bao-bat-tay-tay-nam-a-but-toc-cho-doanh-nghiep-trong-thoi-dai-chuyen-doi-so",
+      "permanent": true
+    },
+    {
+      "source": "/dich-vu-tvan-va-cac-to-chuc-cung-cap-dich-vu-tvan-2024",
+      "destination": "/articles/dich-vu-tvan-va-cac-to-chuc-cung-cap-dich-vu-tvan-2024",
+      "permanent": true
+    },
+    {
+      "source": "/diem-danh-cac-loi-co-ban-tren-hoa-don-dien-tu-cu",
+      "destination": "/articles/diem-danh-cac-loi-co-ban-tren-hoa-don-dien-tu-cu",
+      "permanent": true
+    },
+    {
+      "source": "/diem-moi-thong-tu-99-so-sanh-voi-thong-tu-200-va-huong-dan-ap-dung-cho-doanh-nghiep",
+      "destination": "/articles/diem-moi-thong-tu-99-so-sanh-voi-thong-tu-200-va-huong-dan-ap-dung-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/diem-sua-doi-cua-nghi-dinh-41-2022-nd-cp",
+      "destination": "/articles/diem-sua-doi-cua-nghi-dinh-41-2022-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/diem-tin-su-kien-noi-bat-mifi-2021",
+      "destination": "/articles/diem-tin-su-kien-noi-bat-mifi-2021",
+      "permanent": true
+    },
+    {
+      "source": "/dieu-chinh-thay-the-hoa-don-co-lam-mau-04-ss-hddt-hay-khong",
+      "destination": "/articles/dieu-chinh-thay-the-hoa-don-co-lam-mau-04-ss-hddt-hay-khong",
+      "permanent": true
+    },
+    {
+      "source": "/dieu-gi-xay-ra-khi-thong-tin-doi-tac-bi-ro-ri",
+      "destination": "/articles/dieu-gi-xay-ra-khi-thong-tin-doi-tac-bi-ro-ri",
+      "permanent": true
+    },
+    {
+      "source": "/dieu-kien-ghi-nhan-tai-san-co-dinh-chuan-nhat-theo-quy-dinh",
+      "destination": "/articles/dieu-kien-ghi-nhan-tai-san-co-dinh-chuan-nhat-theo-quy-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/dieu-kien-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/dieu-kien-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/dinh-khoan-la-gi-tat-tan-tat-ve-dinh-khoan-ma-ke-toan-phai-biet",
+      "destination": "/articles/dinh-khoan-la-gi-tat-tan-tat-ve-dinh-khoan-ma-ke-toan-phai-biet",
+      "permanent": true
+    },
+    {
+      "source": "/doanh-nghiep-co-phai-huy-hoa-don-giay-truoc-ngay-1-11-2020-khong",
+      "destination": "/articles/doanh-nghiep-co-phai-huy-hoa-don-giay-truoc-ngay-1-11-2020-khong",
+      "permanent": true
+    },
+    {
+      "source": "/doanh-nghiep-cua-ban-co-dang-luu-tru-hoa-don-dien-tu-an-toan",
+      "destination": "/articles/doanh-nghiep-cua-ban-co-dang-luu-tru-hoa-don-dien-tu-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/doanh-nghiep-luu-y-khi-doi-sang-hoa-don-dien-tu-theo-thong-tu-78",
+      "destination": "/articles/doanh-nghiep-luu-y-khi-doi-sang-hoa-don-dien-tu-theo-thong-tu-78",
+      "permanent": true
+    },
+    {
+      "source": "/doanh-nghiep-se-phai-tra-gia-dat-neu-xem-nhe-van-de-luu-tru-hoa-don",
+      "destination": "/articles/doanh-nghiep-se-phai-tra-gia-dat-neu-xem-nhe-van-de-luu-tru-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/doi-tuong-duoc-su-dung-hoa-don-dien-tu-mien-phi",
+      "destination": "/articles/doi-tuong-duoc-su-dung-hoa-don-dien-tu-mien-phi",
+      "permanent": true
+    },
+    {
+      "source": "/dong-hanh-cung-doanh-nghiep-mifi-ky-ket-thoa-thuan-hop-tac-voi-infoerp",
+      "destination": "/articles/dong-hanh-cung-doanh-nghiep-mifi-ky-ket-thoa-thuan-hop-tac-voi-infoerp",
+      "permanent": true
+    },
+    {
+      "source": "/dot-pha-suc-manh-cua-hoa-don-dien-tu-nganh-y-te-va-cach-no-thay-doi",
+      "destination": "/articles/dot-pha-suc-manh-cua-hoa-don-dien-tu-nganh-y-te-va-cach-no-thay-doi",
+      "permanent": true
+    },
+    {
+      "source": "/du-phong-giam-gia-hang-ton-kho-day-du-chi-tiet-nhat",
+      "destination": "/articles/du-phong-giam-gia-hang-ton-kho-day-du-chi-tiet-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/dua-du-lieu-len-may-thach-thuc-bao-mat-thong-tin-doanh-nghiep-trong-ky-nguyen-so",
+      "destination": "/articles/dua-du-lieu-len-may-thach-thuc-bao-mat-thong-tin-doanh-nghiep-trong-ky-nguyen-so",
+      "permanent": true
+    },
+    {
+      "source": "/excel-cho-dan-ke-toan-ham-isna-la-gi-cach-su-dung-ham-isna",
+      "destination": "/articles/excel-cho-dan-ke-toan-ham-isna-la-gi-cach-su-dung-ham-isna",
+      "permanent": true
+    },
+    {
+      "source": "/f-score-mo-hinh-phat-hien-gian-lan-bao-cao-tai-chinh-tot-nhat",
+      "destination": "/articles/f-score-mo-hinh-phat-hien-gian-lan-bao-cao-tai-chinh-tot-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/faqs-tat-tan-tat-nhung-gi-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-update-lien-tuc",
+      "destination": "/articles/faqs-tat-tan-tat-nhung-gi-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-update-lien-tuc",
+      "permanent": true
+    },
+    {
+      "source": "/fdi-la-gi-va-dieu-kien-de-doanh-nghiep-dang-ky-fdi",
+      "destination": "/articles/fdi-la-gi-va-dieu-kien-de-doanh-nghiep-dang-ky-fdi",
+      "permanent": true
+    },
+    {
+      "source": "/gia-tri-phap-ly-cua-hoa-don-chuyen-doi-nhu-the-nao",
+      "destination": "/articles/gia-tri-phap-ly-cua-hoa-don-chuyen-doi-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/giai-dap-nhung-thac-mac-lien-quan-den-nghiep-vu-ke-toan-ban-hang",
+      "destination": "/articles/giai-dap-nhung-thac-mac-lien-quan-den-nghiep-vu-ke-toan-ban-hang",
+      "permanent": true
+    },
+    {
+      "source": "/giai-dap-thac-mac-ve-quyet-toan-thue-tncn-2022-cua-tong-cuc-thue",
+      "destination": "/articles/giai-dap-thac-mac-ve-quyet-toan-thue-tncn-2022-cua-tong-cuc-thue",
+      "permanent": true
+    },
+    {
+      "source": "/giai-phap-bao-mat-he-thong-du-lieu-noi-bo-doanh-nghiep",
+      "destination": "/articles/giai-phap-bao-mat-he-thong-du-lieu-noi-bo-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/giai-phap-nang-cao-hieu-qua-bao-mat-thong-tin-khach-hang-cho-doanh-nghiep",
+      "destination": "/articles/giai-phap-nang-cao-hieu-qua-bao-mat-thong-tin-khach-hang-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/giay-uy-quyen-ky-hoa-don",
+      "destination": "/articles/giay-uy-quyen-ky-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/go-bo-noi-lo-len-doi-thue-ke-khai-giai-phap-tu-chuyen-gia-va-matbao-inovice",
+      "destination": "/articles/go-bo-noi-lo-len-doi-thue-ke-khai-giai-phap-tu-chuyen-gia-va-matbao-inovice",
+      "permanent": true
+    },
+    {
+      "source": "/hach-toan-chiet-khau-thuong-mai-nhu-the-nao-dung-quy-dinh",
+      "destination": "/articles/hach-toan-chiet-khau-thuong-mai-nhu-the-nao-dung-quy-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/hach-toan-hoa-don-dieu-chinh-giam",
+      "destination": "/articles/hach-toan-hoa-don-dieu-chinh-giam",
+      "permanent": true
+    },
+    {
+      "source": "/ham-logic-la-gi-4-ham-logic-thong-dung-va-ung-dung-thuc-te-cho-ke-toan",
+      "destination": "/articles/ham-logic-la-gi-4-ham-logic-thong-dung-va-ung-dung-thuc-te-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/hddt-dieu-chinh-thue-suat-khong-sai-don-gia-so-luong",
+      "destination": "/articles/hddt-dieu-chinh-thue-suat-khong-sai-don-gia-so-luong",
+      "permanent": true
+    },
+    {
+      "source": "/hddt-dieu-chinh-thue-suat-thanh-tien-sau-thue-khong-doi-nen-so-luong-don-gia-cung-sai-khi-sai-thue-suat",
+      "destination": "/articles/hddt-dieu-chinh-thue-suat-thanh-tien-sau-thue-khong-doi-nen-so-luong-don-gia-cung-sai-khi-sai-thue-suat",
+      "permanent": true
+    },
+    {
+      "source": "/hddt-hoa-don-lan-dau-00-xuat-hoa-don-dieu-chinh-01-gio-muon-thay-the-xoa-bo-01-00-duoc-khong-hoac-nguoc-lai",
+      "destination": "/articles/hddt-hoa-don-lan-dau-00-xuat-hoa-don-dieu-chinh-01-gio-muon-thay-the-xoa-bo-01-00-duoc-khong-hoac-nguoc-lai",
+      "permanent": true
+    },
+    {
+      "source": "/hddt-huong-dan-xuat-hoa-don-dieu-chinh-don-gia-so-luong",
+      "destination": "/articles/hddt-huong-dan-xuat-hoa-don-dieu-chinh-don-gia-so-luong",
+      "permanent": true
+    },
+    {
+      "source": "/he-so-thanh-toan-nhanh-la-gi-cach-ke-toan-toi-uu-quick-ratio",
+      "destination": "/articles/he-so-thanh-toan-nhanh-la-gi-cach-ke-toan-toi-uu-quick-ratio",
+      "permanent": true
+    },
+    {
+      "source": "/he-thong-tai-khoan-ke-toan-cac-to-chuc-tin-dung",
+      "destination": "/articles/he-thong-tai-khoan-ke-toan-cac-to-chuc-tin-dung",
+      "permanent": true
+    },
+    {
+      "source": "/he-thong-tai-khoan-ke-toan-doanh-nghiep-viet-nam",
+      "destination": "/articles/he-thong-tai-khoan-ke-toan-doanh-nghiep-viet-nam",
+      "permanent": true
+    },
+    {
+      "source": "/he-thong-tai-khoan-ke-toan-theo-thong-tu-133-va-200",
+      "destination": "/articles/he-thong-tai-khoan-ke-toan-theo-thong-tu-133-va-200",
+      "permanent": true
+    },
+    {
+      "source": "/he-thong-tai-khoan-ke-toan-theo-thong-tu-200-chuan-theo-luat-dinh",
+      "destination": "/articles/he-thong-tai-khoan-ke-toan-theo-thong-tu-200-chuan-theo-luat-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/he-thong-tai-khoan-theo-thong-tu-133-chi-tiet-dung-chuan-nhat",
+      "destination": "/articles/he-thong-tai-khoan-theo-thong-tu-133-chi-tiet-dung-chuan-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/hinh-thuc-thanh-toan-hoa-don-pho-bien-trong-thuong-mai-dien-tu",
+      "destination": "/articles/hinh-thuc-thanh-toan-hoa-don-pho-bien-trong-thuong-mai-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/ho-tro-ho-ca-nhan-kinh-doanh-trien-khai-hoa-don-dien-tu",
+      "destination": "/articles/ho-tro-ho-ca-nhan-kinh-doanh-trien-khai-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dau-vao-cua-chi-nhanh-phu-thuoc",
+      "destination": "/articles/hoa-don-dau-vao-cua-chi-nhanh-phu-thuoc",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dau-vao-la-gi-vai-tro-cua-hoa-don-dau-vao-trong-doanh-nghiep",
+      "destination": "/articles/hoa-don-dau-vao-la-gi-vai-tro-cua-hoa-don-dau-vao-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-la-gi-dang-ky-nhu-the-nao",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-la-gi-dang-ky-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-matbao-invoice-dat-top-15-don-vi-duoc-cuc-thue-khuyen-dung",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-matbao-invoice-dat-top-15-don-vi-duoc-cuc-thue-khuyen-dung",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-matbao-invoice-ho-tro-thanh-nien-khoi-nghiep-chuyen-doi-so-hon-11-ty-dong",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-matbao-invoice-ho-tro-thanh-nien-khoi-nghiep-chuyen-doi-so-hon-11-ty-dong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-matbao-invoice-tiep-tuc-dat-giai-best-solutions-awards-2023",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-matbao-invoice-tiep-tuc-dat-giai-best-solutions-awards-2023",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-matbao-invoice-xuat-sac-dat-danh-hieu-chia-khoa-vang-2021",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-matbao-invoice-xuat-sac-dat-danh-hieu-chia-khoa-vang-2021",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-mifi-dong-hanh-cung-nganh-van-tai-hanh-khach-chuyen-doi-so-toan-dien",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-mifi-dong-hanh-cung-nganh-van-tai-hanh-khach-chuyen-doi-so-toan-dien",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-mifi-lua-chon-bao-mat-cho-doanh-nghiep",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-mifi-lua-chon-bao-mat-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-mifi-phat-trien-thuong-hieu-cho-1-000-doanh-nghiep-tre",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-mifi-phat-trien-thuong-hieu-cho-1-000-doanh-nghiep-tre",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-an-toan-mifi-va-hanh-trinh-chinh-phuc-khach-hang",
+      "destination": "/articles/hoa-don-dien-tu-an-toan-mifi-va-hanh-trinh-chinh-phuc-khach-hang",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-ban-hang-la-gi-tim-hieu-quy-dinh-va-cach-dang-ky-hoa-don-dien-tu",
+      "destination": "/articles/hoa-don-dien-tu-ban-hang-la-gi-tim-hieu-quy-dinh-va-cach-dang-ky-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-bao-mat-thong-tin-cho-doanh-nghiep-nam-2022-2",
+      "destination": "/articles/hoa-don-dien-tu-bao-mat-thong-tin-cho-doanh-nghiep-nam-2022-2",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-buoc-dot-pha-cho-khoi-doanh-nghiep-b2b",
+      "destination": "/articles/hoa-don-dien-tu-buoc-dot-pha-cho-khoi-doanh-nghiep-b2b",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-cho-benh-vien-buoc-dot-pha-cua-benh-vien-trong-ky-nguyen-so",
+      "destination": "/articles/hoa-don-dien-tu-cho-benh-vien-buoc-dot-pha-cua-benh-vien-trong-ky-nguyen-so",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-cho-truong-hoc",
+      "destination": "/articles/hoa-don-dien-tu-cho-truong-hoc",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-co-bat-buoc-khong",
+      "destination": "/articles/hoa-don-dien-tu-co-bat-buoc-khong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-co-bi-mat-khong",
+      "destination": "/articles/hoa-don-dien-tu-co-bi-mat-khong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-co-can-dong-dau-khong",
+      "destination": "/articles/hoa-don-dien-tu-co-can-dong-dau-khong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-co-dang-duoc-luu-tru-an-toan",
+      "destination": "/articles/hoa-don-dien-tu-co-dang-duoc-luu-tru-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-co-xuat-lui-ngay-duoc-khong",
+      "destination": "/articles/hoa-don-dien-tu-co-xuat-lui-ngay-duoc-khong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-danh-cho-nguoi-moi-bat-dau",
+      "destination": "/articles/hoa-don-dien-tu-danh-cho-nguoi-moi-bat-dau",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-dau-vao-mien-phi-co-that-su-mien-phi",
+      "destination": "/articles/hoa-don-dien-tu-dau-vao-mien-phi-co-that-su-mien-phi",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-giai-phap-toi-uu-ngan-chan-tinh-trang-hoa-don-gia",
+      "destination": "/articles/hoa-don-dien-tu-giai-phap-toi-uu-ngan-chan-tinh-trang-hoa-don-gia",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-hop-le-la-gi-the-nao-la-hoa-don-dien-tu-hop-phap",
+      "destination": "/articles/hoa-don-dien-tu-hop-le-la-gi-the-nao-la-hoa-don-dien-tu-hop-phap",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-khong-co-ma-cua-co-quan-thue-to-chuc-nao-se-dung-loai-hoa-don-nay",
+      "destination": "/articles/hoa-don-dien-tu-khong-co-ma-cua-co-quan-thue-to-chuc-nao-se-dung-loai-hoa-don-nay",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-la-gi-moi-dieu-can-biet-ve-hoa-don-truc-tuyen",
+      "destination": "/articles/hoa-don-dien-tu-la-gi-moi-dieu-can-biet-ve-hoa-don-truc-tuyen",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-nganh-thuc-pham-la-gi-cach-dang-ky-hddt-cho-nganh",
+      "destination": "/articles/hoa-don-dien-tu-nganh-thuc-pham-la-gi-cach-dang-ky-hddt-cho-nganh",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-nganh-vang-la-gi-giai-phap-tich-hop-phan-mem-ban-vang",
+      "destination": "/articles/hoa-don-dien-tu-nganh-vang-la-gi-giai-phap-tich-hop-phan-mem-ban-vang",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-tang-tinh-canh-tranh-cho-doanh-nghiep",
+      "destination": "/articles/hoa-don-dien-tu-tang-tinh-canh-tranh-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-that-va-gia-ac-mong-cua-doanh-nghiep",
+      "destination": "/articles/hoa-don-dien-tu-that-va-gia-ac-mong-cua-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-thong-tu-68",
+      "destination": "/articles/hoa-don-dien-tu-thong-tu-68",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-tren-shopee-dinh-nghia-loi-ich-va-cach-xu-ly-van-de",
+      "destination": "/articles/hoa-don-dien-tu-tren-shopee-dinh-nghia-loi-ich-va-cach-xu-ly-van-de",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-uy-tin",
+      "destination": "/articles/hoa-don-dien-tu-uy-tin",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-xang-dau-la-gi-quy-dinh-ve-hoa-don-dien-tu-nganh-xang-dau",
+      "destination": "/articles/hoa-don-dien-tu-xang-dau-la-gi-quy-dinh-ve-hoa-don-dien-tu-nganh-xang-dau",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-dien-tu-xu-huong-cong-tac-ke-toan-doanh-nghiep",
+      "destination": "/articles/hoa-don-dien-tu-xu-huong-cong-tac-ke-toan-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-do-la-gi-can-luu-y-gi-khi-xuat-hoa-don-do",
+      "destination": "/articles/hoa-don-do-la-gi-can-luu-y-gi-khi-xuat-hoa-don-do",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-gia-tri-gia-tang-la-gi-kien-thuc-nganh-ke-toan-can-phai-biet",
+      "destination": "/articles/hoa-don-gia-tri-gia-tang-la-gi-kien-thuc-nganh-ke-toan-can-phai-biet",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-may-man-tu-tong-cuc-thue-giai-thuong-len-den-50-trieu-dong",
+      "destination": "/articles/hoa-don-may-man-tu-tong-cuc-thue-giai-thuong-len-den-50-trieu-dong",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-don-tiep-khach-co-can-bang-ke",
+      "destination": "/articles/hoa-don-tiep-khach-co-can-bang-ke",
+      "permanent": true
+    },
+    {
+      "source": "/hoa-on-ban-hang-online-giai-phap-tu-ong-hoa-quy-trinh-xu-ly-on-hang-a-kenh",
+      "destination": "/articles/hoa-on-ban-hang-online-giai-phap-tu-ong-hoa-quy-trinh-xu-ly-on-hang-a-kenh",
+      "permanent": true
+    },
+    {
+      "source": "/hoan-ung-la-gi-vai-tro-va-quy-trinh-hoan-ung-trong-doanh-nghiep",
+      "destination": "/articles/hoan-ung-la-gi-vai-tro-va-quy-trinh-hoan-ung-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/hoi-dap-quyet-toan-thue-thu-nhap-ca-nhan-cuc-thue-thanh-pho-ho-chi-minh",
+      "destination": "/articles/hoi-dap-quyet-toan-thue-thu-nhap-ca-nhan-cuc-thue-thanh-pho-ho-chi-minh",
+      "permanent": true
+    },
+    {
+      "source": "/hoi-dap-ve-gia-han-nop-thue-2023-phong-tuyen-truyen-cuc-thue-binh-dinh",
+      "destination": "/articles/hoi-dap-ve-gia-han-nop-thue-2023-phong-tuyen-truyen-cuc-thue-binh-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/hop-tac-chien-luoc-giua-mat-bao-invoice-va-tourkit",
+      "destination": "/articles/hop-tac-chien-luoc-giua-mat-bao-invoice-va-tourkit",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-02-cach-nop-bao-cao-tinh-hinh-su-dung-lao-dong-2022",
+      "destination": "/articles/huong-dan-02-cach-nop-bao-cao-tinh-hinh-su-dung-lao-dong-2022",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-3-buoc-lap-hoa-don-dien-tu-e-com-tren-shopee",
+      "destination": "/articles/huong-dan-3-buoc-lap-hoa-don-dien-tu-e-com-tren-shopee",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-3-cach-kiem-tra-thoi-han-chu-ky-so",
+      "destination": "/articles/huong-dan-3-cach-kiem-tra-thoi-han-chu-ky-so",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cac-thu-tuc-thay-doi-thong-tin-huy-so-hoa-don-khi-da-duoc-thue-duyet-su-dung",
+      "destination": "/articles/huong-dan-cac-thu-tuc-thay-doi-thong-tin-huy-so-hoa-don-khi-da-duoc-thue-duyet-su-dung",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-dang-ky-hoan-thue-dien-tu-bang-etax",
+      "destination": "/articles/huong-dan-cach-dang-ky-hoan-thue-dien-tu-bang-etax",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-hach-toan-tra-lai-hang-mua-voi-ben-mua-ben-ban",
+      "destination": "/articles/huong-dan-cach-hach-toan-tra-lai-hang-mua-voi-ben-mua-ben-ban",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-ke-khai-bo-sung-quyet-toan-thue-tndn",
+      "destination": "/articles/huong-dan-cach-ke-khai-bo-sung-quyet-toan-thue-tndn",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-khai-bao-thue-hai-quan-va-nhung-yeu-cau-can-chu-y",
+      "destination": "/articles/huong-dan-cach-khai-bao-thue-hai-quan-va-nhung-yeu-cau-can-chu-y",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-khai-bao-thue-tren-doanh-thu",
+      "destination": "/articles/huong-dan-cach-khai-bao-thue-tren-doanh-thu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-kich-hoat-dich-vu-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-cach-kich-hoat-dich-vu-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-kiem-tra-hoa-don-dien-tu-co-ma-xac-thuc",
+      "destination": "/articles/huong-dan-cach-kiem-tra-hoa-don-dien-tu-co-ma-xac-thuc",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-lap-bao-cao-tai-chinh-2021-chinh-xac-nhanh-nhat",
+      "destination": "/articles/huong-dan-cach-lap-bao-cao-tai-chinh-2021-chinh-xac-nhanh-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-lap-bao-cao-tinh-hinh-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-cach-lap-bao-cao-tinh-hinh-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-lap-bien-ban-mat-hoa-don-dau-vao-lien-2-moi-nhat-2022",
+      "destination": "/articles/huong-dan-cach-lap-bien-ban-mat-hoa-don-dau-vao-lien-2-moi-nhat-2022",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-lay-hoa-on-ien-tu-khi-mua-quan-ao-online-tai-cua-hang",
+      "destination": "/articles/huong-dan-cach-lay-hoa-on-ien-tu-khi-mua-quan-ao-online-tai-cua-hang",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-luu-tru-hoa-don-dien-tu-dau-vao",
+      "destination": "/articles/huong-dan-cach-luu-tru-hoa-don-dien-tu-dau-vao",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-luu-tru-hoa-don-dien-tu-theo-dung-quy-dinh",
+      "destination": "/articles/huong-dan-cach-luu-tru-hoa-don-dien-tu-theo-dung-quy-dinh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-xu-ly-hoa-don-dien-tu-viet-sai",
+      "destination": "/articles/huong-dan-cach-xu-ly-hoa-don-dien-tu-viet-sai",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-xu-ly-khi-gap-loi-khai-quyet-toan-thue",
+      "destination": "/articles/huong-dan-cach-xu-ly-khi-gap-loi-khai-quyet-toan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cach-xuat-hoa-don-hang-bieu-tang-cho-khach-hang-noi-bo",
+      "destination": "/articles/huong-dan-cach-xuat-hoa-don-hang-bieu-tang-cho-khach-hang-noi-bo",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-cap-nhat-thong-tin-can-cuoc-cong-dan-trong-dang-ky-thue-theo-phuong-thuc-dien-tu",
+      "destination": "/articles/huong-dan-cap-nhat-thong-tin-can-cuoc-cong-dan-trong-dang-ky-thue-theo-phuong-thuc-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-che-do-ke-toan-ho-kinh-doanh",
+      "destination": "/articles/huong-dan-che-do-ke-toan-ho-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chi-tiet-cach-kiem-tra-hoa-don-dien-tu-that-hay-gia",
+      "destination": "/articles/huong-dan-chi-tiet-cach-kiem-tra-hoa-don-dien-tu-that-hay-gia",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chi-tiet-cach-viet-bao-cao-thuc-tap-ke-toan-cho-sinh-vien",
+      "destination": "/articles/huong-dan-chi-tiet-cach-viet-bao-cao-thuc-tap-ke-toan-cho-sinh-vien",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chi-tiet-cach-xu-ly-mat-hoa-don-do-gtgt-vat",
+      "destination": "/articles/huong-dan-chi-tiet-cach-xu-ly-mat-hoa-don-do-gtgt-vat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chi-tiet-lam-bao-cao-thue-hang-quy",
+      "destination": "/articles/huong-dan-chi-tiet-lam-bao-cao-thue-hang-quy",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chi-tiet-nghi-dinh-337-2025-nd-cp-quy-dinh-moi-nhat-ve-hop-dong-lao-dong-dien-tu-2026",
+      "destination": "/articles/huong-dan-chi-tiet-nghi-dinh-337-2025-nd-cp-quy-dinh-moi-nhat-ve-hop-dong-lao-dong-dien-tu-2026",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-chon-chu-ky-so-ke-khai-bhxh-chuan-nhat",
+      "destination": "/articles/huong-dan-chon-chu-ky-so-ke-khai-bhxh-chuan-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-chung-tu-khau-tru-thue-thu-nhap-ca-nhan-dien-tu-online-cuc-thue-ho-chi-minh",
+      "destination": "/articles/huong-dan-dang-ky-chung-tu-khau-tru-thue-thu-nhap-ca-nhan-dien-tu-online-cuc-thue-ho-chi-minh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-giam-tru-gia-canh-nguoi-phu-thuoc",
+      "destination": "/articles/huong-dan-dang-ky-giam-tru-gia-canh-nguoi-phu-thuoc",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-kich-hoat-goi-phan-mem-hoa-don-dien-tu-mien-phi-mifi-200",
+      "destination": "/articles/huong-dan-dang-ky-kich-hoat-goi-phan-mem-hoa-don-dien-tu-mien-phi-mifi-200",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-nhan-tien-ho-tro-cho-nguoi-lao-dong-anh-huong-dich",
+      "destination": "/articles/huong-dan-dang-ky-nhan-tien-ho-tro-cho-nguoi-lao-dong-anh-huong-dich",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-tai-khoan-ca-nhan-giao-dich-thue-dien-tu",
+      "destination": "/articles/huong-dan-dang-ky-tai-khoan-ca-nhan-giao-dich-thue-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dang-ky-va-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-dang-ky-va-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-dinh-khoan-trong-cac-nghiep-vu-ke-toan-moi-nhat-2023",
+      "destination": "/articles/huong-dan-dinh-khoan-trong-cac-nghiep-vu-ke-toan-moi-nhat-2023",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-hach-toan-tien-cham-nop-thue-moi-nhat",
+      "destination": "/articles/huong-dan-hach-toan-tien-cham-nop-thue-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-ke-khai-doi-voi-hoat-dong-cho-thue-tai-san-theo-tt40-2021",
+      "destination": "/articles/huong-dan-ke-khai-doi-voi-hoat-dong-cho-thue-tai-san-theo-tt40-2021",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-ke-khai-thue-tncn-doi-voi-ca-nhan-co-thu-nhap-tu-chuyen-nhuong-von-truc-tiep-khai-thue-voi-co-quan-thue-mau-so-04-cnv-tncn",
+      "destination": "/articles/huong-dan-ke-khai-thue-tncn-doi-voi-ca-nhan-co-thu-nhap-tu-chuyen-nhuong-von-truc-tiep-khai-thue-voi-co-quan-thue-mau-so-04-cnv-tncn",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-ke-toan-su-dung-mail-merge-de-toi-uu-hoa-cong-viec",
+      "destination": "/articles/huong-dan-ke-toan-su-dung-mail-merge-de-toi-uu-hoa-cong-viec",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-khai-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh",
+      "destination": "/articles/huong-dan-khai-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-khai-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-2",
+      "destination": "/articles/huong-dan-khai-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-2",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-khai-thue-nop-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-theo-phuong-phap-khoan",
+      "destination": "/articles/huong-dan-khai-thue-nop-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-theo-phuong-phap-khoan",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-lap-bien-ban-dieu-chinh-hoa-don-sai-noi-dung",
+      "destination": "/articles/huong-dan-lap-bien-ban-dieu-chinh-hoa-don-sai-noi-dung",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-lap-hoa-don-gtgt-theo-nghi-quyet-43-ve-giam-vat",
+      "destination": "/articles/huong-dan-lap-hoa-don-gtgt-theo-nghi-quyet-43-ve-giam-vat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-lap-quyet-dinh-phat-hanh-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-lap-quyet-dinh-phat-hanh-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-le-phi-thue-mon-bai",
+      "destination": "/articles/huong-dan-le-phi-thue-mon-bai",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-nguoi-nop-thue-ve-ma-id",
+      "destination": "/articles/huong-dan-nguoi-nop-thue-ve-ma-id",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-quan-ly-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-quan-ly-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-quy-khach-cach-kiem-tra-danh-muc-san-pham-co-thuoc-dien-chinh-sach-sach-giam-thue-gtgt-2",
+      "destination": "/articles/huong-dan-quy-khach-cach-kiem-tra-danh-muc-san-pham-co-thuoc-dien-chinh-sach-sach-giam-thue-gtgt-2",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-quyet-toan-thue-2022-cua-cuc-thue-tp-ho-chi-minh",
+      "destination": "/articles/huong-dan-quyet-toan-thue-2022-cua-cuc-thue-tp-ho-chi-minh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-su-dung-ham-index-trong-excel-cho-nguoi-lam-ke-toan",
+      "destination": "/articles/huong-dan-su-dung-ham-index-trong-excel-cho-nguoi-lam-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-su-dung-hoa-don-dien-tu-an-toan-mifi-lan-dau",
+      "destination": "/articles/huong-dan-su-dung-hoa-don-dien-tu-an-toan-mifi-lan-dau",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-sua-loi-htkk-tu-thoat",
+      "destination": "/articles/huong-dan-sua-loi-htkk-tu-thoat",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-sua-loi-sai-ma-so-thue-tren-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-sua-loi-sai-ma-so-thue-tren-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-thu-tuc-dang-ky-chu-ky-so-ca-nhan-doanh-nghiep",
+      "destination": "/articles/huong-dan-thu-tuc-dang-ky-chu-ky-so-ca-nhan-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-tra-cuu-doanh-nghiep-rui-ro-vi-pham",
+      "destination": "/articles/huong-dan-tra-cuu-doanh-nghiep-rui-ro-vi-pham",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-tra-cuu-hoa-don-dien-tu",
+      "destination": "/articles/huong-dan-tra-cuu-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-trien-khai-hddt-co-ma-cua-co-quan-thue-khoi-tao-tu-may-tinh-tien",
+      "destination": "/articles/huong-dan-trien-khai-hddt-co-ma-cua-co-quan-thue-khoi-tao-tu-may-tinh-tien",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-tu-quyet-toan-thue-thu-nhap-ca-nhan-online-nam-2022",
+      "destination": "/articles/huong-dan-tu-quyet-toan-thue-thu-nhap-ca-nhan-online-nam-2022",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xu-ly-hoa-don",
+      "destination": "/articles/huong-dan-xu-ly-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xu-ly-hoa-don-dau-vao-theo-quy-dinh-moi-nhat-cua-bo-tai-chinh",
+      "destination": "/articles/huong-dan-xu-ly-hoa-don-dau-vao-theo-quy-dinh-moi-nhat-cua-bo-tai-chinh",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xu-ly-hoa-on-chung-tu-ien-tu-theo-thong-tu-912026tt-btc",
+      "destination": "/articles/huong-dan-xu-ly-hoa-on-chung-tu-ien-tu-theo-thong-tu-912026tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xu-ly-truong-hop-mat-hoa-don-lien-2",
+      "destination": "/articles/huong-dan-xu-ly-truong-hop-mat-hoa-don-lien-2",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xuat-hoa-don-nghi-quyet-43-2022-qh15",
+      "destination": "/articles/huong-dan-xuat-hoa-don-nghi-quyet-43-2022-qh15",
+      "permanent": true
+    },
+    {
+      "source": "/huong-dan-xuat-hoa-don-tra-hang",
+      "destination": "/articles/huong-dan-xuat-hoa-don-tra-hang",
+      "permanent": true
+    },
+    {
+      "source": "/huy-hoa-don-giay-va-chuyen-doi-sang-hoa-don-dien-tu",
+      "destination": "/articles/huy-hoa-don-giay-va-chuyen-doi-sang-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-ai-cach-mang-hoa-cong-viec-ke-toan-vien",
+      "destination": "/articles/ke-toan-ai-cach-mang-hoa-cong-viec-ke-toan-vien",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-benh-vien-la-gi-nhung-yeu-cau-dac-thu-trong-cong-viec",
+      "destination": "/articles/ke-toan-benh-vien-la-gi-nhung-yeu-cau-dac-thu-trong-cong-viec",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-khong-con-tran-tro-khi-da-co-hoa-don-dien-tu-an-toan-matbao-invoice",
+      "destination": "/articles/ke-toan-khong-con-tran-tro-khi-da-co-hoa-don-dien-tu-an-toan-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-nen-xu-ly-sao-khi-bang-can-doi-ke-toan-khong-can",
+      "destination": "/articles/ke-toan-nen-xu-ly-sao-khi-bang-can-doi-ke-toan-khong-can",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-noi-bo-va-ke-toan-thue-co-gi-khac-nhau",
+      "destination": "/articles/ke-toan-noi-bo-va-ke-toan-thue-co-gi-khac-nhau",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-quan-tri-cho-doanh-nghiep-co-vai-tro-quan-trong-nhu-the-nao",
+      "destination": "/articles/ke-toan-quan-tri-cho-doanh-nghiep-co-vai-tro-quan-trong-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-thue-gia-tri-gia-tang",
+      "destination": "/articles/ke-toan-thue-gia-tri-gia-tang",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-thue-la-gi-cac-nghiep-vu-co-ban-cua-ke-toan-thue-trong-doanh-nghiep-moi-nhat",
+      "destination": "/articles/ke-toan-thue-la-gi-cac-nghiep-vu-co-ban-cua-ke-toan-thue-trong-doanh-nghiep-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-truong-bat-buoc-co-o-cac-loai-doanh-nghiep-nao",
+      "destination": "/articles/ke-toan-truong-bat-buoc-co-o-cac-loai-doanh-nghiep-nao",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-truong-la-gi-nhiem-vu-cua-ke-toan-truong-trong-doanh-nghiep",
+      "destination": "/articles/ke-toan-truong-la-gi-nhiem-vu-cua-ke-toan-truong-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/ke-toan-xay-dung-co-nhung-diem-gi-can-luu-y-hach-toan-va-lap-bao-cao",
+      "destination": "/articles/ke-toan-xay-dung-co-nhung-diem-gi-can-luu-y-hach-toan-va-lap-bao-cao",
+      "permanent": true
+    },
+    {
+      "source": "/ket-qua-boc-tham-trung-thuong-khao-sat-nhu-cau-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/ket-qua-boc-tham-trung-thuong-khao-sat-nhu-cau-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/kha-nang-thanh-toan-hien-hanh-current-ratio-la-gi-cach-tinh-va-danh-gia-kha-nang",
+      "destination": "/articles/kha-nang-thanh-toan-hien-hanh-current-ratio-la-gi-cach-tinh-va-danh-gia-kha-nang",
+      "permanent": true
+    },
+    {
+      "source": "/khac-biet-giua-hoa-don-giay-va-phan-mem-hoa-don-dien-tu-nganh-xang-dau",
+      "destination": "/articles/khac-biet-giua-hoa-don-giay-va-phan-mem-hoa-don-dien-tu-nganh-xang-dau",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue",
+      "destination": "/articles/khai-bao-thue",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-ban-dau",
+      "destination": "/articles/khai-bao-thue-ban-dau",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-ca-nhan",
+      "destination": "/articles/khai-bao-thue-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-cuoi-nam",
+      "destination": "/articles/khai-bao-thue-cuoi-nam",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-doanh-nghiep",
+      "destination": "/articles/khai-bao-thue-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-khach-san",
+      "destination": "/articles/khai-bao-thue-khach-san",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-nhap-khau",
+      "destination": "/articles/khai-bao-thue-nhap-khau",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-o-dau-va-lam-nhu-the-nao",
+      "destination": "/articles/khai-bao-thue-o-dau-va-lam-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/khai-bao-thue-sai",
+      "destination": "/articles/khai-bao-thue-sai",
+      "permanent": true
+    },
+    {
+      "source": "/kham-pha-ngay-cuoc-cach-mang-hoa-don-dien-tu-cho-benh-vien",
+      "destination": "/articles/kham-pha-ngay-cuoc-cach-mang-hoa-don-dien-tu-cho-benh-vien",
+      "permanent": true
+    },
+    {
+      "source": "/kham-pha-nhung-uu-diem-vuot-troi-cua-hoa-don-dien-tu-mien-phi",
+      "destination": "/articles/kham-pha-nhung-uu-diem-vuot-troi-cua-hoa-don-dien-tu-mien-phi",
+      "permanent": true
+    },
+    {
+      "source": "/khao-sat-khach-hang-khao-sat-ngay-nhan-qua-lien-tay",
+      "destination": "/articles/khao-sat-khach-hang-khao-sat-ngay-nhan-qua-lien-tay",
+      "permanent": true
+    },
+    {
+      "source": "/khao-sat-ngay-qua-lien-tay-tham-gia-khao-sat-tu-mifi-de-nhan-nhieu-phan-qua-hap-dan",
+      "destination": "/articles/khao-sat-ngay-qua-lien-tay-tham-gia-khao-sat-tu-mifi-de-nhan-nhieu-phan-qua-hap-dan",
+      "permanent": true
+    },
+    {
+      "source": "/khao-sat-nhanh-tay-dung-hoa-don-dien-tu-nhanh-chong",
+      "destination": "/articles/khao-sat-nhanh-tay-dung-hoa-don-dien-tu-nhanh-chong",
+      "permanent": true
+    },
+    {
+      "source": "/khau-hao-tai-san-co-dinh-trong-doanh-nghiep-la-gi",
+      "destination": "/articles/khau-hao-tai-san-co-dinh-trong-doanh-nghiep-la-gi",
+      "permanent": true
+    },
+    {
+      "source": "/khoi-tao-hoa-don-dien-tu-can-nhung-chi-phi-gi",
+      "destination": "/articles/khoi-tao-hoa-don-dien-tu-can-nhung-chi-phi-gi",
+      "permanent": true
+    },
+    {
+      "source": "/khuyen-mai-hot-nhat-mifi-va-infoplus-tung-uu-dai-giam-gia-khung",
+      "destination": "/articles/khuyen-mai-hot-nhat-mifi-va-infoplus-tung-uu-dai-giam-gia-khung",
+      "permanent": true
+    },
+    {
+      "source": "/khuyen-mai-uu-dai-ngay-san-lien-tay",
+      "destination": "/articles/khuyen-mai-uu-dai-ngay-san-lien-tay",
+      "permanent": true
+    },
+    {
+      "source": "/kiem-soat-hoa-don-dien-tu",
+      "destination": "/articles/kiem-soat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/kiem-toan-la-gi-quy-trinh-kiem-toan-trong-doanh-nghiep",
+      "destination": "/articles/kiem-toan-la-gi-quy-trinh-kiem-toan-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/kinh-nghiem-ke-toan-tong-hop-cuc-hay",
+      "destination": "/articles/kinh-nghiem-ke-toan-tong-hop-cuc-hay",
+      "permanent": true
+    },
+    {
+      "source": "/kinh-nghiem-quyet-toan-thue",
+      "destination": "/articles/kinh-nghiem-quyet-toan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/kinh-nghiem-su-dung-hoa-don-dien-tu-day-du-nhat",
+      "destination": "/articles/kinh-nghiem-su-dung-hoa-don-dien-tu-day-du-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/ky-nang-quan-trong-cua-ke-toan-chuyen-nghiep",
+      "destination": "/articles/ky-nang-quan-trong-cua-ke-toan-chuyen-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/ky-so-va-xac-thuc-tren-nen-tang-web",
+      "destination": "/articles/ky-so-va-xac-thuc-tren-nen-tang-web",
+      "permanent": true
+    },
+    {
+      "source": "/lam-the-nao-de-tro-thanh-ke-toan-benh-vien-muc-luong-va-trien-vong-trong-su-nghiep",
+      "destination": "/articles/lam-the-nao-de-tro-thanh-ke-toan-benh-vien-muc-luong-va-trien-vong-trong-su-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/lam-the-nao-e-tao-hoa-on-ban-hang-online",
+      "destination": "/articles/lam-the-nao-e-tao-hoa-on-ban-hang-online",
+      "permanent": true
+    },
+    {
+      "source": "/lich-huong-dan-chuyen-doi-qua-zoom",
+      "destination": "/articles/lich-huong-dan-chuyen-doi-qua-zoom",
+      "permanent": true
+    },
+    {
+      "source": "/lo-dien-nhan-vat-nguoi-ay-la-ai-noi-len-noi-long-ke-toan-thoi-nay",
+      "destination": "/articles/lo-dien-nhan-vat-nguoi-ay-la-ai-noi-len-noi-long-ke-toan-thoi-nay",
+      "permanent": true
+    },
+    {
+      "source": "/lo-thong-tin-khach-hang-doanh-nghiep-se-bi-xu-phat-nhu-the-nao",
+      "destination": "/articles/lo-thong-tin-khach-hang-doanh-nghiep-se-bi-xu-phat-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/lo-trinh-chuyen-doi-hoa-don-dien-tu-theo-nghi-dinh-70",
+      "destination": "/articles/lo-trinh-chuyen-doi-hoa-don-dien-tu-theo-nghi-dinh-70",
+      "permanent": true
+    },
+    {
+      "source": "/loai-ap-dung-hoa-don-dien-tu",
+      "destination": "/articles/loai-ap-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/loi-ich-cua-viec-chuyen-doi-so-nganh-fnb-trong-thoi-dai-cong-nghe-4-0",
+      "destination": "/articles/loi-ich-cua-viec-chuyen-doi-so-nganh-fnb-trong-thoi-dai-cong-nghe-4-0",
+      "permanent": true
+    },
+    {
+      "source": "/loi-ich-cua-viec-su-dung-phan-mem-quan-ly-hoa-don-dien-tu-dau-vao",
+      "destination": "/articles/loi-ich-cua-viec-su-dung-phan-mem-quan-ly-hoa-don-dien-tu-dau-vao",
+      "permanent": true
+    },
+    {
+      "source": "/loi-nhuan-rong-la-gi-su-khac-biet-giua-loi-nhuan-rong-va-loi-nhuan-gop",
+      "destination": "/articles/loi-nhuan-rong-la-gi-su-khac-biet-giua-loi-nhuan-rong-va-loi-nhuan-gop",
+      "permanent": true
+    },
+    {
+      "source": "/loi-nhuan-sau-thue",
+      "destination": "/articles/loi-nhuan-sau-thue",
+      "permanent": true
+    },
+    {
+      "source": "/loi-treo-phan-mem-excel-nguyen-nhan-va-cach-xu-ly-cho-ke-toan",
+      "destination": "/articles/loi-treo-phan-mem-excel-nguyen-nhan-va-cach-xu-ly-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/luat-co-hieu-luc-tu-1-7-2026-5-thay-doi-lon-can-biet",
+      "destination": "/articles/luat-co-hieu-luc-tu-1-7-2026-5-thay-doi-lon-can-biet",
+      "permanent": true
+    },
+    {
+      "source": "/luat-quan-ly-thue-38-2019-qh14",
+      "destination": "/articles/luat-quan-ly-thue-38-2019-qh14",
+      "permanent": true
+    },
+    {
+      "source": "/luu-y-khi-chuyen-doi-sang-hoa-don-dien-tu",
+      "destination": "/articles/luu-y-khi-chuyen-doi-sang-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/luu-y-thoi-han-luu-tru-hoa-don-dien-tu-cho-doanh-nghiep",
+      "destination": "/articles/luu-y-thoi-han-luu-tru-hoa-don-dien-tu-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/ma-hoa-du-lieu-de-bao-mat-hoa-don",
+      "destination": "/articles/ma-hoa-du-lieu-de-bao-mat-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-cham-ngan-cam-hung-tai-su-kien-10-nam-vung-tri-thuc-van-buoc-chan-doanh-nhan-viet",
+      "destination": "/articles/mat-bao-cham-ngan-cam-hung-tai-su-kien-10-nam-vung-tri-thuc-van-buoc-chan-doanh-nhan-viet",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-dong-hanh-cung-su-kien-e-commerce-day-hue-2023",
+      "destination": "/articles/mat-bao-dong-hanh-cung-su-kien-e-commerce-day-hue-2023",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-dong-hanh-tang-truong-ben-vung-tai-nhip-cau-asean",
+      "destination": "/articles/mat-bao-dong-hanh-tang-truong-ben-vung-tai-nhip-cau-asean",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-dong-hanh-voi-ung-dung-gxe-buoc-dot-pha-trong-nganh-dat-xe-cong-nghe-viet",
+      "destination": "/articles/mat-bao-dong-hanh-voi-ung-dung-gxe-buoc-dot-pha-trong-nganh-dat-xe-cong-nghe-viet",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-invoice-dong-hanh-cung-travai-day-2025-khep-lai-thanh-cong-ruc-ro",
+      "destination": "/articles/mat-bao-invoice-dong-hanh-cung-travai-day-2025-khep-lai-thanh-cong-ruc-ro",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-tham-du-hoi-thao-ai-va-xu-huong-thuong-mai-dien-tu-2025-voi-vai-tro-nha-tai-tro-kim-cuong",
+      "destination": "/articles/mat-bao-tham-du-hoi-thao-ai-va-xu-huong-thuong-mai-dien-tu-2025-voi-vai-tro-nha-tai-tro-kim-cuong",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-va-eastern-sun-viet-nam-chinh-thuc-ky-ket-hop-tac-chien-luoc-cung-kien-tao-he-sinh-thai-so-vuot-troi-cho-doanh-nghiep",
+      "destination": "/articles/mat-bao-va-eastern-sun-viet-nam-chinh-thuc-ky-ket-hop-tac-chien-luoc-cung-kien-tao-he-sinh-thai-so-vuot-troi-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/mat-bao-vinh-du-dat-2-chung-nhan-iso-cung-luc-90012015-va-270012013",
+      "destination": "/articles/mat-bao-vinh-du-dat-2-chung-nhan-iso-cung-luc-90012015-va-270012013",
+      "permanent": true
+    },
+    {
+      "source": "/mat-hoa-don-dien-tu-doanh-nghiep-bi-phat-nang-nhu-the-nao",
+      "destination": "/articles/mat-hoa-don-dien-tu-doanh-nghiep-bi-phat-nang-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-bat-tay-evotech-kien-tao-he-sinh-thai-tang-truong-toan-dien-cho-doanh-nghiep-viet",
+      "destination": "/articles/matbao-invoice-bat-tay-evotech-kien-tao-he-sinh-thai-tang-truong-toan-dien-cho-doanh-nghiep-viet",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-co-mat-tai-ngay-hoi-cong-nghe-so-tinh-khanh-hoa-nam-2024",
+      "destination": "/articles/matbao-invoice-co-mat-tai-ngay-hoi-cong-nghe-so-tinh-khanh-hoa-nam-2024",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-dong-hanh-cung-hoi-nghi-doi-thoai-thao-go-vuong-mac-cho-doanh-nghiep-kinh-doanh-vang-cua-hoi-my-nghe-kim-hoan-da-quy-tp-hcm",
+      "destination": "/articles/matbao-invoice-dong-hanh-cung-hoi-nghi-doi-thoai-thao-go-vuong-mac-cho-doanh-nghiep-kinh-doanh-vang-cua-hoi-my-nghe-kim-hoan-da-quy-tp-hcm",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-giai-phap-hoa-don-dien-tu-an-toan-hang-dau-viet-nam",
+      "destination": "/articles/matbao-invoice-giai-phap-hoa-don-dien-tu-an-toan-hang-dau-viet-nam",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-hao-hung-tham-du-hoi-thao-lanh-dao-thuong-mai-dien-tu-viet-nam-2025",
+      "destination": "/articles/matbao-invoice-hao-hung-tham-du-hoi-thao-lanh-dao-thuong-mai-dien-tu-viet-nam-2025",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-ho-tro-1-000-doanh-nghiep-quan-10-chuyen-doi-hoa-don-dien-tu-an-toan",
+      "destination": "/articles/matbao-invoice-ho-tro-1-000-doanh-nghiep-quan-10-chuyen-doi-hoa-don-dien-tu-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-hoa-don-dien-tu-duy-nhat-dat-giai-thuong-best-solutions-adward-2021",
+      "destination": "/articles/matbao-invoice-hoa-don-dien-tu-duy-nhat-dat-giai-thuong-best-solutions-adward-2021",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-ky-ket-hop-tac-chien-luoc-cung-dai-hoc-gia-dinh-kien-tao-nguon-nhan-luc-so-trong-ky-nguyen-2026",
+      "destination": "/articles/matbao-invoice-ky-ket-hop-tac-chien-luoc-cung-dai-hoc-gia-dinh-kien-tao-nguon-nhan-luc-so-trong-ky-nguyen-2026",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-nhin-lai-su-kien-ngay-khong-tien-mat-2025-sat-canh-cung-tieu-thuong-viet-chuyen-doi-so",
+      "destination": "/articles/matbao-invoice-nhin-lai-su-kien-ngay-khong-tien-mat-2025-sat-canh-cung-tieu-thuong-viet-chuyen-doi-so",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-ods-chili-ky-ket-thoa-thuan-hop-tac-chien-luoc",
+      "destination": "/articles/matbao-invoice-ods-chili-ky-ket-thoa-thuan-hop-tac-chien-luoc",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-sap-ra-mat-chu-ky-so-moi-mat-bao-ca",
+      "destination": "/articles/matbao-invoice-sap-ra-mat-chu-ky-so-moi-mat-bao-ca",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-sap-ra-mat-san-pham-moi-chu-ky-so-tu-xa-matbao-rss",
+      "destination": "/articles/matbao-invoice-sap-ra-mat-san-pham-moi-chu-ky-so-tu-xa-matbao-rss",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-tao-dau-an-tai-commercex-summit-2026-cung-he-sinh-thai-so-hoa-van-hanh-toan-dien",
+      "destination": "/articles/matbao-invoice-tao-dau-an-tai-commercex-summit-2026-cung-he-sinh-thai-so-hoa-van-hanh-toan-dien",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-tham-du-hoi-thao-phat-trien-chu-ky-so-tai-can-tho-kien-tao-he-sinh-thai-dich-vu-tin-cay-va-so-hoa-toan-dien-doanh-nghiep",
+      "destination": "/articles/matbao-invoice-tham-du-hoi-thao-phat-trien-chu-ky-so-tai-can-tho-kien-tao-he-sinh-thai-dich-vu-tin-cay-va-so-hoa-toan-dien-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-tham-gia-du-an-ho-tro-chuyen-doi-so-cho-doanh-nghiep-tinh-ha-giang",
+      "destination": "/articles/matbao-invoice-tham-gia-du-an-ho-tro-chuyen-doi-so-cho-doanh-nghiep-tinh-ha-giang",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-thang-giai-hang-muc-giai-phap-cntt-an-toan-tieu-bieu-cho-chuyen-doi-so-cua-tai-chia-khoa-vang-2022",
+      "destination": "/articles/matbao-invoice-thang-giai-hang-muc-giai-phap-cntt-an-toan-tieu-bieu-cho-chuyen-doi-so-cua-tai-chia-khoa-vang-2022",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-va-vpbank-ky-ket-hop-tac-chien-luoc-mo-ra-he-sinh-thai-toan-dien-cho-doanh-nghiep-viet",
+      "destination": "/articles/matbao-invoice-va-vpbank-ky-ket-hop-tac-chien-luoc-mo-ra-he-sinh-thai-toan-dien-cho-doanh-nghiep-viet",
+      "permanent": true
+    },
+    {
+      "source": "/matbao-invoice-vinh-du-dong-hanh-cung-su-kien-growthverse-summit-2023",
+      "destination": "/articles/matbao-invoice-vinh-du-dong-hanh-cung-su-kien-growthverse-summit-2023",
+      "permanent": true
+    },
+    {
+      "source": "/mau-bien-ban-mat-hoa-don-do-gtgt",
+      "destination": "/articles/mau-bien-ban-mat-hoa-don-do-gtgt",
+      "permanent": true
+    },
+    {
+      "source": "/mau-hoa-don-dien-tu",
+      "destination": "/articles/mau-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/mau-quyet-dinh-su-dung-hoa-don-dien-tu-dat-chuan",
+      "destination": "/articles/mau-quyet-dinh-su-dung-hoa-don-dien-tu-dat-chuan",
+      "permanent": true
+    },
+    {
+      "source": "/mau-so-07-xn-npt-tncn-bang-ke-khai-ve-nguoi-phai-truc-tiep-nuoi-duong",
+      "destination": "/articles/mau-so-07-xn-npt-tncn-bang-ke-khai-ve-nguoi-phai-truc-tiep-nuoi-duong",
+      "permanent": true
+    },
+    {
+      "source": "/mau-thong-bao-thay-doi-dia-chi-cong-ty-gui-co-quan-thue",
+      "destination": "/articles/mau-thong-bao-thay-doi-dia-chi-cong-ty-gui-co-quan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/meo-excel-cho-dan-ke-toan-benh-vien-toi-uu-cong-viec-hieu-qua",
+      "destination": "/articles/meo-excel-cho-dan-ke-toan-benh-vien-toi-uu-cong-viec-hieu-qua",
+      "permanent": true
+    },
+    {
+      "source": "/meo-ke-toan-3-cach-de-ke-toan-xoa-trung-lap-tren-excel-de-thuc-hien",
+      "destination": "/articles/meo-ke-toan-3-cach-de-ke-toan-xoa-trung-lap-tren-excel-de-thuc-hien",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-200-giai-quyet-moi-van-de-ve-hoa-don-dien-tu",
+      "destination": "/articles/mifi-200-giai-quyet-moi-van-de-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-200-hoa-giai-kho-khan-cua-doanh-nghiep-thoi-dai-so-khi-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/mifi-200-hoa-giai-kho-khan-cua-doanh-nghiep-thoi-dai-so-khi-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-cung-cap-chu-ky-so-an-toan-thuc-day-cong-dong-moi-gioi-bat-dong-san",
+      "destination": "/articles/mifi-cung-cap-chu-ky-so-an-toan-thuc-day-cong-dong-moi-gioi-bat-dong-san",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-dam-bao-luong-kem-phu-cap-cho-nhan-vien-khi-lam-viec-tai-nha-mua-dich",
+      "destination": "/articles/mifi-dam-bao-luong-kem-phu-cap-cho-nhan-vien-khi-lam-viec-tai-nha-mua-dich",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-dap-ung-day-du-cac-yeu-cau-cua-thong-tu-78-ve-hddt",
+      "destination": "/articles/mifi-dap-ung-day-du-cac-yeu-cau-cua-thong-tu-78-ve-hddt",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-dong-hanh-cung-dien-dan-thuong-mai-dien-tu-vobf-2023",
+      "destination": "/articles/mifi-dong-hanh-cung-dien-dan-thuong-mai-dien-tu-vobf-2023",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-dong-hanh-cung-sinh-vien-dinh-huong-nghe-nghiep-vung-buoc-tuong-lai",
+      "destination": "/articles/mifi-dong-hanh-cung-sinh-vien-dinh-huong-nghe-nghiep-vung-buoc-tuong-lai",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-dong-hanh-hoi-tu-van-va-dai-ly-thue-tp-hcm-ky-niem-mot-nam-thanh-lap",
+      "destination": "/articles/mifi-dong-hanh-hoi-tu-van-va-dai-ly-thue-tp-hcm-ky-niem-mot-nam-thanh-lap",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-giai-phap-luu-tru-hang-dau-cho-phan-mem-hoa-don-dien-tu",
+      "destination": "/articles/mifi-giai-phap-luu-tru-hang-dau-cho-phan-mem-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-hoa-don-dien-tu-an-toan-dau-tien-va-duy-nhat-tai-viet-nam-co-mat-tren-microsoft-app",
+      "destination": "/articles/mifi-hoa-don-dien-tu-an-toan-dau-tien-va-duy-nhat-tai-viet-nam-co-mat-tren-microsoft-app",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-ket-hop-voi-vinhms-ho-tro-doanh-nghiep-du-lich-tai-viet-nam-chuyen-doi-so-toan-dien",
+      "destination": "/articles/mifi-ket-hop-voi-vinhms-ho-tro-doanh-nghiep-du-lich-tai-viet-nam-chuyen-doi-so-toan-dien",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-khep-lai-mot-nam-cung-giai-bong-da-bat-hung-super-cup-2022",
+      "destination": "/articles/mifi-khep-lai-mot-nam-cung-giai-bong-da-bat-hung-super-cup-2022",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-mat-bao-ods-m-invoice-va-chili-va-ky-ket-thoa-thuan-hop-tac-chien-luoc",
+      "destination": "/articles/mifi-mat-bao-ods-m-invoice-va-chili-va-ky-ket-thoa-thuan-hop-tac-chien-luoc",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-ods-va-chili-dong-hanh-cung-amazon-global-selling-to-chuc-khoa-2-chuong-trinh-dao-tao-thuong-mai-dien-tu-xuyen-bien-gioi-ky-nguyen-but-pha",
+      "destination": "/articles/mifi-ods-va-chili-dong-hanh-cung-amazon-global-selling-to-chuc-khoa-2-chuong-trinh-dao-tao-thuong-mai-dien-tu-xuyen-bien-gioi-ky-nguyen-but-pha",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-phan-mem-hoa-don-dien-tu-dau-tien-tai-viet-nam-cam-ket-chuan-an-toan-quoc-te",
+      "destination": "/articles/mifi-phan-mem-hoa-don-dien-tu-dau-tien-tai-viet-nam-cam-ket-chuan-an-toan-quoc-te",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-ra-mat-giao-dien-moi-kham-pha-tat-ca-tai-mot-trang-duy-nhat",
+      "destination": "/articles/mifi-ra-mat-giao-dien-moi-kham-pha-tat-ca-tai-mot-trang-duy-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-ra-mat-ung-dung-quan-ly-va-xuat-hoa-don-nhanh-chong-bao-mat-tien-loi-cho-khach-hang",
+      "destination": "/articles/mifi-ra-mat-ung-dung-quan-ly-va-xuat-hoa-don-nhanh-chong-bao-mat-tien-loi-cho-khach-hang",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-tang-mien-phi-goi-mifi-200-cho-doanh-nghiep-moi-thanh-lap",
+      "destination": "/articles/mifi-tang-mien-phi-goi-mifi-200-cho-doanh-nghiep-moi-thanh-lap",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-tham-du-toa-dam-giai-phap-thuc-day-chuyen-doi-so-cho-cac-doanh-nghiep-du-lich-tinh-thua-thien-hue",
+      "destination": "/articles/mifi-tham-du-toa-dam-giai-phap-thuc-day-chuyen-doi-so-cho-cac-doanh-nghiep-du-lich-tinh-thua-thien-hue",
+      "permanent": true
+    },
+    {
+      "source": "/mifi-tien-phong-giai-phap-quan-ly-hoa-don-an-toan-va-nhanh-chong-cho-doanh-nghiep",
+      "destination": "/articles/mifi-tien-phong-giai-phap-quan-ly-hoa-don-an-toan-va-nhanh-chong-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/mot-so-luu-y-khi-quyet-toan-thue-doanh-nghiep-nam-2023",
+      "destination": "/articles/mot-so-luu-y-khi-quyet-toan-thue-doanh-nghiep-nam-2023",
+      "permanent": true
+    },
+    {
+      "source": "/muc-dong-thue-thu-nhap-ca-nhan-la-gi-huong-dan-dong-thue-thu-nhap-ca-nhan",
+      "destination": "/articles/muc-dong-thue-thu-nhap-ca-nhan-la-gi-huong-dan-dong-thue-thu-nhap-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/muc-phat-khi-mat-hoa-don-lien-2",
+      "destination": "/articles/muc-phat-khi-mat-hoa-don-lien-2",
+      "permanent": true
+    },
+    {
+      "source": "/muc-phat-vi-pham-quy-dinh-so-sach-ke-toan-moi-nhat",
+      "destination": "/articles/muc-phat-vi-pham-quy-dinh-so-sach-ke-toan-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/muon-kieu-tinh-gia-cho-hoa-don-dien-tu-mua-gia-goi-co-thuc-su-hoi",
+      "destination": "/articles/muon-kieu-tinh-gia-cho-hoa-don-dien-tu-mua-gia-goi-co-thuc-su-hoi",
+      "permanent": true
+    },
+    {
+      "source": "/nen-dung-app-chu-ky-so-nao-danh-gia-giai-phap-tu-xa-toi-uu-tai-matbao-in",
+      "destination": "/articles/nen-dung-app-chu-ky-so-nao-danh-gia-giai-phap-tu-xa-toi-uu-tai-matbao-in",
+      "permanent": true
+    },
+    {
+      "source": "/ngay-chuyen-doi-so-2023-nang-cap-va-tao-gia-tri-doanh-nghiep",
+      "destination": "/articles/ngay-chuyen-doi-so-2023-nang-cap-va-tao-gia-tri-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-12-2023-nd-cp-ngay-14-4-2023-cua-chinh-phu-gia-hanh-thoi-han-nop-thue-gia-tri-gia-tang-thue-thu-nhap-doanh-nghiep-thue-thu-nhap-ca-nhan-va-tien-thue-dat-trong-nam-2023",
+      "destination": "/articles/nghi-dinh-12-2023-nd-cp-ngay-14-4-2023-cua-chinh-phu-gia-hanh-thoi-han-nop-thue-gia-tri-gia-tang-thue-thu-nhap-doanh-nghiep-thue-thu-nhap-ca-nhan-va-tien-thue-dat-trong-nam-2023",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-123-2020-nd-cp",
+      "destination": "/articles/nghi-dinh-123-2020-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-123-2020-nd-cp-quy-dinh-ve-hoa-don-chung-tu-moi",
+      "destination": "/articles/nghi-dinh-123-2020-nd-cp-quy-dinh-ve-hoa-don-chung-tu-moi",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-125-2020-nd-cp",
+      "destination": "/articles/nghi-dinh-125-2020-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-126-2020-nd-cp",
+      "destination": "/articles/nghi-dinh-126-2020-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-15-2022-nd-cp",
+      "destination": "/articles/nghi-dinh-15-2022-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-31-vbhn-btc-van-ban-hop-nhat-luat-thue-gtgt",
+      "destination": "/articles/nghi-dinh-31-vbhn-btc-van-ban-hop-nhat-luat-thue-gtgt",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-337-2025-nd-cp-hop-dong-lao-dong-dien-tu-cho-doanh-nghiep",
+      "destination": "/articles/nghi-dinh-337-2025-nd-cp-hop-dong-lao-dong-dien-tu-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-41-2022-nd-cp",
+      "destination": "/articles/nghi-dinh-41-2022-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-70-2025-nd-cp-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "destination": "/articles/nghi-dinh-70-2025-nd-cp-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-81-2018-nd-cp",
+      "destination": "/articles/nghi-dinh-81-2018-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-dinh-so-44-2023-nd-cp-giam-thue-gtgt-2-nam-2023",
+      "destination": "/articles/nghi-dinh-so-44-2023-nd-cp-giam-thue-gtgt-2-nam-2023",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-inh-2542026n-cp-co-hieu-luc-tu-01072026-va-thay-oi-ang-ke-quy-inh-ve-hoa-on-ien-tu-chung-tu-ien-tu-2",
+      "destination": "/articles/nghi-inh-2542026n-cp-co-hieu-luc-tu-01072026-va-thay-oi-ang-ke-quy-inh-ve-hoa-on-ien-tu-chung-tu-ien-tu-2",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-quyet-43-2022-qh15",
+      "destination": "/articles/nghi-quyet-43-2022-qh15",
+      "permanent": true
+    },
+    {
+      "source": "/nghi-quyet-so-101-2023-qh15-cua-quoc-hoi-chinh-sach-giam-thue-gtgt-2",
+      "destination": "/articles/nghi-quyet-so-101-2023-qh15-cua-quoc-hoi-chinh-sach-giam-thue-gtgt-2",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-ban-hang",
+      "destination": "/articles/nghiep-vu-ke-toan-ban-hang",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-cong-no",
+      "destination": "/articles/nghiep-vu-ke-toan-cong-no",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-doanh-nghiep-co-ban",
+      "destination": "/articles/nghiep-vu-ke-toan-doanh-nghiep-co-ban",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-hoa-don",
+      "destination": "/articles/nghiep-vu-ke-toan-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-ngan-hang",
+      "destination": "/articles/nghiep-vu-ke-toan-ngan-hang",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-ngan-hang-la-gi-muc-luong-bao-nhieu",
+      "destination": "/articles/nghiep-vu-ke-toan-ngan-hang-la-gi-muc-luong-bao-nhieu",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-thanh-toan-la-gi",
+      "destination": "/articles/nghiep-vu-ke-toan-thanh-toan-la-gi",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-thue",
+      "destination": "/articles/nghiep-vu-ke-toan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/nghiep-vu-ke-toan-tong-hop",
+      "destination": "/articles/nghiep-vu-ke-toan-tong-hop",
+      "permanent": true
+    },
+    {
+      "source": "/ngung-hoa-don-dien-tu-theo-quy-dinh-moi",
+      "destination": "/articles/ngung-hoa-don-dien-tu-theo-quy-dinh-moi",
+      "permanent": true
+    },
+    {
+      "source": "/nguy-co-an-toan-du-lieu-doanh-nghiep-loi-giai-quan-tri-rui-ro-cho-ke-toan",
+      "destination": "/articles/nguy-co-an-toan-du-lieu-doanh-nghiep-loi-giai-quan-tri-rui-ro-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/nguy-co-ma-doc-ransomware-tan-cong-phan-mem-ke-toan",
+      "destination": "/articles/nguy-co-ma-doc-ransomware-tan-cong-phan-mem-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/nguyen-tac-lap-bang-can-doi-ke-toan-chinh-xac-nhat",
+      "destination": "/articles/nguyen-tac-lap-bang-can-doi-ke-toan-chinh-xac-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/nhanh-hon-voi-4-buoc-bao-cao-thue-cho-cong-ty-moi-thanh-lap",
+      "destination": "/articles/nhanh-hon-voi-4-buoc-bao-cao-thue-cho-cong-ty-moi-thanh-lap",
+      "permanent": true
+    },
+    {
+      "source": "/nhiem-vu-cua-ke-toan-truong",
+      "destination": "/articles/nhiem-vu-cua-ke-toan-truong",
+      "permanent": true
+    },
+    {
+      "source": "/nhiem-vu-cua-ke-toan-truong-la-gi",
+      "destination": "/articles/nhiem-vu-cua-ke-toan-truong-la-gi",
+      "permanent": true
+    },
+    {
+      "source": "/nhiem-vu-cua-ke-toan-truong-nhung-thong-tin-ban-can-nam",
+      "destination": "/articles/nhiem-vu-cua-ke-toan-truong-nhung-thong-tin-ban-can-nam",
+      "permanent": true
+    },
+    {
+      "source": "/nhom-doi-tuong-nao-khong-phai-chiu-thue-gtgt-2021",
+      "destination": "/articles/nhom-doi-tuong-nao-khong-phai-chiu-thue-gtgt-2021",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-cau-hoi-thuong-gap-khi-su-dung-hddt-theo-thong-tu-78-2021-tt-btc-va-nghi-dinh-so-123-2020-nd-cp",
+      "destination": "/articles/nhung-cau-hoi-thuong-gap-khi-su-dung-hddt-theo-thong-tu-78-2021-tt-btc-va-nghi-dinh-so-123-2020-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-cau-hoi-thuong-gap-ve-hoa-don-dien-tu",
+      "destination": "/articles/nhung-cau-hoi-thuong-gap-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-cau-hoi-thuong-gap-ve-ke-khai-thue-voi-hoa-don-dien-tu",
+      "destination": "/articles/nhung-cau-hoi-thuong-gap-ve-ke-khai-thue-voi-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-cong-viec-cua-ke-toan-tong-hop-doi-voi-doanh-nghiep-nho",
+      "destination": "/articles/nhung-cong-viec-cua-ke-toan-tong-hop-doi-voi-doanh-nghiep-nho",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-diem-can-luu-y-cua-thong-tu-68-2019-tt-btc",
+      "destination": "/articles/nhung-diem-can-luu-y-cua-thong-tu-68-2019-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-diem-can-luu-y-tai-thong-tu-78-2021-tt-btc-ve-hoa-don-dien-tu",
+      "destination": "/articles/nhung-diem-can-luu-y-tai-thong-tu-78-2021-tt-btc-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-diem-ke-toan-can-biet-ve-to-khai-01-dktd-hddt",
+      "destination": "/articles/nhung-diem-ke-toan-can-biet-ve-to-khai-01-dktd-hddt",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-dieu-doanh-nghiep-can-biet-khi-ung-dung-chu-ky-so-an-toan",
+      "destination": "/articles/nhung-dieu-doanh-nghiep-can-biet-khi-ung-dung-chu-ky-so-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-dieu-doanh-nghiep-can-biet-ve-bao-cao-thue-dien-tu-nam-2022",
+      "destination": "/articles/nhung-dieu-doanh-nghiep-can-biet-ve-bao-cao-thue-dien-tu-nam-2022",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-dieu-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-phan-1",
+      "destination": "/articles/nhung-dieu-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-phan-1",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-dieu-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-phan-2",
+      "destination": "/articles/nhung-dieu-doanh-nghiep-can-biet-ve-hoa-don-dien-tu-phan-2",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-iem-moi-cua-thong-tu-912026tt-btc",
+      "destination": "/articles/nhung-iem-moi-cua-thong-tu-912026tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-loai-thue-phai-nop-khi-thanh-lap-cong-ty-chu-doanh-nghiep-nen-biet",
+      "destination": "/articles/nhung-loai-thue-phai-nop-khi-thanh-lap-cong-ty-chu-doanh-nghiep-nen-biet",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-loi-thuong-gap-khi-chu-cong-ty-tu-lam-ke-toan-cho-doanh-nghiep",
+      "destination": "/articles/nhung-loi-thuong-gap-khi-chu-cong-ty-tu-lam-ke-toan-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-luu-y-khi-lap-bao-cao-tai-chinh-nam-de-tranh-xay-ra-sai-sot",
+      "destination": "/articles/nhung-luu-y-khi-lap-bao-cao-tai-chinh-nam-de-tranh-xay-ra-sai-sot",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-nhiem-vu-can-lam-de-co-chu-ky-dien-tu-hop-phap-cho-doanh-nghiep",
+      "destination": "/articles/nhung-nhiem-vu-can-lam-de-co-chu-ky-dien-tu-hop-phap-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-quy-dinh-va-cach-luu-tru-hoa-don-dien-tu-ban-nen-tham-khao",
+      "destination": "/articles/nhung-quy-dinh-va-cach-luu-tru-hoa-don-dien-tu-ban-nen-tham-khao",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-quy-dinh-ve-hoa-don-dien-tu-ma-doanh-nghiep-can-biet",
+      "destination": "/articles/nhung-quy-dinh-ve-hoa-don-dien-tu-ma-doanh-nghiep-can-biet",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-quy-dinh-ve-tao-chu-ky-dien-tu-chu-ky-so-tren-hoa-don",
+      "destination": "/articles/nhung-quy-dinh-ve-tao-chu-ky-dien-tu-chu-ky-so-tren-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-sai-lam-pho-bien-truoc-khi-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/nhung-sai-lam-pho-bien-truoc-khi-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-su-kien-ro-ri-du-lieu-nghiem-trong-cua-cac-thuong-hieu",
+      "destination": "/articles/nhung-su-kien-ro-ri-du-lieu-nghiem-trong-cua-cac-thuong-hieu",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-truong-hop-khong-phai-xuat-hoa-don",
+      "destination": "/articles/nhung-truong-hop-khong-phai-xuat-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/nhung-viec-ke-toan-can-lam-khi-cong-ty-moi-thanh-lap",
+      "destination": "/articles/nhung-viec-ke-toan-can-lam-khi-cong-ty-moi-thanh-lap",
+      "permanent": true
+    },
+    {
+      "source": "/oda-la-gi-cach-lay-nguon-von-oda-thong-minh",
+      "destination": "/articles/oda-la-gi-cach-lay-nguon-von-oda-thong-minh",
+      "permanent": true
+    },
+    {
+      "source": "/phan-biet-hoa-don-chuyen-doi-voi-hoa-don-giay",
+      "destination": "/articles/phan-biet-hoa-don-chuyen-doi-voi-hoa-don-giay",
+      "permanent": true
+    },
+    {
+      "source": "/phan-biet-hoa-don-dien-tu-co-ma-va-khong-co-ma-cua-co-quan-thue",
+      "destination": "/articles/phan-biet-hoa-don-dien-tu-co-ma-va-khong-co-ma-cua-co-quan-thue",
+      "permanent": true
+    },
+    {
+      "source": "/phan-biet-hoa-don-tu-in-hoa-don-dat-in-va-hoa-don-dien-tu",
+      "destination": "/articles/phan-biet-hoa-don-tu-in-hoa-don-dat-in-va-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/phan-dau-100-doanh-nghiep-tai-tp-hcm-trien-khai-hoa-don-dien-tu",
+      "destination": "/articles/phan-dau-100-doanh-nghiep-tai-tp-hcm-trien-khai-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/phan-mem-hoa-don-dien-tu-la-gi-cong-dung-ma-phan-mem-mang-lai-la-gi",
+      "destination": "/articles/phan-mem-hoa-don-dien-tu-la-gi-cong-dung-ma-phan-mem-mang-lai-la-gi",
+      "permanent": true
+    },
+    {
+      "source": "/phan-mem-ke-toan-dem-lai-loi-ich-gi-cho-doanh-nghiep",
+      "destination": "/articles/phan-mem-ke-toan-dem-lai-loi-ich-gi-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/phan-mem-vntools-chuyen-so-thanh-chu-cac-dong-trong-excel-cho-ke-toan",
+      "destination": "/articles/phan-mem-vntools-chuyen-so-thanh-chu-cac-dong-trong-excel-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/phan-mem-xu-ly-hoa-don-dau-vao-nhan-giai-sao-khue-2023",
+      "destination": "/articles/phan-mem-xu-ly-hoa-don-dau-vao-nhan-giai-sao-khue-2023",
+      "permanent": true
+    },
+    {
+      "source": "/phuong-phap-fifo-la-gi-chi-tiet-tinh-gia-xuat-kho-phuong-phap-fifo",
+      "destination": "/articles/phuong-phap-fifo-la-gi-chi-tiet-tinh-gia-xuat-kho-phuong-phap-fifo",
+      "permanent": true
+    },
+    {
+      "source": "/pid-la-gi-quy-trinh-lay-ma-so-dinh-danh-ca-nhan-o-dau",
+      "destination": "/articles/pid-la-gi-quy-trinh-lay-ma-so-dinh-danh-ca-nhan-o-dau",
+      "permanent": true
+    },
+    {
+      "source": "/quan-ly-thue-la-gi-va-quy-trinh-quan-ly-thue-hieu-qua-cho-doanh-nghiep",
+      "destination": "/articles/quan-ly-thue-la-gi-va-quy-trinh-quan-ly-thue-hieu-qua-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/quang-ganh-lo-sai-sot-voi-phan-mem-xu-ly-hoa-don-dau-vao-mifi",
+      "destination": "/articles/quang-ganh-lo-sai-sot-voi-phan-mem-xu-ly-hoa-don-dau-vao-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dicca3nh-mocc9bi-vecc82-thucc89-tucca3c-thu-nocca3cc82p-tiecc82n-phacca3t-vi-phacca3m-hanh-chinh",
+      "destination": "/articles/quy-dicca3nh-mocc9bi-vecc82-thucc89-tucca3c-thu-nocca3cc82p-tiecc82n-phacca3t-vi-phacca3m-hanh-chinh",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-hoa-don-tren-20-trieu-phai-chuyen-khoan",
+      "destination": "/articles/quy-dinh-hoa-don-tren-20-trieu-phai-chuyen-khoan",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-moi-nhat-ve-doi-tuong-khong-chiu-thue",
+      "destination": "/articles/quy-dinh-moi-nhat-ve-doi-tuong-khong-chiu-thue",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-moi-ve-ke-khai-thue-va-su-dung-hoa-don-cho-chi-nhanh-khac-tinh",
+      "destination": "/articles/quy-dinh-moi-ve-ke-khai-thue-va-su-dung-hoa-don-cho-chi-nhanh-khac-tinh",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-muc-phat-hoa-don-dau-ra-lien-2-moi-nhat-hien-nay",
+      "destination": "/articles/quy-dinh-muc-phat-hoa-don-dau-ra-lien-2-moi-nhat-hien-nay",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-su-dung-hoa-don-dien-tu",
+      "destination": "/articles/quy-dinh-su-dung-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-va-mau-bang-ke-ban-hang-cho-khach-le-moi-nhat",
+      "destination": "/articles/quy-dinh-va-mau-bang-ke-ban-hang-cho-khach-le-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-ve-su-dung-va-xuat-hoa-don-ho-kinh-doanh-gom-nhung-gi",
+      "destination": "/articles/quy-dinh-ve-su-dung-va-xuat-hoa-don-ho-kinh-doanh-gom-nhung-gi",
+      "permanent": true
+    },
+    {
+      "source": "/quy-dinh-xuat-hoa-don-trong-thoi-gian-tam-ngung-kinh-doanh",
+      "destination": "/articles/quy-dinh-xuat-hoa-don-trong-thoi-gian-tam-ngung-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/quy-inh-cach-tinh-gio-tang-ca-moi-nhat-2026-theo-bo-luat-lao-ong",
+      "destination": "/articles/quy-inh-cach-tinh-gio-tang-ca-moi-nhat-2026-theo-bo-luat-lao-ong",
+      "permanent": true
+    },
+    {
+      "source": "/quy-inh-mau-ky-hieu-hoa-on-moi-nhat-cap-nhat-thong-tu-912026tt-btc-ngay-30-thang-6-nam-2026",
+      "destination": "/articles/quy-inh-mau-ky-hieu-hoa-on-moi-nhat-cap-nhat-thong-tu-912026tt-btc-ngay-30-thang-6-nam-2026",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-7-buoc-trien-khai-hoa-don-dien-tu-nghi-dinh-70-2025",
+      "destination": "/articles/quy-trinh-7-buoc-trien-khai-hoa-don-dien-tu-nghi-dinh-70-2025",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-chung-tu-khau-tru-thue-tncn-dien-tu",
+      "destination": "/articles/quy-trinh-chung-tu-khau-tru-thue-tncn-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-dang-ky-chu-ky-so",
+      "destination": "/articles/quy-trinh-dang-ky-chu-ky-so",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-huy-hoa-don-cho-nganh-tai-chinh-va-bien-ban-huy-hoa-don-danh-cho-ke-toan",
+      "destination": "/articles/quy-trinh-huy-hoa-don-cho-nganh-tai-chinh-va-bien-ban-huy-hoa-don-danh-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-huy-hoa-don-giay-co-phuc-tap-khong",
+      "destination": "/articles/quy-trinh-huy-hoa-don-giay-co-phuc-tap-khong",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-tam-ung-su-khac-biet-giua-tam-ung-va-hoan-ung",
+      "destination": "/articles/quy-trinh-tam-ung-su-khac-biet-giua-tam-ung-va-hoan-ung",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-thong-bao-website-tmdt-ban-hang",
+      "destination": "/articles/quy-trinh-thong-bao-website-tmdt-ban-hang",
+      "permanent": true
+    },
+    {
+      "source": "/quy-trinh-xuat-hoa-don-dich-vu-an-uong-nhu-the-nao-tai-sao-can-phai-xuat-hddt",
+      "destination": "/articles/quy-trinh-xuat-hoa-don-dich-vu-an-uong-nhu-the-nao-tai-sao-can-phai-xuat-hddt",
+      "permanent": true
+    },
+    {
+      "source": "/quyen-han-va-nhiem-vu-cua-ke-toan-truong-trong-doanh-nghiep",
+      "destination": "/articles/quyen-han-va-nhiem-vu-cua-ke-toan-truong-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/quyet-dinh-so-1510-qd-tct-bo-sung-quyet-dinh-1450-2020",
+      "destination": "/articles/quyet-dinh-so-1510-qd-tct-bo-sung-quyet-dinh-1450-2020",
+      "permanent": true
+    },
+    {
+      "source": "/quyet-toan-thue-doi-voi-doanh-nghiep-giai-the-nhu-the-nao",
+      "destination": "/articles/quyet-toan-thue-doi-voi-doanh-nghiep-giai-the-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/quyet-toan-thue-thu-nhap-ca-nhan",
+      "destination": "/articles/quyet-toan-thue-thu-nhap-ca-nhan",
+      "permanent": true
+    },
+    {
+      "source": "/quyet-toan-thue-thu-nhap-doanh-nghiep",
+      "destination": "/articles/quyet-toan-thue-thu-nhap-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/ra-mat-chu-ky-so-matbao-ca-nhan-uu-dai-20",
+      "destination": "/articles/ra-mat-chu-ky-so-matbao-ca-nhan-uu-dai-20",
+      "permanent": true
+    },
+    {
+      "source": "/ra-mat-chuyen-muc-hoi-chuyen-kho-co-chi-fi",
+      "destination": "/articles/ra-mat-chuyen-muc-hoi-chuyen-kho-co-chi-fi",
+      "permanent": true
+    },
+    {
+      "source": "/ra-mat-giai-phap-hoa-don-dien-tu-khoi-tao-tu-phan-mem-ban-ve-matbao-invoice",
+      "destination": "/articles/ra-mat-giai-phap-hoa-don-dien-tu-khoi-tao-tu-phan-mem-ban-ve-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/ro-ri-thong-tin-san-pham-moi-nguy-co-mat-the-chu-dong-tren-thi-truong",
+      "destination": "/articles/ro-ri-thong-tin-san-pham-moi-nguy-co-mat-the-chu-dong-tren-thi-truong",
+      "permanent": true
+    },
+    {
+      "source": "/sai-pham-ke-toan",
+      "destination": "/articles/sai-pham-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/sau-31-12-2021-neu-van-chua-chuyen-sang-hddt-doanh-nghiep-co-bi-phat-khong",
+      "destination": "/articles/sau-31-12-2021-neu-van-chua-chuyen-sang-hddt-doanh-nghiep-co-bi-phat-khong",
+      "permanent": true
+    },
+    {
+      "source": "/sieu-hoi-chuyen-doi-so-giam-den-50-cho-quy-khach-hang-cua-matbao-invoice",
+      "destination": "/articles/sieu-hoi-chuyen-doi-so-giam-den-50-cho-quy-khach-hang-cua-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/sieu-uu-dai-tu-mifi-giam-50-chu-ky-so-cho-doanh-nghiep",
+      "destination": "/articles/sieu-uu-dai-tu-mifi-giam-50-chu-ky-so-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/so-cai-la-gi-phan-biet-giua-so-cai-va-so-chi-tiet-trong-quan-ly-tai-chinh",
+      "destination": "/articles/so-cai-la-gi-phan-biet-giua-so-cai-va-so-chi-tiet-trong-quan-ly-tai-chinh",
+      "permanent": true
+    },
+    {
+      "source": "/so-du-dam-phi-contribution-margin-la-gi-va-ung-dung-trong-chien-luoc-marketing",
+      "destination": "/articles/so-du-dam-phi-contribution-margin-la-gi-va-ung-dung-trong-chien-luoc-marketing",
+      "permanent": true
+    },
+    {
+      "source": "/so-phu-ngan-hang-la-gi-chu-dong-lay-so-phu-ngan-hang-co-pham-luat",
+      "destination": "/articles/so-phu-ngan-hang-la-gi-chu-dong-lay-so-phu-ngan-hang-co-pham-luat",
+      "permanent": true
+    },
+    {
+      "source": "/so-sanh-hoa-don-dien-tu-va-hoa-don-giay",
+      "destination": "/articles/so-sanh-hoa-don-dien-tu-va-hoa-don-giay",
+      "permanent": true
+    },
+    {
+      "source": "/so-sanh-nop-thue-khoan-va-phuong-phap-ke-khai-chi-tiet-nhat",
+      "destination": "/articles/so-sanh-nop-thue-khoan-va-phuong-phap-ke-khai-chi-tiet-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/spac-la-gi-4-buoc-hoan-tat-mot-thuong-vu-spac",
+      "destination": "/articles/spac-la-gi-4-buoc-hoan-tat-mot-thuong-vu-spac",
+      "permanent": true
+    },
+    {
+      "source": "/su-dung-song-song-hoa-don-dien-tu-hoa-don-giay",
+      "destination": "/articles/su-dung-song-song-hoa-don-dien-tu-hoa-don-giay",
+      "permanent": true
+    },
+    {
+      "source": "/su-khac-nhau-giua-chu-ky-dien-tu-va-chu-ky-so",
+      "destination": "/articles/su-khac-nhau-giua-chu-ky-dien-tu-va-chu-ky-so",
+      "permanent": true
+    },
+    {
+      "source": "/tai-chinh-ca-nhan-la-gi-phan-loai-va-cach-quan-ly-tai-chinh-ca-nhan-hieu-qua",
+      "destination": "/articles/tai-chinh-ca-nhan-la-gi-phan-loai-va-cach-quan-ly-tai-chinh-ca-nhan-hieu-qua",
+      "permanent": true
+    },
+    {
+      "source": "/tai-sao-can-ma-hoa-du-lieu-hoa-don-dien-tu",
+      "destination": "/articles/tai-sao-can-ma-hoa-du-lieu-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tai-sao-chu-ky-so-benh-vien-lai-quan-trong",
+      "destination": "/articles/tai-sao-chu-ky-so-benh-vien-lai-quan-trong",
+      "permanent": true
+    },
+    {
+      "source": "/tai-sao-nen-chuyen-doi-sang-hoa-don-dien-tu-truoc-nam-2020",
+      "destination": "/articles/tai-sao-nen-chuyen-doi-sang-hoa-don-dien-tu-truoc-nam-2020",
+      "permanent": true
+    },
+    {
+      "source": "/tai-sao-nen-su-dung-chu-ky-so-cho-nganh-y-te",
+      "destination": "/articles/tai-sao-nen-su-dung-chu-ky-so-cho-nganh-y-te",
+      "permanent": true
+    },
+    {
+      "source": "/talkshow-thach-thuc-cua-ke-toan-trong-thoi-dai-chuyen-doi-so",
+      "destination": "/articles/talkshow-thach-thuc-cua-ke-toan-trong-thoi-dai-chuyen-doi-so",
+      "permanent": true
+    },
+    {
+      "source": "/tam-quan-trong-cua-bao-mat-hoa-don-dien-tu",
+      "destination": "/articles/tam-quan-trong-cua-bao-mat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tam-quan-trong-cua-hoa-don-dien-tu-doi-voi-doanh-nghiep-fb",
+      "destination": "/articles/tam-quan-trong-cua-hoa-don-dien-tu-doi-voi-doanh-nghiep-fb",
+      "permanent": true
+    },
+    {
+      "source": "/tam-quan-trong-cua-viec-bao-mat-he-thong-du-lieu-cho-nhan-vien",
+      "destination": "/articles/tam-quan-trong-cua-viec-bao-mat-he-thong-du-lieu-cho-nhan-vien",
+      "permanent": true
+    },
+    {
+      "source": "/tam-ung-la-gi-ke-toan-cac-khoan-tam-ung",
+      "destination": "/articles/tam-ung-la-gi-ke-toan-cac-khoan-tam-ung",
+      "permanent": true
+    },
+    {
+      "source": "/tan-cong-lua-dao-va-giai-phap-nang-cao-bao-mat-cho-doanh-nghiep",
+      "destination": "/articles/tan-cong-lua-dao-va-giai-phap-nang-cao-bao-mat-cho-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/tang-combo-uu-dai-phan-mem-hoa-don-dien-tu-va-phan-mem-ban-hang",
+      "destination": "/articles/tang-combo-uu-dai-phan-mem-hoa-don-dien-tu-va-phan-mem-ban-hang",
+      "permanent": true
+    },
+    {
+      "source": "/tang-cuong-bao-mat-cho-he-thong-thiet-bi-doanh-nghiep",
+      "destination": "/articles/tang-cuong-bao-mat-cho-he-thong-thiet-bi-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/tang-ebook-bi-quyet-giup-chu-doanh-nghiep-bao-mat-thong-tin-doanh-nghiep",
+      "destination": "/articles/tang-ebook-bi-quyet-giup-chu-doanh-nghiep-bao-mat-thong-tin-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/tao-to-khai-thue-mon-bai-phu-thuoc-khac-tinh-thong-tu-80",
+      "destination": "/articles/tao-to-khai-thue-mon-bai-phu-thuoc-khac-tinh-thong-tu-80",
+      "permanent": true
+    },
+    {
+      "source": "/tap-huan-chuyen-doi-so-doanh-nghiep-tai-ben-tre",
+      "destination": "/articles/tap-huan-chuyen-doi-so-doanh-nghiep-tai-ben-tre",
+      "permanent": true
+    },
+    {
+      "source": "/tat-tan-tat-nhung-cau-hoi-thuong-gap-ve-hoa-don-dien-tu-ban-day-du",
+      "destination": "/articles/tat-tan-tat-nhung-cau-hoi-thuong-gap-ve-hoa-don-dien-tu-ban-day-du",
+      "permanent": true
+    },
+    {
+      "source": "/tat-tan-tat-nhung-quy-dinh-ve-xu-ly-vi-pham-khi-phat-hanh-hoa-don-theo-nghi-dinh-125",
+      "destination": "/articles/tat-tan-tat-nhung-quy-dinh-ve-xu-ly-vi-pham-khi-phat-hanh-hoa-don-theo-nghi-dinh-125",
+      "permanent": true
+    },
+    {
+      "source": "/tat-tan-tat-nhung-thong-tin-ban-can-biet-khi-mat-hoa-don-dien-tu",
+      "destination": "/articles/tat-tan-tat-nhung-thong-tin-ban-can-biet-khi-mat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tat-tan-tat-thong-tin-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "destination": "/articles/tat-tan-tat-thong-tin-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "permanent": true
+    },
+    {
+      "source": "/tat-tan-tat-ve-xuat-hoa-don-dien-tu-fnb-moi-nhat-2023",
+      "destination": "/articles/tat-tan-tat-ve-xuat-hoa-don-dien-tu-fnb-moi-nhat-2023",
+      "permanent": true
+    },
+    {
+      "source": "/tham-hoa-that-thoat-du-lieu-bai-hoc-dat-gia-tu-stablehost",
+      "destination": "/articles/tham-hoa-that-thoat-du-lieu-bai-hoc-dat-gia-tu-stablehost",
+      "permanent": true
+    },
+    {
+      "source": "/thoi-diem-vang-chuyen-doi-sang-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/thoi-diem-vang-chuyen-doi-sang-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/thoi-diem-xuat-chung-tu-khau-tru-thue-tncn",
+      "destination": "/articles/thoi-diem-xuat-chung-tu-khau-tru-thue-tncn",
+      "permanent": true
+    },
+    {
+      "source": "/thoi-han-luu-tru-tai-lieu-chung-tu-ke-toan",
+      "destination": "/articles/thoi-han-luu-tru-tai-lieu-chung-tu-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-8625-tb-cttphcm-ve-viec-huong-dan-dang-ky-su-dung-va-cung-cap-thong-tin-hoa-don-dien-tu-theo-quy-dinh-tai-nghi-dinh-123-2020-nd-cp-va-thong-tu-78-2021-tt-btc",
+      "destination": "/articles/thong-bao-8625-tb-cttphcm-ve-viec-huong-dan-dang-ky-su-dung-va-cung-cap-thong-tin-hoa-don-dien-tu-theo-quy-dinh-tai-nghi-dinh-123-2020-nd-cp-va-thong-tu-78-2021-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-canh-bao-sai-pham-hddt-so-7592",
+      "destination": "/articles/thong-bao-canh-bao-sai-pham-hddt-so-7592",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-danh-sach-cac-kenh-ho-tro-ky-thuat-chinh-thuc-cua-matbao-invoice",
+      "destination": "/articles/thong-bao-danh-sach-cac-kenh-ho-tro-ky-thuat-chinh-thuc-cua-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-2-9-2023",
+      "destination": "/articles/thong-bao-lich-nghi-le-2-9-2023",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-30-04-01-05-2024",
+      "destination": "/articles/thong-bao-lich-nghi-le-30-04-01-05-2024",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-30-04-va-01-05-2023",
+      "destination": "/articles/thong-bao-lich-nghi-le-30-04-va-01-05-2023",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-gio-to-hung-vuong-2024",
+      "destination": "/articles/thong-bao-lich-nghi-le-gio-to-hung-vuong-2024",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-gio-to-hung-vuong-2025",
+      "destination": "/articles/thong-bao-lich-nghi-le-gio-to-hung-vuong-2025",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-gio-to-hung-vuong-2026",
+      "destination": "/articles/thong-bao-lich-nghi-le-gio-to-hung-vuong-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-ngay-giai-phong-mien-nam-thong-nhat-dat-nuoc-va-ngay-quoc-te-lao-dong-2025",
+      "destination": "/articles/thong-bao-lich-nghi-le-ngay-giai-phong-mien-nam-thong-nhat-dat-nuoc-va-ngay-quoc-te-lao-dong-2025",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-ngay-giai-phong-mien-nam-thong-nhat-dat-nuoc-va-ngay-quoc-te-lao-dong-2026",
+      "destination": "/articles/thong-bao-lich-nghi-le-ngay-giai-phong-mien-nam-thong-nhat-dat-nuoc-va-ngay-quoc-te-lao-dong-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-quoc-khanh",
+      "destination": "/articles/thong-bao-lich-nghi-le-quoc-khanh",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-quoc-khanh-2026",
+      "destination": "/articles/thong-bao-lich-nghi-le-quoc-khanh-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-le-quoc-khanh-nam-2025",
+      "destination": "/articles/thong-bao-lich-nghi-le-quoc-khanh-nam-2025",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-team-building-mat-bao-di-healing",
+      "destination": "/articles/thong-bao-lich-nghi-team-building-mat-bao-di-healing",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-team-building-mat-bao-len-rung-xuong-bien",
+      "destination": "/articles/thong-bao-lich-nghi-team-building-mat-bao-len-rung-xuong-bien",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-team-building-mat-bao-len-rung-xuong-bien-2026",
+      "destination": "/articles/thong-bao-lich-nghi-team-building-mat-bao-len-rung-xuong-bien-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-am-lich-2024-xuan-giap-thin",
+      "destination": "/articles/thong-bao-lich-nghi-tet-am-lich-2024-xuan-giap-thin",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-duong-lich-2023",
+      "destination": "/articles/thong-bao-lich-nghi-tet-duong-lich-2023",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-duong-lich-2024",
+      "destination": "/articles/thong-bao-lich-nghi-tet-duong-lich-2024",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-duong-lich-2026",
+      "destination": "/articles/thong-bao-lich-nghi-tet-duong-lich-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-nguyen-dan-2026",
+      "destination": "/articles/thong-bao-lich-nghi-tet-nguyen-dan-2026",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-lich-nghi-tet-nguyen-dan-at-ty-2025",
+      "destination": "/articles/thong-bao-lich-nghi-tet-nguyen-dan-at-ty-2025",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-mat-bao-nghi-le-tet-duong-lich-2025",
+      "destination": "/articles/thong-bao-mat-bao-nghi-le-tet-duong-lich-2025",
+      "permanent": true
+    },
+    {
+      "source": "/thong-bao-ve-viec-cap-nhat-thong-tin-dia-chi-dang-ky-doanh-nghiep-do-sap-xep-don-vi-hanh-chinh",
+      "destination": "/articles/thong-bao-ve-viec-cap-nhat-thong-tin-dia-chi-dang-ky-doanh-nghiep-do-sap-xep-don-vi-hanh-chinh",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tin-moi-nhat-ve-cach-su-dung-va-phat-hanh-hoa-don-dien-tu",
+      "destination": "/articles/thong-tin-moi-nhat-ve-cach-su-dung-va-phat-hanh-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tin-moi-nhat-ve-luu-tru-hoa-don-dien-tu-theo-nghi-dinh-123",
+      "destination": "/articles/thong-tin-moi-nhat-ve-luu-tru-hoa-don-dien-tu-theo-nghi-dinh-123",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-13-2023-tt-btc",
+      "destination": "/articles/thong-tu-13-2023-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-16-2023-tt-btc-ngay-17-3-2023-cua-bo-tai-chinh-sua-doi-bo-sung-mot-so-dieu-cua-thong-tu-so-36-2021-tt-btc-ngay-26-5-2021",
+      "destination": "/articles/thong-tu-16-2023-tt-btc-ngay-17-3-2023-cua-bo-tai-chinh-sua-doi-bo-sung-mot-so-dieu-cua-thong-tu-so-36-2021-tt-btc-ngay-26-5-2021",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-302-huong-dan-ve-le-phi-mon-bai",
+      "destination": "/articles/thong-tu-302-huong-dan-ve-le-phi-mon-bai",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-67-huong-dan-trich-lap-va-su-dung-quy-phat-trien-doanh-nghiep",
+      "destination": "/articles/thong-tu-67-huong-dan-trich-lap-va-su-dung-quy-phat-trien-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-78-2021-tt-btc",
+      "destination": "/articles/thong-tu-78-2021-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-80-2021-tt-btc",
+      "destination": "/articles/thong-tu-80-2021-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-99-2025-tt-btc-thay-the-thong-tu-200-va-lo-trinh-ap-dung",
+      "destination": "/articles/thong-tu-99-2025-tt-btc-thay-the-thong-tu-200-va-lo-trinh-ap-dung",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-99-2025-tt-btc-toan-bo-thay-doi-ke-toan-doanh-nghiep-can-biet",
+      "destination": "/articles/thong-tu-99-2025-tt-btc-toan-bo-thay-doi-ke-toan-doanh-nghiep-can-biet",
+      "permanent": true
+    },
+    {
+      "source": "/thong-tu-so-02-2023-tt-bkhdt-bo-sung-quy-dinh-ve-viec-lien-thong-dang-ky-kinh-doanh-va-dang-ky-thue-doi-voi-ho-kinh-doanh",
+      "destination": "/articles/thong-tu-so-02-2023-tt-bkhdt-bo-sung-quy-dinh-ve-viec-lien-thong-dang-ky-kinh-doanh-va-dang-ky-thue-doi-voi-ho-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/thu-tuc-dang-ky-su-dung-hoa-don-dien-tu-theo-cong-van-47491-ct-ttht",
+      "destination": "/articles/thu-tuc-dang-ky-su-dung-hoa-don-dien-tu-theo-cong-van-47491-ct-ttht",
+      "permanent": true
+    },
+    {
+      "source": "/thu-tuc-khai-bao-thue-cac-muc-phat-va-vi-pham-ve-khai-bao-thue-moi-nhat",
+      "destination": "/articles/thu-tuc-khai-bao-thue-cac-muc-phat-va-vi-pham-ve-khai-bao-thue-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/thu-tuc-mat-hoa-don",
+      "destination": "/articles/thu-tuc-mat-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/thu-tuc-xuat-hoa-don-cong-ty-nuoc-ngoai",
+      "destination": "/articles/thu-tuc-xuat-hoa-don-cong-ty-nuoc-ngoai",
+      "permanent": true
+    },
+    {
+      "source": "/thue-mon-bai-la-gi-chi-tiet-ve-doi-tuong-thoi-han-va-le-phi-mon-bai",
+      "destination": "/articles/thue-mon-bai-la-gi-chi-tiet-ve-doi-tuong-thoi-han-va-le-phi-mon-bai",
+      "permanent": true
+    },
+    {
+      "source": "/thue-tndn-duoc-tru-chi-phi-cach-ly-chuyen-gia-nuoc-ngoai-khong",
+      "destination": "/articles/thue-tndn-duoc-tru-chi-phi-cach-ly-chuyen-gia-nuoc-ngoai-khong",
+      "permanent": true
+    },
+    {
+      "source": "/thue-vat-la-gi-cach-tinh-thue-vat-trong-excel-danh-cho-ke-toan",
+      "destination": "/articles/thue-vat-la-gi-cach-tinh-thue-vat-trong-excel-danh-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/thuyet-minh-bao-cao-tai-chinh-la-gi-huong-dan-chi-tiet-viet-bao-cao",
+      "destination": "/articles/thuyet-minh-bao-cao-tai-chinh-la-gi-huong-dan-chi-tiet-viet-bao-cao",
+      "permanent": true
+    },
+    {
+      "source": "/tiet-kiem-90-chi-phi-khi-chuyen-doi-sang-hoa-don-dien-tu",
+      "destination": "/articles/tiet-kiem-90-chi-phi-khi-chuyen-doi-sang-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tim-hieu-cac-chi-tieu-trong-bang-can-doi-ke-toan",
+      "destination": "/articles/tim-hieu-cac-chi-tieu-trong-bang-can-doi-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/tim-hieu-chi-tiet-ve-niem-do-ke-toan-trong-doanh-nghiep",
+      "destination": "/articles/tim-hieu-chi-tiet-ve-niem-do-ke-toan-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/tinh-nang-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/tinh-nang-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/tinh-tiet-giam-nhe-khi-bi-mat-hoa-don",
+      "destination": "/articles/tinh-tiet-giam-nhe-khi-bi-mat-hoa-don",
+      "permanent": true
+    },
+    {
+      "source": "/toi-uu-hoa-quy-trinh-kinh-doanh-fnb-voi-phan-mem-xuat-hoa-don-dien-tu",
+      "destination": "/articles/toi-uu-hoa-quy-trinh-kinh-doanh-fnb-voi-phan-mem-xuat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tong-cuc-thue-chon-matbao-invoice-la-don-vi-ket-noi-du-lieu-truc-tiep",
+      "destination": "/articles/tong-cuc-thue-chon-matbao-invoice-la-don-vi-ket-noi-du-lieu-truc-tiep",
+      "permanent": true
+    },
+    {
+      "source": "/tong-cuc-thue-to-chuc-chuong-trinh-ho-tro-truc-tuyen-ve-hoa-don-dien-tu",
+      "destination": "/articles/tong-cuc-thue-to-chuc-chuong-trinh-ho-tro-truc-tuyen-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tong-cuc-thue-tra-loi-cac-van-de-ve-hoa-don-dien-tu-thong-tu-78",
+      "destination": "/articles/tong-cuc-thue-tra-loi-cac-van-de-ve-hoa-don-dien-tu-thong-tu-78",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-10-diem-can-luu-y-cua-nghi-dinh-123-ve-hoa-don-dien-tu",
+      "destination": "/articles/tong-hop-10-diem-can-luu-y-cua-nghi-dinh-123-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-6-diem-moi-thong-tu-40-2021-tt-btc",
+      "destination": "/articles/tong-hop-6-diem-moi-thong-tu-40-2021-tt-btc",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-cac-chung-tu-ke-toan-tieng-anh-cho-dan-ke-toan",
+      "destination": "/articles/tong-hop-cac-chung-tu-ke-toan-tieng-anh-cho-dan-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-cac-loi-phat-hoa-don-dien-tu",
+      "destination": "/articles/tong-hop-cac-loi-phat-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-diem-doi-moi-cua-nghi-dinh-70-2025-nd-cp",
+      "destination": "/articles/tong-hop-diem-doi-moi-cua-nghi-dinh-70-2025-nd-cp",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-muc-phat-mat-hoa-don-do-vat-gtgt",
+      "destination": "/articles/tong-hop-muc-phat-mat-hoa-don-do-vat-gtgt",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-nhung-thong-tin-moi-nhat-ve-quy-dinh-su-dung-hoa-don-dien-tu-cho-doanh-nghiep-nam-2019",
+      "destination": "/articles/tong-hop-nhung-thong-tin-moi-nhat-ve-quy-dinh-su-dung-hoa-don-dien-tu-cho-doanh-nghiep-nam-2019",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-phim-tat-excel-nhanh-chong-danh-cho-ke-toan",
+      "destination": "/articles/tong-hop-phim-tat-excel-nhanh-chong-danh-cho-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/tong-hop-quy-dinh-moi-nhat-ve-hoa-don-dien-tu",
+      "destination": "/articles/tong-hop-quy-dinh-moi-nhat-ve-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/top-3-nhung-lam-tuong-ve-doanh-thu-cua-doanh-nghiep-de-mac-phai",
+      "destination": "/articles/top-3-nhung-lam-tuong-ve-doanh-thu-cua-doanh-nghiep-de-mac-phai",
+      "permanent": true
+    },
+    {
+      "source": "/top-4-phan-mem-hoa-don-dien-tu-duoc-ua-chuong-nhat",
+      "destination": "/articles/top-4-phan-mem-hoa-don-dien-tu-duoc-ua-chuong-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/top-5-cach-quan-ly-hoa-don-dien-tu-dau-vao-danh-rieng-dan-ke-toan",
+      "destination": "/articles/top-5-cach-quan-ly-hoa-don-dien-tu-dau-vao-danh-rieng-dan-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/top-5-giai-phap-quan-ly-hoa-don-dien-tu-an-toan-hieu-qua-nhat",
+      "destination": "/articles/top-5-giai-phap-quan-ly-hoa-don-dien-tu-an-toan-hieu-qua-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/top-5-giai-phap-quan-ly-hoa-don-dien-tu-an-toan-hieu-qua-nhat-2",
+      "destination": "/articles/top-5-giai-phap-quan-ly-hoa-don-dien-tu-an-toan-hieu-qua-nhat-2",
+      "permanent": true
+    },
+    {
+      "source": "/top-5-phan-mem-ho-tro-nghiep-vu-ke-toan-doanh-nghiep-moi-nhat",
+      "destination": "/articles/top-5-phan-mem-ho-tro-nghiep-vu-ke-toan-doanh-nghiep-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/top-nhung-phan-mem-hoa-don-dien-tu-duoc-ua-chuong-nhat-hien-nay",
+      "destination": "/articles/top-nhung-phan-mem-hoa-don-dien-tu-duoc-ua-chuong-nhat-hien-nay",
+      "permanent": true
+    },
+    {
+      "source": "/tra-cuu-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/tra-cuu-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/tri-an-khach-hang-uu-dai-ngap-tran",
+      "destination": "/articles/tri-an-khach-hang-uu-dai-ngap-tran",
+      "permanent": true
+    },
+    {
+      "source": "/trong-yeu-la-gi-xac-dinh-muc-trong-yeu-trong-quan-ly-du-an-doanh-nghiep",
+      "destination": "/articles/trong-yeu-la-gi-xac-dinh-muc-trong-yeu-trong-quan-ly-du-an-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/tung-bung-uu-dai-mifi-tang-01-nam-su-dung-dich-vu-nhan-truyen-luu-tru-du-lieu",
+      "destination": "/articles/tung-bung-uu-dai-mifi-tang-01-nam-su-dung-dich-vu-nhan-truyen-luu-tru-du-lieu",
+      "permanent": true
+    },
+    {
+      "source": "/ty-gia-hoi-doan-la-gi-cong-cu-theo-doi-du-doan-ty-gia-hoi-doai",
+      "destination": "/articles/ty-gia-hoi-doan-la-gi-cong-cu-theo-doi-du-doan-ty-gia-hoi-doai",
+      "permanent": true
+    },
+    {
+      "source": "/ty-suat-loi-nhuan-la-gi-cach-tinh-ros-cho-cac-nganh-nghe-cu-the",
+      "destination": "/articles/ty-suat-loi-nhuan-la-gi-cach-tinh-ros-cho-cac-nganh-nghe-cu-the",
+      "permanent": true
+    },
+    {
+      "source": "/ung-dung-b2b-trong-ban-hang-online-2026-giai-phap-quy-trinh-tu-ong-hoa",
+      "destination": "/articles/ung-dung-b2b-trong-ban-hang-online-2026-giai-phap-quy-trinh-tu-ong-hoa",
+      "permanent": true
+    },
+    {
+      "source": "/ung-dung-cong-nghe-so-bang-hoa-don-dien-tu-an-toan-moi-nhat",
+      "destination": "/articles/ung-dung-cong-nghe-so-bang-hoa-don-dien-tu-an-toan-moi-nhat",
+      "permanent": true
+    },
+    {
+      "source": "/ung-dung-thuc-te-cua-ham-countif-trong-ke-toan",
+      "destination": "/articles/ung-dung-thuc-te-cua-ham-countif-trong-ke-toan",
+      "permanent": true
+    },
+    {
+      "source": "/uu-dai-50-cho-dich-vu-hoa-don-dien-tu-matbao-invoice",
+      "destination": "/articles/uu-dai-50-cho-dich-vu-hoa-don-dien-tu-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/uu-dai-doc-quyen-cho-dich-vu-hoa-don-dien-tu-matbao-invoice",
+      "destination": "/articles/uu-dai-doc-quyen-cho-dich-vu-hoa-don-dien-tu-matbao-invoice",
+      "permanent": true
+    },
+    {
+      "source": "/uu-dai-len-den-20-cho-tat-ca-dich-vu-chu-ky-so",
+      "destination": "/articles/uu-dai-len-den-20-cho-tat-ca-dich-vu-chu-ky-so",
+      "permanent": true
+    },
+    {
+      "source": "/uu-dai-mung-giang-sinh-xi-ngay-deal-combo-doc-quyen-tai-matbao-in",
+      "destination": "/articles/uu-dai-mung-giang-sinh-xi-ngay-deal-combo-doc-quyen-tai-matbao-in",
+      "permanent": true
+    },
+    {
+      "source": "/uu-diem-khi-su-dung-dich-vu-hoa-don-dien-tu-an-toan-mifi",
+      "destination": "/articles/uu-diem-khi-su-dung-dich-vu-hoa-don-dien-tu-an-toan-mifi",
+      "permanent": true
+    },
+    {
+      "source": "/uy-nhiem-hoa-don-dien-tu",
+      "destination": "/articles/uy-nhiem-hoa-don-dien-tu",
+      "permanent": true
+    },
+    {
+      "source": "/uy-tin-doanh-nghiep-bi-giam-sut-vi-hoa-don-gia",
+      "destination": "/articles/uy-tin-doanh-nghiep-bi-giam-sut-vi-hoa-don-gia",
+      "permanent": true
+    },
+    {
+      "source": "/vacod-summit-2020-ho-tro-doanh-nghiep-chuyen-doi-so-dung-cach-va-an-toan",
+      "destination": "/articles/vacod-summit-2020-ho-tro-doanh-nghiep-chuyen-doi-so-dung-cach-va-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/vai-tro-cua-phan-mem-xu-ly-hoa-don-dau-vao-la-gi",
+      "destination": "/articles/vai-tro-cua-phan-mem-xu-ly-hoa-don-dau-vao-la-gi",
+      "permanent": true
+    },
+    {
+      "source": "/vai-tro-he-thong-thong-tin-ke-toan-trong-doanh-nghiep",
+      "destination": "/articles/vai-tro-he-thong-thong-tin-ke-toan-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/van-ban-hop-nhat-luat-thue-tieu-thu-dac-biet-08-vbhn-vpqh",
+      "destination": "/articles/van-ban-hop-nhat-luat-thue-tieu-thu-dac-biet-08-vbhn-vpqh",
+      "permanent": true
+    },
+    {
+      "source": "/van-ban-hop-nhat-so-12-vbhn-vpqh-luat-hai-quan",
+      "destination": "/articles/van-ban-hop-nhat-so-12-vbhn-vpqh-luat-hai-quan",
+      "permanent": true
+    },
+    {
+      "source": "/van-ban-hop-nhat5-vbhn-btc-hop-nhat-nghi-dinh-ve-quan-ly-thue",
+      "destination": "/articles/van-ban-hop-nhat5-vbhn-btc-hop-nhat-nghi-dinh-ve-quan-ly-thue",
+      "permanent": true
+    },
+    {
+      "source": "/vi-sao-can-chu-trong-su-dung-hoa-don-dien-tu-an-toan",
+      "destination": "/articles/vi-sao-can-chu-trong-su-dung-hoa-don-dien-tu-an-toan",
+      "permanent": true
+    },
+    {
+      "source": "/vi-sao-doanh-nghiep-can-bao-mat-tuyet-doi-thong-tin-cua-nhan-vien",
+      "destination": "/articles/vi-sao-doanh-nghiep-can-bao-mat-tuyet-doi-thong-tin-cua-nhan-vien",
+      "permanent": true
+    },
+    {
+      "source": "/von-dieu-le-la-gi-cac-loai-hinh-von-dieu-le-trong-doanh-nghiep",
+      "destination": "/articles/von-dieu-le-la-gi-cac-loai-hinh-von-dieu-le-trong-doanh-nghiep",
+      "permanent": true
+    },
+    {
+      "source": "/vpbank-hop-tac-cung-mifi-ho-tro-cong-dong-viet-phat-trien-kinh-doanh-online",
+      "destination": "/articles/vpbank-hop-tac-cung-mifi-ho-tro-cong-dong-viet-phat-trien-kinh-doanh-online",
+      "permanent": true
+    },
+    {
+      "source": "/webinar-so-hoa-giay-to-trong-thoi-dai-so",
+      "destination": "/articles/webinar-so-hoa-giay-to-trong-thoi-dai-so",
+      "permanent": true
+    },
+    {
+      "source": "/xu-ly-hoa-don-bi-mat-nhanh-chong-de-khong-bi-xu-phat",
+      "destination": "/articles/xu-ly-hoa-don-bi-mat-nhanh-chong-de-khong-bi-xu-phat",
+      "permanent": true
+    },
+    {
+      "source": "/xu-ly-hoa-don-dien-tu-co-sai-sot-theo-thong-tu-78-nhu-the-nao",
+      "destination": "/articles/xu-ly-hoa-don-dien-tu-co-sai-sot-theo-thong-tu-78-nhu-the-nao",
+      "permanent": true
+    },
+    {
+      "source": "/xu-ly-hoa-don-theo-nd-43",
+      "destination": "/articles/xu-ly-hoa-don-theo-nd-43",
+      "permanent": true
+    },
+    {
+      "source": "/xu-ly-mat-hoa-don-dau-vao-nhu-the-nao-de-duoc-khau-tru",
+      "destination": "/articles/xu-ly-mat-hoa-don-dau-vao-nhu-the-nao-de-duoc-khau-tru",
+      "permanent": true
+    },
+    {
+      "source": "/xu-phat-mua-hang-khong-co-hoa-don-se-phat-bao-nhieu-tien",
+      "destination": "/articles/xu-phat-mua-hang-khong-co-hoa-don-se-phat-bao-nhieu-tien",
+      "permanent": true
+    },
+    {
+      "source": "/xuat-hoa-don-cho-ho-kinh-doanh",
+      "destination": "/articles/xuat-hoa-don-cho-ho-kinh-doanh",
+      "permanent": true
+    },
+    {
+      "source": "/xuat-hoa-don-dau-ra",
+      "destination": "/articles/xuat-hoa-don-dau-ra",
+      "permanent": true
+    },
+    {
+      "source": "/xuat-trung-hoa-don-dien-tu",
+      "destination": "/articles/xuat-trung-hoa-don-dien-tu",
+      "permanent": true
+    }
+  ]
+}

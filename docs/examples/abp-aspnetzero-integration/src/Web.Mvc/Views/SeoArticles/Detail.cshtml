@@ -1,0 +1,44 @@
+@* SAMPLE / REFERENCE FILE — does NOT compile in this repo.
+   Public article page. Renders SEO head + ONE JSON-LD + the article body.
+*@
+@model MyCompany.MyProject.GenseoIntegration.SeoArticle
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewBag.Title = !string.IsNullOrWhiteSpace(Model.MetaTitle) ? Model.MetaTitle : Model.Title;
+}
+
+@* Inject SEO meta + JSON-LD into <head>. Requires _Layout to render the "Head" section. *@
+@section Head {
+    @await Html.PartialAsync("~/Views/Shared/_GenseoSeoHead.cshtml", Model)
+    @await Html.PartialAsync("~/Views/Shared/_GenseoSchema.cshtml", Model)
+}
+
+<article class="genseo-article">
+    <h1>@Model.Title</h1>
+
+    @if (!string.IsNullOrWhiteSpace(Model.AuthorName) || Model.PublishedAt.HasValue)
+    {
+        <p class="genseo-meta">
+            @if (!string.IsNullOrWhiteSpace(Model.AuthorName))
+            {
+                <span class="author">@Model.AuthorName</span>
+            }
+            @if (Model.PublishedAt.HasValue)
+            {
+                <time datetime="@Model.PublishedAt.Value.ToString("o")">
+                    @Model.PublishedAt.Value.ToString("dd/MM/yyyy")
+                </time>
+            }
+        </p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FeaturedImageUrl))
+    {
+        <img class="genseo-featured" src="@Model.FeaturedImageUrl" alt="@Model.Title" loading="lazy" />
+    }
+
+    @* ContentHtml is pre-rendered HTML from a trusted GenSeo workspace. *@
+    <div class="genseo-content">
+        @Html.Raw(Model.ContentHtml)
+    </div>
+</article>

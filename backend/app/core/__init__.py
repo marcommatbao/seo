@@ -1,0 +1,1 @@
+# GenSeo AI — Core package

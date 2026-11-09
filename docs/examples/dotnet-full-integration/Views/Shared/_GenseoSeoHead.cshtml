@@ -1,0 +1,64 @@
+@*
+    _GenseoSeoHead.cshtml
+    ------------------------------------------------------------------------
+    Partial render khối SEO trong <head> cho 1 SeoArticle.
+    Đặt @await Html.PartialAsync("_GenseoSeoHead", Model.Article) ở <head> layout
+    hoặc trong section Head của trang chi tiết.
+
+    ★ BOUND TO THE REAL GENSEO CONTRACT ★
+      - JSON-LD render từ Model.SchemaJson (chuỗi GenSeo gửi qua schema_json),
+        đúng MỘT thẻ <script type="application/ld+json"> — GenSeo không có plugin
+        nào tự render trên site .NET.
+      - Chỉ render schema khi SchemaJson không rỗng VÀ SchemaMode != "Disabled".
+
+    ★ SAMPLE — DEV TỰ CHỈNH ★
+      - Bỏ qua field rỗng. Mọi text đều được Razor tự HTML-escape (an toàn),
+        riêng JSON-LD dùng Html.Raw (đã validate ở GenseoSchemaService).
+*@
+@using GenseoIntegration.Entities
+@model SeoArticle
+
+@{
+    var pageTitle = !string.IsNullOrWhiteSpace(Model.MetaTitle) ? Model.MetaTitle : Model.Title;
+    var renderSchema = !string.IsNullOrWhiteSpace(Model.SchemaJson)
+        && !string.Equals(Model.SchemaMode, "Disabled", StringComparison.OrdinalIgnoreCase);
+}
+
+<title>@pageTitle</title>
+
+@if (!string.IsNullOrWhiteSpace(Model.MetaDescription))
+{
+    <meta name="description" content="@Model.MetaDescription" />
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Robots))
+{
+    <meta name="robots" content="@Model.Robots" />
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.CanonicalUrl))
+{
+    <link rel="canonical" href="@Model.CanonicalUrl" />
+}
+
+@* --- Open Graph (bỏ qua field rỗng) --- *@
+<meta property="og:type" content="article" />
+<meta property="og:title" content="@(!string.IsNullOrWhiteSpace(Model.OgTitle) ? Model.OgTitle : pageTitle)" />
+@if (!string.IsNullOrWhiteSpace(Model.OgDescription))
+{
+    <meta property="og:description" content="@Model.OgDescription" />
+}
+@if (!string.IsNullOrWhiteSpace(Model.OgImage))
+{
+    <meta property="og:image" content="@Model.OgImage" />
+}
+@if (!string.IsNullOrWhiteSpace(Model.PublicUrl))
+{
+    <meta property="og:url" content="@Model.PublicUrl" />
+}
+
+@* --- JSON-LD: đúng MỘT thẻ, từ schema_json của GenSeo --- *@
+@if (renderSchema)
+{
+    <script type="application/ld+json">@Html.Raw(Model.SchemaJson)</script>
+}

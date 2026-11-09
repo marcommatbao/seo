@@ -1,0 +1,182 @@
+version: "3.9"
+
+# ══════════════════════════════════════════════════════════════════════
+#  GenSeo AI — Coolify docker-compose (beta / staging)
+#  - Coolify auto-generates .env from UI env vars → env_file: .env picks all
+#  - environment: blocks override for Docker-network values (service names)
+#  - Only `frontend` is publicly exposed via Traefik (port 3000)
+# ══════════════════════════════════════════════════════════════════════
+
+x-backend-common: &backend-common
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://genseo:${POSTGRES_PASSWORD}@postgres:5432/genseo
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+    FRONTEND_URL: https://${PUBLIC_DOMAIN}
+    BACKEND_API_URL: https://${PUBLIC_DOMAIN}
+    CORS_ORIGINS: '["https://${PUBLIC_DOMAIN}"]'
+    DEBUG: "false"
+    GOOGLE_SERVICE_ACCOUNT_PATH: /app/keys/service-account.json
+    GOOGLE_APPLICATION_CREDENTIALS: /app/keys/service-account.json
+    # Encrypt GSC OAuth tokens at rest — set in Coolify → Environment Variables
+    # Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    KEY_ENCRYPTION_SECRET: ${KEY_ENCRYPTION_SECRET:-}
+  # Shared volume: gsc_client.save_token() writes to /app/keys/gsc_token_ws{id}.json
+  # Must be shared across api + workers so background tasks read the same token
+  # and persistent so tokens survive container restarts / redeploys.
+  # Note: volume must stay writable — file-level encryption (KeyManager) protects
+  # token contents; OS-level chmod 600 is set on each file after write.
+  volumes:
+    - keys_data:/app/keys
+    # Read-only: lets GET /api/v1/health/detailed report real backup freshness
+    # instead of "managed_externally" (see pg_backup service below).
+    - pg_backups:/backups:ro
+  restart: always
+
+services:
+  api:
+    <<: *backend-common
+    mem_limit: 2g
+    cpus: 2.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker_critical:
+    <<: *backend-common
+    mem_limit: 1.5g
+    cpus: 1.5
+    command: celery -A app.celery_app:celery_app worker -Q critical -c 2 --loglevel=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker_default:
+    <<: *backend-common
+    mem_limit: 4g
+    cpus: 3.0
+    command: celery -A app.celery_app:celery_app worker -Q default -c 5 --loglevel=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker_low:
+    <<: *backend-common
+    mem_limit: 1.5g
+    cpus: 1.0
+    command: celery -A app.celery_app:celery_app worker -Q low_priority -c 2 --loglevel=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  beat:
+    <<: *backend-common
+    mem_limit: 512m
+    cpus: 0.5
+    command: celery -A app.celery_app:celery_app beat --loglevel=info
+    depends_on: [redis]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://api:8000
+        NEXT_PUBLIC_API_URL: https://${PUBLIC_DOMAIN}
+    environment:
+      NEXT_PUBLIC_API_URL: https://${PUBLIC_DOMAIN}
+      BACKEND_INTERNAL_URL: http://api:8000
+    depends_on: [api]
+    restart: always
+    mem_limit: 1.5g
+    cpus: 1.0
+    ports: ["3000"]
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    mem_limit: 1g
+    cpus: 0.5
+    volumes: ["redis_data:/data"]
+    command: redis-server --appendonly yes
+
+  postgres:
+    image: postgres:15-alpine
+    restart: always
+    mem_limit: 2g
+    cpus: 1.5
+    environment:
+      POSTGRES_DB: genseo
+      POSTGRES_USER: genseo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    # Healthcheck so api/workers can wait for Postgres to actually accept
+    # connections (depends_on: condition: service_healthy) instead of starting
+    # the moment the container is "created" and losing the boot race.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U genseo -d genseo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Self-contained local safety net for the 2026-07-08 data-loss incident —
+  # dumps `postgres` on a timer into its OWN volume (pg_backups, separate from
+  # pg_data) so a bad migration, accidental delete, or app bug is recoverable
+  # via `psql < dump` even if the primary data volume is later lost/corrupted.
+  # NOTE: this is still same-host/same-disk — it does NOT protect against a
+  # full host/disk failure. True offsite (S3/B2) needs credentials + either a
+  # Coolify Database resource or host-level cron; see docs/DISASTER_RECOVERY.md.
+  pg_backup:
+    image: postgres:15-alpine
+    restart: always
+    mem_limit: 512m
+    cpus: 0.5
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_RETENTION_DAYS: "14"
+      BACKUP_INTERVAL_SECONDS: "43200"
+    volumes:
+      - pg_backups:/backups
+    command:
+      - /bin/sh
+      - -c
+      - |
+        echo "[pg_backup] starting — every $${BACKUP_INTERVAL_SECONDS}s, keep $${BACKUP_RETENTION_DAYS}d";
+        while true; do
+          ts=$$(date -u +%Y%m%d_%H%M%S);
+          if pg_dump -h postgres -U genseo -d genseo | gzip > "/backups/genseo_$${ts}.sql.gz"; then
+            echo "[pg_backup] $$(date -u) OK genseo_$${ts}.sql.gz";
+            date -u +%s > /backups/last_backup_epoch;
+          else
+            echo "[pg_backup] $$(date -u) FAILED";
+            rm -f "/backups/genseo_$${ts}.sql.gz";
+          fi;
+          find /backups -name 'genseo_*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS}" -delete;
+          sleep "$${BACKUP_INTERVAL_SECONDS}";
+        done
+
+volumes:
+  redis_data:
+  pg_data:
+  keys_data:
+  pg_backups:

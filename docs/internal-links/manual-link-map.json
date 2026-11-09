@@ -1,0 +1,275 @@
+{
+  "_generated": "2026-09-21",
+  "_what": "26 URL nội bộ đã chết mà KHÔNG tự suy ra được trang thay thế (nội dung đã bị xoá).",
+  "_how_to_use": [
+    "Sửa 'suggested_target' nếu chưa đúng, rồi đặt 'approved': true cho dòng nào bạn đồng ý.",
+    "Dòng approved=true sẽ được DÙNG Ở HAI CHỖ:",
+    "  1. Tính năng 'Sửa link nội bộ hỏng' trong app sẽ đổi link trong bài sang địa chỉ này.",
+    "  2. Bộ sinh redirect thêm luật 301 tương ứng vào matbao-in-redirects.json.",
+    "Dòng approved=false bị bỏ qua hoàn toàn — mặc định không có gì xảy ra."
+  ],
+  "_confidence": "CAO/VỪA = khớp theo từ khoá trong đường dẫn. Đây là ĐỀ XUẤT MÁY, luôn cần người đọc lại.",
+  "_count": 26,
+  "links": [
+    {
+      "dead_url": "https://matbao.in/bang-gia/",
+      "links_pointing_here": 30,
+      "suggested_target": "https://matbao.in/articles/bang-gia-chu-ky-so-moi-nhat-doanh-nghiep-ca-nhan",
+      "suggested_title": "Bảng Giá Chữ Ký Số Mới Nhất: Doanh Nghiệp & Cá Nhân",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "Trang bảng giá cũ. Gợi ý đang trỏ sang bảng giá CHỮ KÝ SỐ — cần xác nhận có đúng ý không.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/phan-mem-hoa-don-dien-tu-mien-phi/",
+      "links_pointing_here": 7,
+      "suggested_target": "https://matbao.in/articles/huong-dan-dang-ky-kich-hoat-goi-phan-mem-hoa-don-dien-tu-mien-phi-mifi-200",
+      "suggested_title": "HƯỚNG DẪN ĐĂNG KÝ KÍCH HOẠT GÓI PHẦN MỀM HÓA ĐƠN ĐIỆN TỬ MIỄN PHÍ MIFI-200",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/mifi-giai-phap-hoa-don-dien-tu-an-toan-hang-dau-viet-nam/",
+      "links_pointing_here": 5,
+      "suggested_target": "https://matbao.in/articles/matbao-invoice-giai-phap-hoa-don-dien-tu-an-toan-hang-dau-viet-nam",
+      "suggested_title": "Bảo Mật Dữ Liệu Hóa Đơn Điện Tử An Toàn",
+      "confidence": "CAO",
+      "match_score": 0.91,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/hoa-don-khoi-tao-tu-may-tinh-tien/",
+      "links_pointing_here": 4,
+      "suggested_target": "https://matbao.in/articles/nghi-dinh-70-2025-nd-cp-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "suggested_title": "Nghị định 70/2025/NĐ-CP về hóa đơn điện tử khởi tạo từ máy tính tiền",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/hoa-don-dien-tu-tu-may-tinh-tien/",
+      "links_pointing_here": 2,
+      "suggested_target": "https://matbao.in/articles/nghi-dinh-70-2025-nd-cp-ve-hoa-don-dien-tu-khoi-tao-tu-may-tinh-tien",
+      "suggested_title": "Nghị định 70/2025/NĐ-CP về hóa đơn điện tử khởi tạo từ máy tính tiền",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/mifi-dap-ung-day-du-cac-yeu-cau-cua-nghi-dinh-78-ve-hddt/",
+      "links_pointing_here": 2,
+      "suggested_target": "https://matbao.in/articles/mifi-dap-ung-day-du-cac-yeu-cau-cua-thong-tu-78-ve-hddt",
+      "suggested_title": "Mifi đáp ứng đầy đủ các yêu cầu của thông tư 78 về HĐĐT",
+      "confidence": "CAO",
+      "match_score": 0.78,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/tra-cuu/",
+      "links_pointing_here": 2,
+      "suggested_target": "https://matbao.in/articles/cach-tra-cuu-hoa-don-dien-tu-xang-dau-tren-phan-mem-mat-bao-invoice",
+      "suggested_title": "Cách tra cứu hóa đơn điện tử xăng dầu trên phần mềm Mắt Bão Invoice",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/files/bien-ban-mat-hoa-don-1.doc",
+      "links_pointing_here": 2,
+      "suggested_target": "https://matbao.in/articles/huong-dan-cach-lap-bien-ban-mat-hoa-don-dau-vao-lien-2-moi-nhat-2022",
+      "suggested_title": "Hướng dẫn cách lập biên bản xác nhận mất hóa đơn đầu vào liên 2 mới nhất 2022",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "File tải về (.doc/.docx) đã mất — tốt nhất là khôi phục file, redirect sang bài chỉ là tạm.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/giai-phap-hoa-don-dien-tu-nghi-dinh-70/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/quy-trinh-7-buoc-trien-khai-hoa-don-dien-tu-nghi-dinh-70-2025",
+      "suggested_title": "Quy trình 7 bước triển khai hóa đơn điện tử Nghị định 70/2025",
+      "confidence": "CAO",
+      "match_score": 0.71,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/quy-trinh-tao-hoa-don-dien-tu-tren-san-shopee/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/3-buoc-quy-trinh-khoi-tao-hoa-don-dien-tu-tu-may-tinh-tien-nhanh-chong",
+      "suggested_title": "3 bước quy trình khởi tạo hoá đơn điện tử từ máy tính tiền nhanh chóng",
+      "confidence": "CAO",
+      "match_score": 0.67,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/quy-trinh-tao-hoa-don-dien-tu-tu-may-tinh-tien/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/3-buoc-quy-trinh-khoi-tao-hoa-don-dien-tu-tu-may-tinh-tien-nhanh-chong",
+      "suggested_title": "3 bước quy trình khởi tạo hoá đơn điện tử từ máy tính tiền nhanh chóng",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/giai-phap-xang-dau/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/mifi-giai-phap-luu-tru-hang-dau-cho-phan-mem-hoa-don-dien-tu",
+      "suggested_title": "MIFI - giải pháp lưu trữ hàng đầu cho phần mềm hóa đơn điện tử",
+      "confidence": "CAO",
+      "match_score": 0.75,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/wp-admin/post.php?post=24680&amp;action=edit",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/",
+      "suggested_title": "Trang chủ (cần người quyết)",
+      "confidence": "KHÔNG RÕ",
+      "match_score": 0.0,
+      "note": "Link TRÌNH SOẠN THẢO bị lọt vào bài đã xuất bản — nên XOÁ hẳn link, không redirect.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/huong-dan/phan-mem-hoa-don-dien-tu-mifi/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/huong-dan-dang-ky-kich-hoat-goi-phan-mem-hoa-don-dien-tu-mien-phi-mifi-200",
+      "suggested_title": "HƯỚNG DẪN ĐĂNG KÝ KÍCH HOẠT GÓI PHẦN MỀM HÓA ĐƠN ĐIỆN TỬ MIỄN PHÍ MIFI-200",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/huong-dan/huong-dan-ky-chu-ky-so-tren-pdf-word-excel/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/huong-dan-chon-chu-ky-so-ke-khai-bhxh-chuan-nhat",
+      "suggested_title": "Hướng Dẫn Chọn Chữ Ký Số Kê Khai BHXH Chuẩn Nhất",
+      "confidence": "VỪA",
+      "match_score": 0.43,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/huong-dan/huong-dan-cai-dat-hoa-don-dau-vao-tu-email/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/huong-dan-xu-ly-hoa-don-dau-vao-theo-quy-dinh-moi-nhat-cua-bo-tai-chinh",
+      "suggested_title": "Hướng dẫn xử lý hóa đơn đầu vào theo quy định mới nhất của Bộ Tài chính",
+      "confidence": "CAO",
+      "match_score": 0.67,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/phan-mem-hoa-don-dien-tu-mien-phi/?utm_source=baiPR&amp;utm_medium=chiakhoavang&amp;utm_campaign=MIFI200",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/huong-dan-dang-ky-kich-hoat-goi-phan-mem-hoa-don-dien-tu-mien-phi-mifi-200",
+      "suggested_title": "HƯỚNG DẪN ĐĂNG KÝ KÍCH HOẠT GÓI PHẦN MỀM HÓA ĐƠN ĐIỆN TỬ MIỄN PHÍ MIFI-200",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/huong-dan/huong-dan-lay-lai-mat-khau-tren-trinh-duyet-chrome/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/",
+      "suggested_title": "Trang chủ (cần người quyết)",
+      "confidence": "KHÔNG RÕ",
+      "match_score": 0.3,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/files/bien-ban-huy-hoa-don-4.doc",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/quy-trinh-huy-hoa-don-cho-nganh-tai-chinh-va-bien-ban-huy-hoa-don-danh-cho-ke-toan",
+      "suggested_title": "Quy trình hủy hóa đơn cho ngành tài chính và Biên bản hủy hóa đơn dành cho kế toán",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "File tải về (.doc/.docx) đã mất — tốt nhất là khôi phục file, redirect sang bài chỉ là tạm.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/quy-dinh-moi-ve-hoa-don-chuyen-doi/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/lo-trinh-chuyen-doi-hoa-don-dien-tu-theo-nghi-dinh-70",
+      "suggested_title": "Lộ trình chuyển đổi hóa đơn điện tử theo Nghị định 70/2025",
+      "confidence": "CAO",
+      "match_score": 0.83,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/hoa-don-dien-tu-an-toan-mifi-dat-top-15-don-vi-duoc-cuc-thue-khuyen-dung/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/hoa-don-dien-tu-an-toan-matbao-invoice-dat-top-15-don-vi-duoc-cuc-thue-khuyen-dung",
+      "suggested_title": "HÓA ĐƠN ĐIỆN TỬ AN TOÀN MATBAO INVOICE ĐẠT TOP 15 ĐƠN VỊ ĐƯỢC CỤC THUẾ KHUYÊN DÙNG",
+      "confidence": "CAO",
+      "match_score": 0.92,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/tang-ban-tuyet-chieu-quan-ly-hoat-dong-ke-toan-hieu-qua/",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/top-5-giai-phap-quan-ly-hoa-don-dien-tu-an-toan-hieu-qua-nhat-2",
+      "suggested_title": "Top 5 giải pháp quản lý hoá đơn điện tử an toàn, hiệu quả nhất",
+      "confidence": "VỪA",
+      "match_score": 0.4,
+      "note": "",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/bang-gia/#hoa-don-dien-tu-an-toan-mifi",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/bang-gia-chu-ky-so-moi-nhat-doanh-nghiep-ca-nhan",
+      "suggested_title": "Bảng Giá Chữ Ký Số Mới Nhất: Doanh Nghiệp & Cá Nhân",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "Trang bảng giá cũ. Gợi ý đang trỏ sang bảng giá CHỮ KÝ SỐ — cần xác nhận có đúng ý không.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/files/bien-ban-thu-hoi-hoa-don-3.doc",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/quy-trinh-huy-hoa-don-cho-nganh-tai-chinh-va-bien-ban-huy-hoa-don-danh-cho-ke-toan",
+      "suggested_title": "Quy trình hủy hóa đơn cho ngành tài chính và Biên bản hủy hóa đơn dành cho kế toán",
+      "confidence": "CAO",
+      "match_score": 0.67,
+      "note": "File tải về (.doc/.docx) đã mất — tốt nhất là khôi phục file, redirect sang bài chỉ là tạm.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/files/bao-cao-mat-hoa-don-2.docx",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/cach-tra-cuu-hoa-don-dien-tu-xang-dau-tren-phan-mem-mat-bao-invoice",
+      "suggested_title": "Cách tra cứu hóa đơn điện tử xăng dầu trên phần mềm Mắt Bão Invoice",
+      "confidence": "CAO",
+      "match_score": 0.67,
+      "note": "File tải về (.doc/.docx) đã mất — tốt nhất là khôi phục file, redirect sang bài chỉ là tạm.",
+      "approved": false
+    },
+    {
+      "dead_url": "https://matbao.in/bang-gia/#bang-gia-hoa-don-dien-tu-an-toan",
+      "links_pointing_here": 1,
+      "suggested_target": "https://matbao.in/articles/bang-gia-chu-ky-so-moi-nhat-doanh-nghiep-ca-nhan",
+      "suggested_title": "Bảng Giá Chữ Ký Số Mới Nhất: Doanh Nghiệp & Cá Nhân",
+      "confidence": "CAO",
+      "match_score": 1.0,
+      "note": "Trang bảng giá cũ. Gợi ý đang trỏ sang bảng giá CHỮ KÝ SỐ — cần xác nhận có đúng ý không.",
+      "approved": false
+    }
+  ]
+}

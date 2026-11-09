@@ -1,0 +1,19 @@
+@* SAMPLE / REFERENCE FILE — does NOT compile in this repo.
+   Partial: render EXACTLY ONE JSON-LD <script> from the article's SchemaJson.
+
+   GenSeo sends schema_json as a raw JSON-LD @graph STRING. There is NO plugin
+   to render it — this partial is what emits it. Render only when:
+       SchemaMode != Disabled  AND  SchemaJson is non-empty.
+
+   Html.Raw is used because SchemaJson is a JSON-LD string from a trusted source
+   (your own GenSeo workspace). If you want defense-in-depth, validate/parse it
+   server-side (AutoSafe mode) before storing.
+*@
+@model MyCompany.MyProject.GenseoIntegration.SeoArticle
+@if (Model.SchemaMode != MyCompany.MyProject.GenseoIntegration.SchemaRenderMode.Disabled
+     && !string.IsNullOrWhiteSpace(Model.SchemaJson))
+{
+    <script type="application/ld+json">
+        @Html.Raw(Model.SchemaJson)
+    </script>
+}

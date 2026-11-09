@@ -1,0 +1,24 @@
+{
+  "root": ".",
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "executionEnvironments": [
+    {
+      "root": "backend",
+      "extraPaths": ["backend"]
+    }
+  ],
+  "include": ["backend/**/*.py"],
+  "exclude": [
+    "backend/.venv",
+    "backend/__pycache__",
+    "backend/**/__pycache__",
+    "frontend",
+    "node_modules"
+  ],
+  "reportMissingImports": "warning",
+  "reportMissingModuleSource": "none",
+  "reportOptionalMemberAccess": "none",
+  "typeCheckingMode": "basic"
+}

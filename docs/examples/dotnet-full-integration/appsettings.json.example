@@ -1,0 +1,21 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "GenseoIntegration": "Information"
+    }
+  },
+  "AllowedHosts": "*",
+
+  "ConnectionStrings": {
+    "Default": "Host=localhost;Port=5432;Database=genseo_site;Username=postgres;Password=change-me"
+  },
+
+  "GenseoIntegration": {
+    "ApiKey": "change-me-via-env",
+    "BaseUrl": "https://example.com",
+    "AllowedIps": [],
+    "SchemaRenderMode": "AppendOnly"
+  }
+}

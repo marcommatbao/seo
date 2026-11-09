@@ -1,0 +1,71 @@
+@*
+    Detail.cshtml — trang public hiển thị bài viết nhận từ GenSeo.
+    Route ví dụ: /bai-viet/{slug}  (xem ArticlesController bên dưới).
+
+    ★ SAMPLE — DEV TỰ CHỈNH ★ layout, CSS, route. Phần SEO/schema nằm trong
+    partial _GenseoSeoHead (bound to contract).
+*@
+@using GenseoIntegration.Entities
+@model SeoArticle
+
+@{
+    Layout = "_Layout";
+    // Đẩy khối SEO vào <head>. _Layout cần có: @await RenderSectionAsync("Head", required: false)
+}
+
+@section Head {
+    @await Html.PartialAsync("_GenseoSeoHead", Model)
+}
+
+<article class="genseo-article">
+    <h1>@Model.Title</h1>
+
+    @if (!string.IsNullOrWhiteSpace(Model.AuthorName))
+    {
+        <p class="byline">Bởi @Model.AuthorName
+            @if (Model.PublishedAt.HasValue)
+            {
+                <time datetime="@Model.PublishedAt.Value.ToString("o")">
+                    · @Model.PublishedAt.Value.ToString("dd/MM/yyyy")
+                </time>
+            }
+        </p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Excerpt))
+    {
+        <p class="excerpt">@Model.Excerpt</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FeaturedImageUrl))
+    {
+        <img class="featured" src="@Model.FeaturedImageUrl" alt="@Model.Title" loading="lazy" />
+    }
+
+    @* content_html đã được GenSeo render sẵn — xuất raw. *@
+    <div class="content">
+        @Html.Raw(Model.ContentHtml)
+    </div>
+</article>
+
+@*
+    ------------------------------------------------------------------------
+    Controller ví dụ (cũng có file ArticlesController.cs kèm theo):
+
+    [Route("bai-viet")]
+    public class ArticlesController : Controller
+    {
+        private readonly AppDbContext _db;
+        public ArticlesController(AppDbContext db) => _db = db;
+
+        [HttpGet("{slug}")]
+        public async Task<IActionResult> Detail(string slug, CancellationToken ct)
+        {
+            var article = await _db.SeoArticles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Slug == slug && a.Status == "published", ct);
+            return article is null ? NotFound() : View(article);
+        }
+    }
+    ------------------------------------------------------------------------
+*@

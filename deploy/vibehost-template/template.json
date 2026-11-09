@@ -1,0 +1,86 @@
+{
+  "id": "genseo-ai",
+  "name": "GenSeo AI — Trợ lý SEO",
+  "category": "Marketing / SEO",
+  "summary": "Theo dõi thứ hạng, kiểm tra SEO website, viết bài chuẩn SEO bằng AI, kết nối Google Search Console và Analytics.",
+  "version": "7.1.0",
+  "source": {
+    "repo": "https://github.com/marcommatbao/seo-auto",
+    "branch": "main",
+    "dockerfile": "Dockerfile",
+    "port": 3000
+  },
+  "minimum_plan": "Basic",
+  "slots": {
+    "website": 1,
+    "databases": [
+      "postgresql",
+      "redis"
+    ]
+  },
+  "resources": {
+    "website": {
+      "cpu": 1.5,
+      "ram_mb": 3072
+    },
+    "postgresql": {
+      "cpu": 0.25,
+      "ram_mb": 512
+    },
+    "redis": {
+      "cpu": 0.1,
+      "ram_mb": 256
+    }
+  },
+  "persistent_paths": [
+    "/app/backend/data"
+  ],
+  "env_required": [
+    "JWT_SECRET_KEY",
+    "KEY_ENCRYPTION_SECRET",
+    "ADMIN_EMAIL",
+    "ADMIN_INITIAL_PASSWORD",
+    "FRONTEND_URL",
+    "ORG_NAME"
+  ],
+  "env_optional": [
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
+    "CELERY_CONCURRENCY",
+    "GOOGLE_AUTH_MODE",
+    "CONNECT_URL",
+    "CONNECT_ID",
+    "CONNECT_SECRET",
+    "GSC_CLIENT_ID",
+    "GSC_CLIENT_SECRET"
+  ],
+  "env_from_platform": [
+    "DATABASE_URL",
+    "REDIS_URL"
+  ],
+  "health": {
+    "path": "/api/v1/health/self",
+    "ok_field": "status",
+    "ok_values": [
+      "ok",
+      "degraded"
+    ]
+  },
+  "docs": "docs/TEMPLATE-CAI-DAT.md",
+  "notes": "RAM website 3 GB là để BƯỚC BUILD giao diện (next build) không bị dừng; lúc chạy không tải đo được ~0,5 GB. Chưa đo khi chạy quét SEO / AI thật — đo lại ở lần cài thử trên Vibe Host. 'degraded' = chạy được nhưng thiếu mã hoá hoặc job nền chưa có nhịp tim; 'down' trả HTTP 503.",
+  "measured": {
+    "date": "2026-10-15",
+    "where": "Docker trong workspace, Postgres 15 + Redis 7 riêng, chưa có dữ liệu",
+    "idle_rss_mb": {
+      "api_uvicorn": 195,
+      "web_next": 91,
+      "celery_worker_and_beat": 230,
+      "total": 516
+    },
+    "image_size_gb": 1.39,
+    "boot_to_healthy_seconds": "< 360 (gồm migrate CSDL lần đầu)"
+  }
+}

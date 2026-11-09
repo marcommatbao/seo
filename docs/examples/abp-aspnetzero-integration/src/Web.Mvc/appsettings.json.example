@@ -1,0 +1,16 @@
+{
+  "//": "SAMPLE — GenseoIntegration config. ABP SETTINGS (per-tenant) OVERRIDE these. appsettings is the HOST default / fallback.",
+  "GenseoIntegration": {
+    "Enabled": true,
+    "//ApiKey": "The shared secret GenSeo sends as X-API-Key. = the workspace's nextjs_api_key. DO NOT COMMIT a real value — use env GenseoIntegration__ApiKey, user-secrets, or ABP Setting Management (isEncrypted).",
+    "ApiKey": "CHANGE_ME_use_env_or_abp_setting",
+    "BaseUrl": "https://your-site.com",
+    "//AllowedIps": "Optional comma-separated IP allowlist for GenSeo egress. Mind proxy/CDN + X-Forwarded-For.",
+    "AllowedIps": "",
+    "//SchemaRenderModeDefault": "Disabled | AutoSafe | AppendOnly | Override",
+    "SchemaRenderModeDefault": "AutoSafe",
+    "SchemaEnabled": true,
+    "AllowSlugOverwrite": false,
+    "RequirePublishedAt": false
+  }
+}

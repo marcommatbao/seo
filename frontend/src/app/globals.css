@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+/* ══════════════════════════════════════════════════════
+   GenSeo AI — Global Styles (Dark Mode)
+   Background: #111315  |  Card: #1A1D21
+   ══════════════════════════════════════════════════════ */
+
+@theme inline {
+  --color-background: #111315;
+  --color-foreground: #e4e8ef;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* ══════════════════════════════════════════════════════
+   Master Dashboard — Design Tokens (dark enterprise)
+   Benchmark: Linear / Vercel / Ahrefs. Restrained teal accent,
+   layered neutral surfaces, alpha-blended borders, modest radii.
+   Scoped under .ds so the rest of the app is untouched.
+   ══════════════════════════════════════════════════════ */
+.ds {
+  /* surfaces — subtle multi-layer depth */
+  --ds-bg: #0f1115;          /* page canvas (deeper than body) */
+  --ds-s1: #16191e;          /* primary card surface */
+  --ds-s2: #1c2026;          /* raised / inner surface */
+  --ds-s3: #232830;          /* hover / active surface */
+  /* borders — alpha-blended, never flat grey */
+  --ds-bd: rgba(255, 255, 255, 0.07);
+  --ds-bd-strong: rgba(255, 255, 255, 0.12);
+  --ds-bd-accent: rgba(45, 212, 191, 0.30);
+  /* text hierarchy */
+  --ds-t1: #e7eaf0;          /* primary */
+  --ds-t2: #aab1be;          /* secondary */
+  --ds-t3: #717784;          /* muted / labels */
+  --ds-t4: #565c68;          /* faint / meta */
+  /* accent — teal, controlled */
+  --ds-accent: #2dd4bf;
+  --ds-accent-dim: #1fa896;
+  --ds-accent-bg: rgba(45, 212, 191, 0.10);
+  /* status — muted, readable on dark */
+  --ds-ok: #3fb985;
+  --ds-warn: #d9a441;
+  --ds-bad: #e0655c;
+  --ds-ok-bg: rgba(63, 185, 133, 0.10);
+  --ds-warn-bg: rgba(217, 164, 65, 0.10);
+  --ds-bad-bg: rgba(224, 101, 92, 0.10);
+  /* chart palette — ranking tiers, decreasing prominence */
+  --ds-c-top3: #5eead4;      /* strongest */
+  --ds-c-top10: #38a89d;     /* secondary teal */
+  --ds-c-top100: #6b7686;    /* muted neutral (the long tail) */
+  --ds-grid: rgba(255, 255, 255, 0.05);
+  /* radii — modest, not bubbly */
+  --ds-r-sm: 6px;
+  --ds-r: 8px;
+  --ds-r-lg: 10px;
+  /* elevation — soft, tone-matched */
+  --ds-elev-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ds-elev-2: 0 8px 24px -6px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* tabular figures for all KPI / metric numbers */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv01" 1;
+  letter-spacing: -0.01em;
+}
+
+/* reusable dashboard surfaces */
+.ds-card {
+  background: var(--ds-s1);
+  border: 1px solid var(--ds-bd);
+  border-radius: var(--ds-r-lg);
+}
+.ds-card-i {
+  background: var(--ds-s2);
+  border: 1px solid var(--ds-bd);
+  border-radius: var(--ds-r);
+}
+.ds-hover {
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.ds-hover:hover {
+  background: var(--ds-s2);
+  border-color: var(--ds-bd-strong);
+}
+.ds-focus:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+}
+
+@keyframes dsShimmer {
+  0% { background-position: -480px 0; }
+  100% { background-position: 480px 0; }
+}
+.ds-skel {
+  background: linear-gradient(
+    90deg,
+    var(--ds-s1) 0%,
+    var(--ds-s2) 50%,
+    var(--ds-s1) 100%
+  );
+  background-size: 480px 100%;
+  animation: dsShimmer 1.4s ease-in-out infinite;
+  border-radius: var(--ds-r);
+}
+
+body {
+  background: #111315;
+  color: #d1d5db;
+  font-family: var(--font-sans), "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Scrollbar ────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #111315;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2d31;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3d41;
+}
+
+/* ── Scrollbar Hide (for tab bars) ───────────────────── */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Animations ───────────────────────────────────────── */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.45s ease-out both;
+}
+
+.animate-slide-in {
+  animation: slideIn 0.35s ease-out both;
+}
+
+/* ── Selection ────────────────────────────────────────── */
+::selection {
+  background-color: rgba(16, 185, 129, 0.25);
+  color: #fff;
+}
+
+/* ── Overdue Banner Animation ────────────────────────── */
+@keyframes slideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+/* ── Mobile Responsive Global Overrides ──────────────── */
+@media (max-width: 768px) {
+  /* Tables — excludes FullCalendar's internal grid tables (.fc-*), which
+     rely on real <table>/<colgroup> layout to align day columns. Forcing
+     display:block on those collapses the calendar grid (blank at tablet
+     width). Scope this to our own data tables only. */
+  table:not([class*="fc-"]) {
+    display: block !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  th:not([class*="fc-"]), td:not([class*="fc-"]) {
+    white-space: nowrap;
+  }
+
+  /* Forms & Inputs */
+  input[type="text"], input[type="email"], input[type="url"], input[type="number"], select, textarea {
+    width: 100% !important;
+    font-size: 16px !important;
+  }
+
+  /* Chart & Card Containers */
+  .recharts-responsive-container {
+    min-width: 0 !important;
+  }
+
+  /* Prevent horizontal overflow on the whole page */
+  main {
+    overflow-x: hidden;
+  }
+}

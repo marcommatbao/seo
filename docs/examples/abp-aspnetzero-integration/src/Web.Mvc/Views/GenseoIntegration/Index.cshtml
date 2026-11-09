@@ -1,0 +1,84 @@
+@* SAMPLE / REFERENCE FILE — does NOT compile in this repo.
+   INTERNAL admin list of GenSeo articles. Guarded by Manage permission in the
+   controller. The publish/unpublish buttons are INTERNAL admin features —
+   GenSeo has NO unpublish endpoint, so these never touch the GenSeo contract.
+*@
+@using MyCompany.MyProject.GenseoIntegration
+@model System.Collections.Generic.IReadOnlyList<SeoArticle>
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewBag.Title = "GenSeo Articles";
+}
+
+<h2>GenSeo Articles <small>(@Model.Count)</small></h2>
+
+<form method="get" class="mb-3">
+    <label>Status:
+        <select name="status" onchange="this.form.submit()">
+            <option value="">All</option>
+            <option value="@((int)ArticlePublishStatus.Published)">Published</option>
+            <option value="@((int)ArticlePublishStatus.Draft)">Draft</option>
+            <option value="@((int)ArticlePublishStatus.Archived)">Archived</option>
+        </select>
+    </label>
+</form>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>External ID</th>
+            <th>Slug</th>
+            <th>Status</th>
+            <th>Schema Mode</th>
+            <th>Public URL</th>
+            <th>Published At</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td><code>@a.ExternalId</code></td>
+                <td>@a.Slug</td>
+                <td>@a.PublishStatus</td>
+                <td>@a.SchemaMode</td>
+                <td>
+                    @if (!string.IsNullOrWhiteSpace(a.PublicUrl))
+                    {
+                        <a href="@a.PublicUrl" target="_blank" rel="noopener">open</a>
+                    }
+                </td>
+                <td>@(a.PublishedAt?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                <td>
+                    @* INTERNAL admin actions — NOT GenSeo-facing. *@
+                    @if (a.PublishStatus == ArticlePublishStatus.Published)
+                    {
+                        <form asp-controller="GenseoIntegrationAdmin" asp-action="Unpublish"
+                              method="post" style="display:inline">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <button type="submit" class="btn btn-sm btn-warning">Unpublish</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-controller="GenseoIntegrationAdmin" asp-action="Republish"
+                              method="post" style="display:inline">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <button type="submit" class="btn btn-sm btn-success">Publish</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<p class="text-muted">
+    <small>
+        Note: Publish/Unpublish here are internal back-office actions. GenSeo
+        only ever calls <code>POST /api/genseo/publish</code>; it cannot
+        unpublish. Wire these buttons to an admin controller that calls
+        <code>IGenseoIntegrationAppService.UnpublishAsync</code> (Manage perm).
+    </small>
+</p>

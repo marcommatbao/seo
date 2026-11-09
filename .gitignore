@@ -1,0 +1,88 @@
+# ══════════ GenSeo AI — Git Ignore ══════════
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Environment — ignore tất cả .env files, NGOẠI TRỪ .env.example (template)
+.env
+.env.local
+.env.production
+.env.staging
+.env.development
+.env.test
+.env.*.local
+.env.production.local
+.env.development.local
+# Coolify generated env files
+.env.coolify
+# Allow examples (template files - should be in git)
+!.env.example
+!.env.*.example
+
+# Database
+*.db
+*.sqlite3
+
+# Service Account Keys
+backend/keys/*.json
+!backend/keys/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node.js
+node_modules/
+.next/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+celery*.pid
+
+# Data cache
+backend/data/
+
+# Dev/debug output artifacts (KHÔNG commit — đây là rác test, không phải source)
+backend/test_*.txt
+backend/test_*.json
+backend/*_test*.txt
+backend/*_result*.txt
+backend/*_out*.txt
+backend/server_log*.txt
+backend/backend_error_log.txt
+backend/dump.txt
+backend/col_diff.txt
+backend/scan_result.txt
+backend/models.txt
+backend/models_list.txt
+backend/workspaces*.txt
+backend/ga4_results.txt
+backend/gsc_sites*.txt
+backend/ws_result.txt
+backend/*_utf8.txt
+
+# Local SQLite dev DBs + Celery beat state (prod dùng Postgres)
+backend/*.db
+backend/*.db.bak*
+backend/celerybeat-schedule*
+
+# Backups / encrypted key material (never commit)
+.env.bak*
+backend/.env.bak*
+backend/keys/*.enc
+backend/keys/*.pem
