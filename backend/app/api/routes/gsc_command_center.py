@@ -161,6 +161,11 @@ def list_keywords(workspace_id: int = Depends(require_workspace_access), db: Ses
         KeywordSnapshot.workspace_id == workspace_id
     ).order_by(KeywordSnapshot.clicks.desc()).limit(100).all()
 
+@read_router.get("/opportunities")
+def get_opportunities(workspace_id: int = Depends(require_workspace_access), db: Session = Depends(get_db)):
+    from app.services.gsc_opportunities import build_opportunities
+    return build_opportunities(db, workspace_id)
+
 
 # ═══════════ Live Search Analytics (direct API) ═══════════
 

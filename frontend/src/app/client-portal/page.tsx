@@ -305,6 +305,31 @@ function ReportsTab({ wsId }: { wsId: number }) {
  const [generating, setGenerating] = useState(false);
  const [reportType, setReportType] = useState("monthly");
  const [sections, setSections] = useState(["rankings", "traffic", "technical", "content", "backlinks"]);
+ const [pdfRange, setPdfRange] = useState("last_30_days");
+ const [pdfLoading, setPdfLoading] = useState(false);
+ const [pdfError, setPdfError] = useState<string | null>(null);
+
+ // PDF white-label: số liệu do server lấy từ dữ liệu đã đo của workspace — trình duyệt không gửi số
+ const handleDownloadPdf = async () => {
+  setPdfLoading(true); setPdfError(null);
+  try {
+   const res = await fetch(`${API}/api/v1/reports/white-label/${wsId}?date_range=${pdfRange}`, { method: "POST" });
+   if (!res.ok) {
+    let msg = `Tạo PDF thất bại (HTTP ${res.status})`;
+    try { const d = await res.json(); if (typeof d?.detail === "string") msg = d.detail; } catch { /* body không phải JSON */ }
+    throw new Error(msg);
+   }
+   const blob = await res.blob();
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement("a");
+   a.href = url;
+   a.download = `bao-cao-seo-${new Date().toISOString().slice(0, 10)}.pdf`;
+   a.click();
+   URL.revokeObjectURL(url);
+  } catch (e: unknown) {
+   setPdfError(e instanceof Error ? e.message : "Tạo PDF thất bại");
+  } finally { setPdfLoading(false); }
+ };
 
  const fetchReports = useCallback(async () => {
   setLoading(true);
@@ -339,6 +364,25 @@ function ReportsTab({ wsId }: { wsId: number }) {
 
  return (
   <div className="space-y-5">
+   {/* White-label PDF */}
+   <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+     <div>
+      <h3 className="text-white font-bold text-sm">Báo cáo PDF (white-label)</h3>
+      <p className="text-[10px] text-gray-500">Số liệu lấy từ dữ liệu đã đo của workspace (Search Console, SEO Audit, PageSpeed). Mục chưa có dữ liệu ghi rõ &ldquo;Chưa có dữ liệu&rdquo;. Thương hiệu lấy từ tab White-label.</p>
+     </div>
+     <div className="flex items-center gap-2">
+      <select aria-label="Khoảng thời gian báo cáo" value={pdfRange} onChange={e => setPdfRange(e.target.value)} className="bg-[#111315] border border-gray-700 rounded-lg px-3 py-2 text-white text-xs">
+       <option value="last_7_days">7 ngày</option><option value="last_30_days">30 ngày</option><option value="last_90_days">90 ngày</option>
+      </select>
+      <button onClick={handleDownloadPdf} disabled={pdfLoading} className="bg-violet-500 hover:bg-violet-400 disabled:bg-gray-700 text-white font-bold px-4 py-2 rounded-lg text-xs flex items-center gap-2">
+       {pdfLoading ? <><Loader2 size={12} className="animate-spin" /> Đang tạo PDF...</> : <><Download size={12} />Tải báo cáo PDF</>}
+      </button>
+     </div>
+    </div>
+    {pdfError && <p className="text-[11px] text-red-400 mt-2" role="alert">{pdfError}</p>}
+   </div>
+
    {/* Generate */}
    <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4">
     <div className="flex items-center justify-between">

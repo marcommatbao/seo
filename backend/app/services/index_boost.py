@@ -20,12 +20,15 @@ không có cách nào thì ghi "unknown", KHÔNG đoán.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import re
 import html
 import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -202,6 +205,95 @@ async def publish_wp_hub(db, ws, cfg, urls: list[str]) -> tuple[bool, str]:
 
 # ── Một lượt ép index ─────────────────────────────────────────────────
 
+PREFLIGHT_MAX_BYTES = 200 * 1024
+
+
+class _HeadSignals(HTMLParser):
+    """Đọc <meta name=robots|googlebot> và <link rel=canonical> — không phụ thuộc thứ tự thuộc tính / kiểu ngoặc."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.robots: list[str] = []
+        self.canonical: Optional[str] = None
+
+    def handle_starttag(self, tag, attrs):
+        a = {(k or "").lower(): (v or "") for k, v in attrs}
+        if tag == "meta" and a.get("name", "").strip().lower() in ("robots", "googlebot"):
+            self.robots.append(a.get("content", ""))
+        elif tag == "link" and self.canonical is None and "canonical" in a.get("rel", "").lower().split():
+            self.canonical = a.get("href", "").strip() or None
+
+    handle_startendtag = handle_starttag
+
+
+def _has_noindex(value: str) -> bool:
+    # "noindex", "none", "googlebot: noindex", "noindex, nofollow"
+    tokens = re.split(r"[\s,;:]+", (value or "").lower())
+    return "noindex" in tokens or "none" in tokens
+
+
+def _norm_url(value: str) -> tuple:
+    p = urlparse(value)
+    scheme = "web" if p.scheme.lower() in ("http", "https") else p.scheme.lower()
+    host = (p.hostname or "").lower().removeprefix("www.")
+    port = p.port if p.port not in (80, 443) else None
+    return scheme, host, port, p.path.rstrip("/") or "/", p.query
+
+
+async def preflight(url: str) -> dict:
+    """Kiểm tra nhanh khả năng index của URL; không để lỗi mạng thoát ra ngoài.
+
+    Chặn khi: HTTP cuối không phải 2xx, X-Robots-Tag/meta robots có noindex, canonical trỏ URL khác.
+    Lỗi mạng → "unreachable", chỉ ghi tên loại lỗi vào log (không lộ chi tiết mạng nội bộ)."""
+    result = {"url": url, "ok": False, "http_status": None, "blockers": [], "detail": ""}
+    try:
+        async with _http(20) as client:
+            async with client.stream("GET", url) as response:
+                result["http_status"] = response.status_code
+                final_url = str(response.url)
+                robots_header = response.headers.get("x-robots-tag", "")
+                chunks, size = [], 0
+                async for chunk in response.aiter_bytes():
+                    chunks.append(chunk)
+                    size += len(chunk)
+                    if size >= PREFLIGHT_MAX_BYTES:
+                        break
+                encoding = response.encoding or "utf-8"
+        body = b"".join(chunks)[:PREFLIGHT_MAX_BYTES].decode(encoding, errors="replace")
+    except Exception as exc:
+        logger.info("index boost preflight %s: %s", url, type(exc).__name__)
+        result["blockers"] = ["unreachable"]
+        result["detail"] = PREFLIGHT_LABELS["unreachable"]
+        return result
+
+    if not 200 <= result["http_status"] < 300:
+        result["blockers"].append("http_error")
+    signals = _HeadSignals()
+    try:
+        signals.feed(body)
+    except Exception:  # HTML hỏng: vẫn dùng những gì đã đọc được
+        pass
+    if _has_noindex(robots_header) or any(_has_noindex(v) for v in signals.robots):
+        result["blockers"].append("noindex")
+    if signals.canonical:
+        from urllib.parse import urljoin
+        if _norm_url(urljoin(final_url, signals.canonical)) != _norm_url(url):
+            result["blockers"].append("canonical_mismatch")
+
+    result["ok"] = not result["blockers"]
+    result["detail"] = "; ".join(
+        PREFLIGHT_LABELS[c].format(status=result["http_status"]) for c in result["blockers"]) or "OK"
+    return result
+
+
+PREFLIGHT_LABELS = {
+    "http_error": "Trang trả lỗi HTTP {status}",
+    "noindex": "Có thẻ noindex",
+    "canonical_mismatch": "Canonical trỏ sang URL khác",
+    "unreachable": "Không truy cập được",
+}
+
+
 def _cohort(url: str, n: int) -> str:
     """~20% vào nhóm đối chứng, cố định theo URL (không ngẫu nhiên mỗi lần). Dưới 5 URL: không chia."""
     if n < 5:
@@ -230,13 +322,24 @@ async def start_run(db, ws, urls: list[str]) -> dict:
         return {"run_id": None, "accepted": 0, "message": "Không có URL nào thuộc tên miền website"}
     run_id = str(uuid.uuid4())
     now = _now()
-    items = [IndexBoostItem(workspace_id=ws.id, run_id=run_id, url=u, cohort=_cohort(u, len(urls)),
-                            status="waiting", actions=[], checks=[], check_round=0,
-                            next_check_at=now + timedelta(days=CHECK_OFFSETS_DAYS[0]))
-             for u in urls]
+    semaphore = asyncio.Semaphore(5)
+    async def checked(u):
+        async with semaphore:
+            return await preflight(u)
+    preflights = await asyncio.gather(*(checked(u) for u in urls))
+    passed = [r["url"] for r in preflights if r["ok"]]
+    items = []
+    for r in preflights:
+        blocked = not r["ok"]
+        items.append(IndexBoostItem(workspace_id=ws.id, run_id=run_id, url=r["url"],
+                                    cohort=_cohort(r["url"], len(passed)) if not blocked else "boost",
+                                    status="blocked" if blocked else "waiting",
+                                    actions=[{"action": "preflight", "ok": r["ok"], "detail": r["detail"], "at": _iso(now)}],
+                                    checks=[], check_round=0,
+                                    next_check_at=None if blocked else now + timedelta(days=CHECK_OFFSETS_DAYS[0])))
     db.add_all(items)
     db.commit()
-    boost = [i for i in items if i.cohort == "boost"]
+    boost = [i for i in items if i.cohort == "boost" and i.status != "blocked"]
     boost_urls = [i.url for i in boost]
     done: list[dict] = []
 
@@ -267,14 +370,13 @@ async def start_run(db, ws, urls: list[str]) -> dict:
     from app.services.index_manager import _manager
     api_ok: dict[str, bool] = {}
     if workspace_allows_platform(ws.id) and _manager.has_service_account():
-        import asyncio
         for u in boost_urls:
             api_ok[u] = await _manager._submit_google_indexing_api(u)
             await asyncio.sleep(0.5)
 
     stamp = _iso(now)
     for it in boost:
-        acts = [{**d, "at": stamp} for d in done]
+        acts = list(it.actions or []) + [{**d, "at": stamp} for d in done]
         if it.url in api_ok:
             acts.append({"action": "google_indexing_api", "ok": api_ok[it.url],
                          "detail": "Google nhận" if api_ok[it.url] else "Google từ chối", "at": stamp})
@@ -282,7 +384,9 @@ async def start_run(db, ws, urls: list[str]) -> dict:
     db.commit()
     return {
         "run_id": run_id, "accepted": len(items),
-        "boost": len(boost), "control": len(items) - len(boost),
+        "boost": len(boost), "control": len([i for i in items if i.cohort == "control"]),
+        "blocked": len(items) - len(boost) - len([i for i in items if i.cohort == "control"]),
+        "blocked_reasons": [{"url": r["url"], "reasons": r["blockers"], "detail": r["detail"]} for r in preflights if not r["ok"]],
         "actions": done, "indexing_api_ok": sum(api_ok.values()),
         "first_check_at": _iso(now + timedelta(days=CHECK_OFFSETS_DAYS[0])),
     }
@@ -335,9 +439,11 @@ def report(db, ws_id: int, run_id: Optional[str] = None) -> dict:
         q = q.filter(IndexBoostItem.run_id == run_id)
     items = q.order_by(IndexBoostItem.created_at.desc()).limit(2000).all()
     groups = {}
-    for cohort in ("boost", "control"):
-        g = [i for i in items if i.cohort == cohort]
-        checked = [i for i in g if i.check_round > 0]
+    for cohort in ("boost", "control", "blocked"):
+        # Bị chặn preflight là một nhóm riêng — không tính vào nhóm ép index hay đối chứng
+        g = [i for i in items if (i.status == "blocked" if cohort == "blocked"
+                                   else i.cohort == cohort and i.status != "blocked")]
+        checked = [i for i in g if i.check_round > 0 and i.status != "blocked"]
         indexed = [i for i in g if i.status == "indexed"]
         groups[cohort] = {
             "total": len(g), "checked": len(checked), "indexed": len(indexed),

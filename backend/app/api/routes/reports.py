@@ -57,9 +57,9 @@ def _build_keyword_report_data(db: Session, workspace_id: int, date_range: str) 
         .limit(15)
         .all()
     )
-    total_clicks = sum(s.clicks or 0 for s in snapshots)
-    total_impressions = sum(s.impressions or 0 for s in snapshots)
-    avg_position = round(sum(s.position or 0 for s in snapshots) / len(snapshots), 1) if snapshots else 0.0
+    total_clicks = sum(s.clicks or 0 for s in snapshots) if snapshots else None
+    total_impressions = sum(s.impressions or 0 for s in snapshots) if snapshots else None
+    avg_position = round(sum(s.position or 0 for s in snapshots) / len(snapshots), 1) if snapshots else None
     top_keywords = [
         {"keyword": s.keyword, "position": s.position or 0, "clicks": s.clicks or 0,
          "impressions": s.impressions or 0, "ctr": (s.ctr or 0) * 100 if (s.ctr or 0) <= 1 else (s.ctr or 0)}
@@ -109,11 +109,11 @@ def _build_keyword_report_data(db: Session, workspace_id: int, date_range: str) 
         "site_url": workspace.site_url,
         "period": date_range.replace("_", " ").title(),
         "summary": {
-            "overall_score": session.overall_score if session else 0,
-            "pages_crawled": session.pages_crawled if session else 0,
-            "issues_found": issues_found,
-            "issues_fixed": 0,
-            "keywords_tracked": len(snapshots),
+            "overall_score": session.overall_score if session else None,
+            "pages_crawled": session.pages_crawled if session else None,
+            "issues_found": issues_found if session else None,
+            "issues_fixed": None,  # chưa có nguồn đo số lỗi đã sửa
+            "keywords_tracked": len(snapshots) if snapshots else None,
             "avg_position": avg_position,
             "total_clicks": total_clicks,
             "total_impressions": total_impressions,
@@ -122,7 +122,25 @@ def _build_keyword_report_data(db: Session, workspace_id: int, date_range: str) 
         "top_issues": top_issues,
         "cwv": cwv,
         "recommendations": [],
+        "data_sources": _sources(days, snapshots, session, cwv_row),
     }
+
+
+def _sources(days: int, snapshots, session, cwv_row) -> list[str]:
+    out = []
+    out.append(f"Từ khoá: Google Search Console (dữ liệu đã lưu), {days} ngày gần nhất"
+               if snapshots else "Từ khoá: chưa có dữ liệu Search Console trong khoảng thời gian này")
+    if session:
+        done = session.completed_at.strftime("%d/%m/%Y") if getattr(session, "completed_at", None) else "không rõ ngày"
+        out.append(f"Lỗi kỹ thuật: lượt SEO Audit hoàn thành gần nhất ({done})")
+    else:
+        out.append("Lỗi kỹ thuật: chưa có lượt SEO Audit hoàn thành")
+    if cwv_row:
+        when = cwv_row.created_at.strftime("%d/%m/%Y") if getattr(cwv_row, "created_at", None) else "không rõ ngày"
+        out.append(f"Core Web Vitals: PageSpeed Insights, mobile ({when})")
+    else:
+        out.append("Core Web Vitals: chưa có lượt đo")
+    return out
 
 
 @router.get("/keyword-pdf/{workspace_id}")
@@ -171,9 +189,63 @@ async def generate_keyword_pdf(
         )
 
 
+def _workspace_brand(db: Session, workspace_id: int, prepared_by: Optional[str], client_name: Optional[str]) -> dict:
+    """Branding from the workspace's own WhiteLabelConfig. logo_url is NOT fetched
+    (would let a stored URL make the server request arbitrary hosts)."""
+    from app.models.client_portal import WhiteLabelConfig
+    cfg = db.query(WhiteLabelConfig).filter(WhiteLabelConfig.workspace_id == workspace_id).first()
+    brand = {"company_name": "GenSeo AI", "prepared_by": "SEO Team"}
+    if cfg:
+        brand["company_name"] = (cfg.brand_name or "GenSeo AI")[:200]
+        if cfg.primary_color:
+            brand["primary_color"] = cfg.primary_color  # validated in hex_to_color
+    if prepared_by:
+        brand["prepared_by"] = prepared_by[:200]
+    if client_name:
+        brand["client_name"] = client_name[:200]
+    return brand
+
+
+@router.post("/white-label/{workspace_id}")
+async def generate_workspace_white_label_report(
+    workspace_id: int = Depends(require_workspace_access),
+    date_range: str = "last_30_days",
+    prepared_by: Optional[str] = None,
+    client_name: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """White-label PDF built SERVER-SIDE from the workspace's stored data.
+
+    Số liệu lấy từ dữ liệu đã đo của chính workspace (Search Console đã lưu, lượt
+    SEO Audit gần nhất, PageSpeed); người gọi chỉ chọn khoảng thời gian và tên
+    hiển thị — không gửi số liệu. Mục chưa có dữ liệu ghi "Chưa có dữ liệu".
+    """
+    if date_range not in _DATE_RANGE_DAYS:
+        raise HTTPException(status_code=422, detail="date_range không hợp lệ")
+    try:
+        from app.services.report_generator import generate_seo_report
+        report_data = _build_keyword_report_data(db, workspace_id, date_range)
+        report_data["title"] = report_data["title"].replace("Keyword Performance Report", "Báo cáo SEO")
+        pdf_bytes = generate_seo_report(report_data, _workspace_brand(db, workspace_id, prepared_by, client_name))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy workspace")
+    except Exception as e:
+        logger.error("Workspace white-label report failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail="Tạo báo cáo PDF thất bại")
+    filename = f"bao-cao-seo-ws{workspace_id}-{datetime.now().strftime('%Y%m%d')}.pdf"
+    return Response(
+        content=pdf_bytes, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                 "Content-Length": str(len(pdf_bytes))},
+    )
+
+
 @router.post("/white-label")
 async def generate_white_label_report(body: dict):
     """
+    DEPRECATED — dùng POST /white-label/{workspace_id}. Endpoint này nhận số liệu
+    từ người gọi nên PDF luôn ghi rõ "Số liệu do người dùng nhập — chưa đối chiếu nguồn".
+
     Generate white-label SEO PDF report.
     
     Body:
@@ -199,8 +271,9 @@ async def generate_white_label_report(body: dict):
     try:
         from app.services.report_generator import generate_seo_report
 
-        report_data = body.get("report_data", {})
+        report_data = dict(body.get("report_data", {}) or {})
         brand = body.get("brand", {})
+        report_data["disclaimer"] = "Số liệu do người dùng nhập — chưa đối chiếu nguồn."
 
         pdf_bytes = generate_seo_report(report_data, brand)
 

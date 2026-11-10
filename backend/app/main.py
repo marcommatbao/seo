@@ -192,6 +192,11 @@ def _run_column_migrations():
         "ALTER TABLE workspaces ALTER COLUMN nano_banana_api_key TYPE TEXT",
         "ALTER TABLE geo_analyses ADD COLUMN IF NOT EXISTS aio_text TEXT",
         "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS competitor_aio_domains JSON",
+        "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS model VARCHAR(100)",
+        "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS checked_at TIMESTAMP",
+        "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS location_code INTEGER",
+        "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS language_code VARCHAR(10)",
+        "ALTER TABLE ai_visibility_results ADD COLUMN IF NOT EXISTS real_call_verified BOOLEAN",
         # GEO/AEO Intelligence: weighted multi-engine citation score per snapshot
         "ALTER TABLE ai_visibility_snapshots ADD COLUMN IF NOT EXISTS geo_score FLOAT DEFAULT 0.0",
         # GEO Monitor: enrichment provenance — a quick scan carries sentiment/

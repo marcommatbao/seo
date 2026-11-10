@@ -200,7 +200,7 @@ class GEOMonitor:
             "uncited_prompts_sample": uncited_prompts,
             "distribution_by_llm": vis.get("distribution_by_llm", []),
             "sentiment_overall": vis.get("sentiment_overall"),
-            "sentiment_score": vis.get("sentiment_score", 0.0),
+            "sentiment_score": vis.get("sentiment_score"),
             "key_attributes": vis.get("brand_attributes", []),
             "competitors_detected": competitors_detected,
             "share_of_voice": vis.get("share_of_voice", 0.0),
@@ -212,11 +212,12 @@ class GEOMonitor:
         sent_data = advisory.get("sentiment", {})
         ap_data = advisory.get("action_plan", {})
 
-        sentiment_str = (vis.get("sentiment_overall") or "neutral").lower()
+        # Không đo được cảm xúc → None ("Chưa đo"), không mặc định "neutral".
+        sentiment_str = (vis.get("sentiment_overall") or "").lower()
         try:
-            sentiment_type = SentimentType(sentiment_str)
+            sentiment_type = SentimentType(sentiment_str) if sentiment_str else None
         except ValueError:
-            sentiment_type = SentimentType.NEUTRAL
+            sentiment_type = None
 
         roadmap_items = []
         for item in ap_data.get("roadmap", []):
@@ -259,7 +260,7 @@ class GEOMonitor:
             ),
             sentiment=SentimentAnalysis(
                 overall_sentiment=sentiment_type,
-                sentiment_score=float(real_summary["sentiment_score"] or 0.0),
+                sentiment_score=(float(real_summary["sentiment_score"]) if real_summary["sentiment_score"] is not None else None),
                 narrative_summary=sent_data.get("narrative_summary", ""),
                 key_themes=real_summary["key_attributes"],
                 content_recommendations=sent_data.get("content_recommendations", []),

@@ -43,7 +43,7 @@ class AIVisibilitySnapshot(Base):
 
     # Phase 1 Features
     sentiment_overall = Column(String(50))               # positive, neutral, negative
-    sentiment_score = Column(Float, default=0.0)         # -1.0 to 1.0
+    sentiment_score = Column(Float, nullable=True)       # -1.0 to 1.0; NULL = chưa đo
     brand_attributes = Column(JSON)                      # ["uy tín", "giá rẻ"]
     competitors_detected = Column(JSON)                  # [{"name": "X", "mentions": 5}]
     share_of_voice = Column(Float, default=0.0)          # % brand mentions vs competitors
@@ -78,8 +78,15 @@ class AIVisibilityResult(Base):
     citation_url = Column(Text)                      # URL cited if any
     citation_position = Column(Integer)              # Position in references (1st, 2nd...)
     response_snippet = Column(Text)                  # Relevant snippet from AI response
-    search_volume = Column(Integer, default=0)        # DataForSEO keyword search volume
+    search_volume = Column(Integer, nullable=True)    # DataForSEO; NULL = chưa đo
     competitor_aio_domains = Column(JSON)             # Competitor domains also cited in AIO
+
+    # Measurement provenance
+    model = Column(String(100))
+    checked_at = Column(DateTime)
+    location_code = Column(Integer)
+    language_code = Column(String(10))
+    real_call_verified = Column(Boolean)
 
     # Topic
     topic_id = Column(Integer, ForeignKey("ai_visibility_topics.id"))
@@ -102,7 +109,7 @@ class AIVisibilityTopic(Base):
     visibility_score = Column(Float, default=0.0)
     your_mentions = Column(Integer, default=0)
     competitor_mentions = Column(Integer, default=0) # Phase 2 new field
-    ai_volume = Column(Integer, default=0)           # Estimated search volume
+    ai_volume = Column(Integer, nullable=True)       # tổng lượt tìm thật (DataForSEO); NULL = chưa đo
     prompts_count = Column(Integer, default=0)
     topic_prompts = Column(JSON)             # List of prompt strings belonging to this topic
 

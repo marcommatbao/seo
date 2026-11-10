@@ -98,6 +98,19 @@ async def get_topics(workspace_id: int = Depends(require_workspace_access), db: 
         AIVisibilityTopic.snapshot_id == snapshot.id
     ).order_by(AIVisibilityTopic.visibility_score.desc()).all()
 
+    # Lượt tìm của chủ đề tính lại từ lượt tìm THẬT từng prompt (DataForSEO) đã lưu.
+    # Không dùng cột ai_volume cũ: các lần quét trước 09-11-2026 lưu số Gemini tự ước tính.
+    from app.models.ai_visibility import AIVisibilityResult
+    measured: dict[str, int] = {}
+    for prompt, vol in (db.query(AIVisibilityResult.prompt, AIVisibilityResult.search_volume)
+                        .filter(AIVisibilityResult.snapshot_id == snapshot.id).all()):
+        if vol:  # 0/NULL ở dữ liệu cũ không phân biệt được "đo được 0" với "chưa đo"
+            measured[prompt] = vol
+
+    def _topic_volume(t):
+        vols = [measured[p] for p in (t.topic_prompts or []) if p in measured]
+        return sum(vols) if vols else None
+
     return [
         {
             "topic_name": t.topic_name,
@@ -105,7 +118,8 @@ async def get_topics(workspace_id: int = Depends(require_workspace_access), db: 
             "visibility_score": t.visibility_score,
             "your_mentions": t.your_mentions,
             "competitor_mentions": t.competitor_mentions,
-            "ai_volume": t.ai_volume,
+            "ai_volume": _topic_volume(t),
+            "ai_volume_source": "dataforseo_search_volume",
             "prompts_count": t.prompts_count,
             "topic_prompts": t.topic_prompts or [],
             "intent_distribution": t.intent_distribution,

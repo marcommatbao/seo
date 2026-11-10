@@ -46,6 +46,8 @@ interface RunResult {
   accepted: number;
   boost: number;
   control: number;
+  blocked: number;
+  blocked_reasons: { url: string; reasons: string[]; detail: string }[];
   actions: RunAction[];
   indexing_api_ok: number;
   first_check_at: string | null;
@@ -54,15 +56,15 @@ interface RunResult {
 interface Group { total: number; checked: number; indexed: number; index_rate: number | null }
 interface ReportItem {
   url: string;
-  cohort: "boost" | "control";
-  status: "waiting" | "indexed" | "not_indexed" | "unknown";
+  cohort: "boost" | "control" | "blocked";
+  status: "waiting" | "indexed" | "not_indexed" | "unknown" | "blocked";
   run_id: string | number | null;
   actions: { action: string; ok: boolean; detail: string; at: string }[];
   checks: { at: string; status: string; method: "gsc_url_inspection" | "serp_site" | "none"; detail: string; round: number }[];
   created_at: string;
   next_check_at: string | null;
 }
-interface Report { groups: { boost?: Group; control?: Group }; items: ReportItem[] }
+interface Report { groups: { boost?: Group; control?: Group; blocked?: Group }; items: ReportItem[] }
 
 // ── Helpers ──
 function authHeaders(json = false): HeadersInit {
@@ -113,6 +115,7 @@ const STATUS_BADGE: Record<ReportItem["status"], { label: string; cls: string }>
   indexed: { label: "Đã index", cls: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
   not_indexed: { label: "Chưa index", cls: "text-red-400 bg-red-500/10 border-red-500/20" },
   unknown: { label: "Chưa rõ", cls: "text-gray-400 bg-gray-500/10 border-gray-500/20" },
+  blocked: { label: "Bị chặn preflight", cls: "text-red-400 bg-red-500/10 border-red-500/20" },
 };
 const METHOD_LABEL: Record<string, string> = {
   gsc_url_inspection: "Search Console",
@@ -851,6 +854,8 @@ export default function IndexBoostPage() {
                     <Stat label="Được nhận" value={runResult.accepted} />
                     <Stat label="Nhóm ép index" value={runResult.boost} />
                     <Stat label="Nhóm đối chứng" value={runResult.control} />
+                    <Stat label="Bị chặn" value={runResult.blocked} />
+                    {runResult.blocked_reasons.length > 0 && <div className="col-span-full text-sm text-red-300">{runResult.blocked_reasons.map((x) => <div key={x.url}>{x.url}: {x.detail}</div>)}</div>}
                   </div>
                   {runResult.actions.length === 0 ? (
                     <p className="text-gray-500">Không có thao tác nào được thực hiện.</p>
@@ -886,6 +891,7 @@ export default function IndexBoostPage() {
                   <div className="grid md:grid-cols-2 gap-4">
                     <GroupBlock title="Nhóm ép index" g={report.groups.boost} />
                     <GroupBlock title="Nhóm đối chứng" g={report.groups.control} />
+                    <GroupBlock title="Bị chặn preflight" g={report.groups.blocked} />
                   </div>
                   <p className="text-xs text-gray-500">Tỉ lệ chỉ tính trên URL đã kiểm.</p>
 
@@ -910,7 +916,7 @@ export default function IndexBoostPage() {
                             return (
                               <tr key={`${it.run_id}-${it.url}`} className="border-b border-gray-800/50 align-top">
                                 <td className="py-2 pr-3 max-w-xs truncate" title={it.url}>{it.url}</td>
-                                <td className="py-2 pr-3 whitespace-nowrap text-gray-300">{it.cohort === "boost" ? "Ép index" : "Đối chứng"}</td>
+                                <td className="py-2 pr-3 whitespace-nowrap text-gray-300">{it.cohort === "boost" ? "Ép index" : it.cohort === "blocked" ? "Bị chặn" : "Đối chứng"}</td>
                                 <td className="py-2 pr-3"><span className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${badge.cls}`}>{badge.label}</span></td>
                                 <td className="py-2 pr-3 text-gray-400">
                                   {last ? (

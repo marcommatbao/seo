@@ -100,6 +100,31 @@ def dedupe_competitor_names(*name_groups) -> list[str]:
 #  AI VISIBILITY SERVICE
 # ══════════════════════════════════════════════════════════════════════
 
+def _apply_topic_volumes(topics: list, search_volumes: dict) -> None:
+    """ai_volume của chủ đề = tổng lượt tìm THẬT (DataForSEO) của các prompt trong nhóm.
+    Không prompt nào có số đo → None ("Chưa đo"), không đoán và không điền 0."""
+    for t in topics or []:
+        measured = [search_volumes[p] for p in (t.get("prompts") or [])
+                    if p in search_volumes and search_volumes[p] is not None]
+        t["ai_volume"] = sum(measured) if measured else None
+
+def _parse_checked_at(value):
+    """ISO time stamped by _check_all_providers → naive UTC datetime (DB convention).
+    Unparseable → None (unknown), never a guessed "now"."""
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        try:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 class AIVisibilityService:
     """Check brand visibility across multiple AI platforms."""
 
@@ -310,7 +335,7 @@ class AIVisibilityService:
                     kw_data = await asyncio.wait_for(
                         dataforseo_service.get_keyword_data(prompts), timeout=8.0
                     )
-                    vols = {kw["keyword"]: kw.get("search_volume", 0) for kw in kw_data}
+                    vols = {kw["keyword"]: kw.get("search_volume") for kw in kw_data}
                     logger.info(f"📊 Fetched search volumes for {len(vols)} prompts")
                     return vols
             except Exception as e:
@@ -345,11 +370,11 @@ class AIVisibilityService:
             # snapshot's values instead of blanking sentiment/competitors out
             # for the 5 days/week between full scans.
             topics: list[dict] = []
-            sentiment_data: dict[str, Any] = {"overall_sentiment": None, "sentiment_score": 0.0, "key_attributes": []}
+            sentiment_data: dict[str, Any] = {"overall_sentiment": None, "sentiment_score": None, "key_attributes": []}
             competitors_data: dict[str, Any] = {"competitors_detected": [], "share_of_voice": 0.0}
             if _prev_snapshot_for_scan:
                 sentiment_data["overall_sentiment"] = _prev_snapshot_for_scan.sentiment_overall
-                sentiment_data["sentiment_score"] = _prev_snapshot_for_scan.sentiment_score or 0.0
+                sentiment_data["sentiment_score"] = _prev_snapshot_for_scan.sentiment_score
                 sentiment_data["key_attributes"] = _prev_snapshot_for_scan.brand_attributes or []
                 competitors_data["competitors_detected"] = _prev_snapshot_for_scan.competitors_detected or []
                 competitors_data["share_of_voice"] = _prev_snapshot_for_scan.share_of_voice or 0.0
@@ -365,7 +390,8 @@ class AIVisibilityService:
             search_volumes = await _fetch_volumes()
         cited_pages_detail = self._analyze_cited_pages(all_results, domain)
         for r in all_results:
-            r["search_volume"] = search_volumes.get(r["prompt"], 0)
+            r["search_volume"] = search_volumes.get(r["prompt"])  # None = chưa đo, không phải 0
+        _apply_topic_volumes(topics, search_volumes)
 
         # ── Per-topic mention breakdown ──
         # ONE deterministic pass (shared helpers at the top of this module)
@@ -442,7 +468,7 @@ class AIVisibilityService:
                 ai_overview_citations=metrics["ai_overview_citations"],
                 total_prompts_scanned=len(prompts),
                 sentiment_overall=sentiment_data.get("overall_sentiment"),
-                sentiment_score=sentiment_data.get("sentiment_score", 0.0),
+                sentiment_score=sentiment_data.get("sentiment_score"),
                 brand_attributes=sentiment_data.get("key_attributes", []),
                 competitors_detected=competitors_data.get("competitors_detected", []),
                 share_of_voice=competitors_data.get("share_of_voice", 0.0),
@@ -468,8 +494,13 @@ class AIVisibilityService:
                     citation_url=r.get("citation_url"),
                     citation_position=r.get("citation_position"),
                     response_snippet=r.get("snippet", "")[:500],
-                    search_volume=r.get("search_volume", 0),
+                    search_volume=r.get("search_volume"),
                     competitor_aio_domains=r.get("competitor_aio_domains"),
+                    model=r.get("model"),
+                    checked_at=_parse_checked_at(r.get("checked_at")),
+                    location_code=r.get("location_code"),
+                    language_code=r.get("language_code"),
+                    real_call_verified=r.get("real_call_verified"),
                 )
                 db.add(result_entry)
 
@@ -483,7 +514,7 @@ class AIVisibilityService:
                     visibility_score=t.get("visibility_score", 0),
                     your_mentions=t.get("your_mentions", 0),
                     competitor_mentions=bd["competitor_total"],
-                    ai_volume=t.get("ai_volume", 0),
+                    ai_volume=t.get("ai_volume"),
                     prompts_count=t.get("prompts_count", 0),
                     topic_prompts=t.get("prompts", []),
                     intent_distribution=t.get("intent_distribution"),
@@ -536,7 +567,7 @@ class AIVisibilityService:
             "mentions_change_pct": metrics.get("_mentions_change_pct", 0.0),
             "citations_change_pct": metrics.get("_citations_change_pct", 0.0),
             "sentiment_overall": sentiment_data.get("overall_sentiment"),
-            "sentiment_score": sentiment_data.get("sentiment_score", 0.0),
+            "sentiment_score": sentiment_data.get("sentiment_score"),
             "brand_attributes": sentiment_data.get("key_attributes", []),
             "competitors_detected": competitors_data.get("competitors_detected", []),
             "share_of_voice": competitors_data.get("share_of_voice", 0.0),
@@ -660,6 +691,7 @@ class AIVisibilityService:
                 "citation_url": citation_url,
                 "citation_position": position,
                 "snippet": text[:300],
+                "model": model,
             }
         except Exception as e:
             logger.error(f"{platform} error: {e}")
@@ -716,6 +748,7 @@ class AIVisibilityService:
             return {
                 "prompt": prompt,
                 "platform": "gemini",
+                "model": settings.GEMINI_MODEL,
                 "is_mentioned": is_mentioned,
                 "is_cited": is_cited,
                 "citation_url": citation_url,
@@ -746,6 +779,7 @@ class AIVisibilityService:
                 return {
                     "prompt": prompt,
                     "platform": "ai_overview",
+                    "model": "google_aio_dataforseo",
                     "is_mentioned": False,
                     "is_cited": False,
                     "snippet": "No AI Overview detected for this query",
@@ -782,6 +816,7 @@ class AIVisibilityService:
             return {
                 "prompt": prompt,
                 "platform": "ai_overview",
+                "model": "google_aio_dataforseo",
                 "is_mentioned": is_cited,  # In AIO, citation = mention
                 "is_cited": is_cited,
                 "citation_url": citation_url,
@@ -861,6 +896,7 @@ class AIVisibilityService:
                 return {
                     "prompt": prompt,
                     "platform": "perplexity",
+                    "model": "sonar",
                     "is_mentioned": is_mentioned,
                     "is_cited": is_cited,
                     "citation_url": citation_url,
@@ -1219,7 +1255,7 @@ CHỈ TRẢ VỀ JSON."""
         """Use Gemini to cluster prompts into topic groups."""
         client = self._get_gemini_client()
         if not client:
-            return [{"topic_name": "General", "topic_name_vi": "Chung", "visibility_score": 0, "your_mentions": 0, "ai_volume": 0, "prompts_count": len(prompts)}]
+            return [{"topic_name": "General", "topic_name_vi": "Chung", "visibility_score": 0, "your_mentions": 0, "ai_volume": None, "prompts_count": len(prompts)}]
 
         settings = get_settings()
         try:
@@ -1231,8 +1267,8 @@ Prompts: {prompt_data}
 
 Với mỗi topic, hãy:
 1. Đặt tên tiếng Anh và tiếng Việt
-2. Ước tính AI Volume (tổng search volume của các prompts trong nhóm)
-3. Phân loại intent (informational, commercial, transactional, navigational)
+2. Phân loại intent (informational, commercial, transactional, navigational)
+KHÔNG ước tính lượt tìm kiếm.
 
 Trả về JSON:
 {{
@@ -1241,7 +1277,6 @@ Trả về JSON:
       "topic_name": "Domain and Website Services",
       "topic_name_vi": "Dịch vụ tên miền và website",
       "prompts": ["prompt1", "prompt2"],
-      "ai_volume": 5000,
       "intent_distribution": {{"informational": 0.6, "commercial": 0.3, "transactional": 0.1}}
     }}
   ]
@@ -1291,7 +1326,9 @@ CHỈ TRẢ VỀ JSON."""
                     # topic's prompt list empty, so the heatmap-save block found
                     # no snippets and silently wrote ZERO rows on every full scan.
                     "prompts": topic_prompts,
-                    "ai_volume": t.get("ai_volume", 0),
+                    # Lượt tìm THẬT được gán sau khi có dữ liệu DataForSEO (_apply_topic_volumes);
+                    # không dùng số mô hình tự ước tính.
+                    "ai_volume": None,
                     "prompts_count": len(topic_prompts),
                     "intent_distribution": t.get("intent_distribution"),
                 })
@@ -1308,7 +1345,7 @@ CHỈ TRẢ VỀ JSON."""
                 "visibility_score": round((your_m / max(len(prompts) * 3, 1)) * 100, 1),
                 "your_mentions": your_m,
                 "competitor_mentions": comp_m,
-                "ai_volume": 100,
+                "ai_volume": None,
                 "prompts_count": len(prompts),
                 "prompts": prompts,
                 "intent_distribution": {"informational": 1.0}
@@ -1318,13 +1355,16 @@ CHỈ TRẢ VỀ JSON."""
     # ── Phase 1 Enhancements ─────────────────────────────────────────
 
     async def _analyze_sentiment(self, results: list[dict], brand: str) -> dict:
+        # Không đo được (không có Gemini / không có câu trả lời nhắc tới thương hiệu / lỗi)
+        # → None = "Chưa đo". Trước đây trả "neutral, 0.0" nên giao diện hiện như số đo thật.
+        unmeasured = {"overall_sentiment": None, "sentiment_score": None, "key_attributes": []}
         client = self._get_gemini_client()
         if not client or not results:
-            return {"overall_sentiment": "neutral", "sentiment_score": 0.0, "key_attributes": []}
-            
+            return dict(unmeasured)
+
         snippets = [r.get("snippet", "") for r in results if r.get("is_mentioned")]
         if not snippets:
-            return {"overall_sentiment": "neutral", "sentiment_score": 0.0, "key_attributes": []}
+            return dict(unmeasured)
             
         settings = get_settings()
         try:
@@ -1350,7 +1390,7 @@ CHỈ TRẢ VỀ JSON."""
             return json.loads(response.text)
         except Exception as e:
             logger.error(f"Sentiment analysis error: {e}")
-            return {"overall_sentiment": "neutral", "sentiment_score": 0.0, "key_attributes": []}
+            return dict(unmeasured)
 
     async def _detect_competitors(self, results: list[dict], brand: str, known_competitors: list[str]) -> dict:
         """Identify competitors present in this scan and size their share of voice.
@@ -1639,7 +1679,7 @@ CHỈ TRẢ VỀ JSON."""
             "mentions_change_pct": mentions_change_pct,
             "citations_change_pct": citations_change_pct,
             "sentiment_overall": getattr(snapshot, "sentiment_overall", None),
-            "sentiment_score": getattr(snapshot, "sentiment_score", 0.0),
+            "sentiment_score": getattr(snapshot, "sentiment_score", None),
             "brand_attributes": getattr(snapshot, "brand_attributes", []),
             "competitors_detected": getattr(snapshot, "competitors_detected", []),
             "share_of_voice": getattr(snapshot, "share_of_voice", 0.0),
@@ -1677,6 +1717,11 @@ CHỈ TRẢ VỀ JSON."""
                     "citation_position": r.citation_position,
                     "response_snippet": r.response_snippet,
                     "search_volume": getattr(r, "search_volume", 0) or 0,
+                    "model": getattr(r, "model", None),
+                    "checked_at": r.checked_at.isoformat() if r.checked_at else None,
+                    "location_code": getattr(r, "location_code", None),
+                    "language_code": getattr(r, "language_code", None),
+                    "real_call_verified": getattr(r, "real_call_verified", None),
                 } for r in results
             ],
             "aio_keywords": [

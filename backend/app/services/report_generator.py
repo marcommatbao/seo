@@ -6,6 +6,8 @@ Supports custom branding (logo, colors, company name).
 """
 import io
 import logging
+import os
+import re
 from datetime import datetime, timezone
 
 from xml.sax.saxutils import escape as _xml_escape
@@ -18,18 +20,63 @@ from reportlab.platypus import (
     PageBreak, HRFlowable,
 )
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
+from reportlab.pdfbase.ttfonts import TTFont
 
 logger = logging.getLogger(__name__)
 
 
+DEFAULT_PRIMARY = "#7c3aed"
+_HEX_RE = re.compile(r"^#?[0-9a-fA-F]{6}$")
+
+
 def hex_to_color(hex_str: str):
-    """Convert hex color to reportlab color."""
-    hex_str = hex_str.lstrip("#")
+    """Convert hex color to reportlab color. Invalid input → default (never crash)."""
+    if not isinstance(hex_str, str) or not _HEX_RE.match(hex_str.strip()):
+        hex_str = DEFAULT_PRIMARY
+    hex_str = hex_str.strip().lstrip("#")
     r, g, b = (int(hex_str[i:i + 2], 16) / 255 for i in (0, 2, 4))
     return colors.Color(r, g, b)
 
 
-DEFAULT_PRIMARY = "#7c3aed"
+# ── Unicode font (tiếng Việt) ────────────────────────────────────────
+# Font lõi Helvetica của reportlab chỉ có bảng mã WinAnsi (Latin-1): các chữ như
+# ă ạ ắ ề ứ ơ ư không vẽ được. Đăng ký DejaVu Sans (gói fonts-dejavu-core trong
+# image); không có thì lùi về Helvetica và ghi cảnh báo, không làm hỏng báo cáo.
+_FONT_CANDIDATES = (
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
+)
+_FONTS = None
+
+
+def report_fonts() -> tuple:
+    """(regular, bold) font names usable in ParagraphStyle/TableStyle."""
+    global _FONTS
+    if _FONTS is not None:
+        return _FONTS
+    candidates = list(_FONT_CANDIDATES)
+    extra = os.environ.get("REPORT_FONT_DIR")
+    if extra:
+        candidates.insert(0, (os.path.join(extra, "DejaVuSans.ttf"), os.path.join(extra, "DejaVuSans-Bold.ttf")))
+    for regular, bold in candidates:
+        if os.path.exists(regular) and os.path.exists(bold):
+            try:
+                pdfmetrics.registerFont(TTFont("GenSeoSans", regular))
+                pdfmetrics.registerFont(TTFont("GenSeoSans-Bold", bold))
+                registerFontFamily("GenSeoSans", normal="GenSeoSans", bold="GenSeoSans-Bold",
+                                   italic="GenSeoSans", boldItalic="GenSeoSans-Bold")
+                _FONTS = ("GenSeoSans", "GenSeoSans-Bold")
+                return _FONTS
+            except Exception as exc:  # font hỏng — thử ứng viên tiếp
+                logger.warning("Không nạp được font %s: %s", regular, type(exc).__name__)
+    logger.warning("Không tìm thấy DejaVu Sans — PDF dùng Helvetica, tiếng Việt có dấu sẽ hiển thị sai.")
+    _FONTS = ("Helvetica", "Helvetica-Bold")
+    return _FONTS
+
+
 DEFAULT_SECONDARY = "#0ea5e9"
 DEFAULT_ACCENT = "#10b981"
 
@@ -41,6 +88,19 @@ def _t(value) -> str:
     reportlab open that URL or local file while building the PDF.
     """
     return _xml_escape("" if value is None else str(value))
+
+
+NO_DATA = "Chưa có dữ liệu"
+
+
+def _fmt(value, pattern: str = "{}") -> str:
+    """None/"" → "Chưa có dữ liệu" (never a fake 0)."""
+    if value is None or value == "":
+        return NO_DATA
+    try:
+        return pattern.format(value)
+    except (ValueError, TypeError):
+        return _t(value)
 
 
 def _metric_cell(label: str, value: str, styles) -> list:
@@ -78,33 +138,34 @@ def generate_seo_report(
         leftMargin=2 * cm, rightMargin=2 * cm,
     )
 
+    font, font_bold = report_fonts()
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
-        "ReportTitle", fontSize=24, fontName="Helvetica-Bold",
+        "ReportTitle", fontSize=24, fontName=font_bold,
         textColor=primary_color, spaceAfter=6 * mm,
     ))
     styles.add(ParagraphStyle(
-        "ReportSubtitle", fontSize=11, fontName="Helvetica",
+        "ReportSubtitle", fontSize=11, fontName=font,
         textColor=colors.gray, spaceAfter=3 * mm,
     ))
     styles.add(ParagraphStyle(
-        "SectionTitle", fontSize=14, fontName="Helvetica-Bold",
+        "SectionTitle", fontSize=14, fontName=font_bold,
         textColor=primary_color, spaceBefore=8 * mm, spaceAfter=4 * mm,
     ))
     styles.add(ParagraphStyle(
-        "BodyText2", fontSize=9, fontName="Helvetica",
+        "BodyText2", fontSize=9, fontName=font,
         textColor=colors.Color(0.2, 0.2, 0.2), spaceAfter=2 * mm,
     ))
     styles.add(ParagraphStyle(
-        "SmallGray", fontSize=8, fontName="Helvetica",
+        "SmallGray", fontSize=8, fontName=font,
         textColor=colors.gray,
     ))
     styles.add(ParagraphStyle(
-        "MetricValue", fontSize=18, fontName="Helvetica-Bold",
+        "MetricValue", fontSize=18, fontName=font_bold,
         textColor=colors.Color(0.1, 0.1, 0.1), alignment=TA_CENTER,
     ))
     styles.add(ParagraphStyle(
-        "MetricLabel", fontSize=8, fontName="Helvetica",
+        "MetricLabel", fontSize=8, fontName=font,
         textColor=colors.gray, alignment=TA_CENTER,
     ))
 
@@ -145,16 +206,16 @@ def generate_seo_report(
 
     metrics_data = [
         [
-            _metric_cell("Overall Score", f"{summary.get('overall_score', 0)}/100", styles),
-            _metric_cell("Pages Crawled", str(summary.get("pages_crawled", 0)), styles),
-            _metric_cell("Issues Found", str(summary.get("issues_found", 0)), styles),
-            _metric_cell("Issues Fixed", str(summary.get("issues_fixed", 0)), styles),
+            _metric_cell("Overall Score", _fmt(summary.get("overall_score"), "{}/100"), styles),
+            _metric_cell("Pages Crawled", _fmt(summary.get("pages_crawled")), styles),
+            _metric_cell("Issues Found", _fmt(summary.get("issues_found")), styles),
+            _metric_cell("Issues Fixed", _fmt(summary.get("issues_fixed")), styles),
         ],
         [
-            _metric_cell("Keywords Tracked", str(summary.get("keywords_tracked", 0)), styles),
-            _metric_cell("Avg Position", f"{summary.get('avg_position', 0):.1f}", styles),
-            _metric_cell("Total Clicks", f"{summary.get('total_clicks', 0):,}", styles),
-            _metric_cell("Total Impressions", f"{summary.get('total_impressions', 0):,}", styles),
+            _metric_cell("Keywords Tracked", _fmt(summary.get("keywords_tracked")), styles),
+            _metric_cell("Avg Position", _fmt(summary.get("avg_position"), "{:.1f}"), styles),
+            _metric_cell("Total Clicks", _fmt(summary.get("total_clicks"), "{:,}"), styles),
+            _metric_cell("Total Impressions", _fmt(summary.get("total_impressions"), "{:,}"), styles),
         ],
     ]
     metrics_table = Table(metrics_data, colWidths=[40 * mm] * 4, rowHeights=[22 * mm] * 2)
@@ -200,6 +261,7 @@ def generate_seo_report(
             ("TOPPADDING", (0, 0), (-1, -1), 2 * mm),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
             ("LEFTPADDING", (0, 0), (-1, -1), 2 * mm),
+            ("FONTNAME", (0, 0), (-1, -1), font),
         ]))
         elements.append(kw_table)
         elements.append(Spacer(1, 6 * mm))
@@ -234,6 +296,7 @@ def generate_seo_report(
             ("TOPPADDING", (0, 0), (-1, -1), 2 * mm),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
             ("LEFTPADDING", (0, 0), (-1, -1), 2 * mm),
+            ("FONTNAME", (0, 0), (-1, -1), font),
         ]))
         elements.append(issue_table)
         elements.append(Spacer(1, 6 * mm))
@@ -244,11 +307,11 @@ def generate_seo_report(
         elements.append(Paragraph("Core Web Vitals", styles["SectionTitle"]))
         cwv_data = [
             [
-                _metric_cell("Performance", f"{cwv.get('score', 0)}/100", styles),
-                _metric_cell("LCP", f"{cwv.get('LCP', 0)}ms", styles),
-                _metric_cell("FCP", f"{cwv.get('FCP', 0)}ms", styles),
-                _metric_cell("CLS", f"{cwv.get('CLS', 0):.3f}", styles),
-                _metric_cell("TBT", f"{cwv.get('TBT', 0)}ms", styles),
+                _metric_cell("Performance", _fmt(cwv.get("score"), "{}/100"), styles),
+                _metric_cell("LCP", _fmt(cwv.get("LCP"), "{}ms"), styles),
+                _metric_cell("FCP", _fmt(cwv.get("FCP"), "{}ms"), styles),
+                _metric_cell("CLS", _fmt(cwv.get("CLS"), "{:.3f}"), styles),
+                _metric_cell("TBT", _fmt(cwv.get("TBT"), "{}ms"), styles),
             ],
         ]
         cwv_table = Table(cwv_data, colWidths=[32 * mm] * 5, rowHeights=[22 * mm])
@@ -271,6 +334,17 @@ def generate_seo_report(
                 styles["BodyText2"],
             ))
         elements.append(Spacer(1, 6 * mm))
+
+    # ═══ NGUỒN DỮ LIỆU ═══
+    sources = report_data.get("data_sources") or []
+    if sources:
+        elements.append(Paragraph("Nguồn dữ liệu", styles["SectionTitle"]))
+        for src in sources[:10]:
+            elements.append(Paragraph(f"&bull; {_t(src)}", styles["SmallGray"]))
+    disclaimer = report_data.get("disclaimer")
+    if disclaimer:
+        elements.append(Spacer(1, 3 * mm))
+        elements.append(Paragraph(f"<b>Lưu ý:</b> {_t(disclaimer)}", styles["BodyText2"]))
 
     # ═══ FOOTER ═══
     elements.append(HRFlowable(

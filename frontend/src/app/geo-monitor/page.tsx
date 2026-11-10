@@ -526,8 +526,8 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                 <Smile size={24} />
               </div>
               <div className="flex-1">
-                <div className={`text-xl font-bold capitalize ${data.sentiment_overall === 'positive' ? 'text-emerald-400' : data.sentiment_overall === 'negative' ? 'text-red-400' : 'text-gray-400'}`}>{data.sentiment_overall || "Neutral"}</div>
-                <div className="text-xs text-gray-500">Score: {(data.sentiment_score || 0).toFixed(2)}</div>
+                <div className={`text-xl font-bold capitalize ${data.sentiment_overall === 'positive' ? 'text-emerald-400' : data.sentiment_overall === 'negative' ? 'text-red-400' : 'text-gray-400'}`}>{data.sentiment_overall || "Chưa đo"}</div>
+                <div className="text-xs text-gray-500">{data.sentiment_score == null ? "Chưa có câu trả lời AI nhắc tới thương hiệu để phân tích" : `Điểm: ${Number(data.sentiment_score).toFixed(2)} (Gemini phân tích câu trả lời)`}</div>
               </div>
             </div>
             <div className="flex-1">
@@ -750,7 +750,12 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       <td className="p-3 text-center">{r.is_mentioned ? <span className="text-emerald-400 font-bold">✓</span> : <span className="text-gray-600">—</span>}</td>
                       <td className="p-3 text-center">{r.is_cited ? <span className="text-emerald-400 font-bold">✓</span> : <span className="text-gray-600">—</span>}</td>
                       <td className="p-3 text-center">{r.citation_position ? <span className="text-white font-bold">#{r.citation_position}</span> : <span className="text-gray-600">—</span>}</td>
-                      <td className="p-3 text-gray-500 max-w-[250px] truncate text-[10px]">{r.snippet || r.response_snippet || "—"}</td>
+                      <td className="p-3 text-gray-500 max-w-[250px] truncate text-[10px]">
+                        <div>{r.snippet || r.response_snippet || "—"}</div>
+                        <div className="text-[9px] text-gray-600 mt-1">
+                          model: {r.model || "không rõ"} · thời điểm đo: {r.checked_at ? new Date(r.checked_at).toLocaleString("vi-VN") : "không rõ"}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}</tbody>
@@ -972,7 +977,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
         {[
           { label: "Your Performing Topics", value: topics.filter(t => t.your_mentions > 0).length, color: "text-purple-400" },
           { label: "Total Topics", value: topics.length, color: "text-cyan-400" },
-          { label: "Total AI Volume", value: `${(topics.reduce((s, t) => s + (t.ai_volume || 0), 0) / 1000).toFixed(1)}K`, color: "text-blue-400" },
+          { label: "Tổng lượt tìm (DataForSEO)", value: topics.some(t => t.ai_volume != null) ? `${(topics.reduce((s, t) => s + (t.ai_volume || 0), 0) / 1000).toFixed(1)}K` : "Chưa đo", color: "text-blue-400" },
           { label: "Avg Visibility", value: `${(topics.reduce((s, t) => s + (t.visibility_score || 0), 0) / Math.max(topics.length, 1)).toFixed(1)}`, color: "text-emerald-400" },
         ].map((s, i) => (
           <div key={i} className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4 text-center">
@@ -1091,7 +1096,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                     <span className={`w-1.5 h-1.5 rounded-full ${t.competitor_mentions > 0 ? "bg-red-500" : "bg-gray-600"}`}></span> {t.competitor_mentions}
                   </span>
                 </div>
-                <div className="col-span-1 text-center text-sm text-gray-400">{(t.ai_volume || 0).toLocaleString()}</div>
+                <div className="col-span-1 text-center text-sm text-gray-400" title="Tổng lượt tìm thật (DataForSEO) của các prompt trong chủ đề">{t.ai_volume == null ? <span className="text-gray-600 text-xs">Chưa đo</span> : t.ai_volume.toLocaleString("vi-VN")}</div>
                 <div className="col-span-2 flex items-center justify-center gap-0.5 flex-wrap">
                   {Object.entries(intentDist).map(([intent, pct]: any, j: number) => {
                     const iColor = intent === "transactional" ? "bg-emerald-500" : intent === "commercial" ? "bg-cyan-500" : intent === "navigational" ? "bg-amber-500" : "bg-blue-500";

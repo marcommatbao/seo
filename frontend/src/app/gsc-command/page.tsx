@@ -308,17 +308,20 @@ function DashboardTab({ connected, siteUrl }: { connected: boolean; siteUrl: str
  const [dailyReport, setDailyReport] = useState<any>(null);
  const [reportLoading, setReportLoading] = useState(false);
  const [reportError, setReportError] = useState<string | null>(null);
+ const [opportunities, setOpportunities] = useState<OpportunityData | null>(null);
+ const [opportunityError, setOpportunityError] = useState<string | null>(null);
 
  const fetchData = useCallback(async () => {
  if (!connected || !siteUrl) return;
  setLoading(true);
  setLoadError(null);
- const [analytics, chart, pages, kws, decay] = await Promise.all([
+ const [analytics, chart, pages, kws, decay, opps] = await Promise.all([
  apiFetch<any>(`${API}/api/v1/gsc-command/analytics?site_url=${encodeURIComponent(siteUrl)}&days=${period}&limit=20&workspace_id=${getUrlWorkspaceId()}`),
  apiFetch<any>(`${API}/api/v1/gsc-command/performance-chart?site_url=${encodeURIComponent(siteUrl)}&days=${period}&workspace_id=${getUrlWorkspaceId()}`),
  apiFetch<any>(`${API}/api/v1/gsc-command/top-pages?site_url=${encodeURIComponent(siteUrl)}&days=${period}&limit=20&workspace_id=${getUrlWorkspaceId()}`),
  apiFetch<any>(`${API}/api/v1/gsc-command/top-keywords?site_url=${encodeURIComponent(siteUrl)}&days=${period}&limit=10&workspace_id=${getUrlWorkspaceId()}`),
  apiFetch<any>(`${API}/api/v1/gsc-command/decay-summary?site_url=${encodeURIComponent(siteUrl)}&limit=3&workspace_id=${getUrlWorkspaceId()}`),
+ apiFetch<OpportunityData>(`${API}/api/v1/gsc-command/opportunities?workspace_id=${getUrlWorkspaceId()}`),
  ]);
 
  if (!analytics.ok) {
@@ -331,6 +334,8 @@ function DashboardTab({ connected, siteUrl }: { connected: boolean; siteUrl: str
  setTopPages(pages.ok ? (pages.data.pages || []) : []);
  setTopKeywords(kws.ok ? (kws.data.keywords || []) : []);
  setDecaySummary(decay.ok ? decay.data : null);
+ setOpportunities(opps.ok ? opps.data : null);
+ setOpportunityError(opps.ok ? null : opps.error);
  setLoading(false);
  }, [connected, siteUrl, period]);
 
@@ -372,6 +377,7 @@ function DashboardTab({ connected, siteUrl }: { connected: boolean; siteUrl: str
 
  return (
  <div className="space-y-5">
+ <OpportunitySection data={opportunities} error={opportunityError} loading={loading} onRetry={fetchData} />
  {loadError && (
  <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3">
  <AlertTriangle className="text-red-400 shrink-0" size={18} />
@@ -693,6 +699,150 @@ function DashboardTab({ connected, siteUrl }: { connected: boolean; siteUrl: str
  ))}
  </div>
  </div>
+ )}
+ </div>
+ );
+}
+
+
+/* ==== Cơ hội từ Search Console (chỉ dữ liệu GSC đã lưu) ==== */
+
+interface OpportunityRow {
+ keyword: string;
+ url: string;
+ clicks: number;
+ impressions: number;
+ ctr: number;
+ position: number;
+ reason?: string;
+}
+
+interface OpportunityGroup {
+ keyword: string;
+ urls: OpportunityRow[];
+ reason: string;
+}
+
+interface OpportunityData {
+ status: "ok" | "no_data";
+ message: string | null;
+ snapshot_date: string | null;
+ rows_in_batch: number;
+ skipped_buckets: { bucket: number[]; rows: number; reason: string }[];
+ low_ctr: OpportunityRow[];
+ striking_distance: OpportunityRow[];
+ cannibalization: OpportunityGroup[];
+ rules: { low_ctr: string; striking: string; cannibalization: string };
+}
+
+type OppTab = "low_ctr" | "striking" | "cannibal";
+
+function OpportunitySection({ data, error, loading, onRetry }: {
+ data: OpportunityData | null; error: string | null; loading: boolean; onRetry: () => void;
+}) {
+ const [tab, setTab] = useState<OppTab>("low_ctr");
+
+ if (loading && !data) {
+ return <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4 text-xs text-gray-500 flex items-center gap-2">
+ <Loader2 size={14} className="animate-spin" /> Đang tính cơ hội từ Search Console…
+ </div>;
+ }
+ if (error) {
+ return <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-center gap-3">
+ <AlertTriangle className="text-red-400 shrink-0" size={16} />
+ <p className="text-red-400 text-xs flex-1">Không tải được danh sách cơ hội — {error}</p>
+ <button onClick={onRetry} className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 px-3 py-1.5 rounded-lg">Thử lại</button>
+ </div>;
+ }
+ if (!data) return null;
+
+ const tabs: { key: OppTab; label: string; count: number; rule: string }[] = [
+ { key: "low_ctr", label: "CTR thấp so với chính site", count: data.low_ctr.length, rule: data.rules.low_ctr },
+ { key: "striking", label: "Sắp vào top 10", count: data.striking_distance.length, rule: data.rules.striking },
+ { key: "cannibal", label: "Trùng từ khoá giữa nhiều trang", count: data.cannibalization.length, rule: data.rules.cannibalization },
+ ];
+ const active = tabs.find(t => t.key === tab)!;
+ const rows = tab === "low_ctr" ? data.low_ctr : tab === "striking" ? data.striking_distance : [];
+
+ return (
+ <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4 space-y-3">
+ <div className="flex flex-wrap items-center gap-2">
+ <Sparkles size={16} className="text-emerald-400" />
+ <h3 className="text-white text-sm font-bold">Cơ hội từ Search Console</h3>
+ {data.snapshot_date && (
+ <span className="text-[10px] text-gray-500 ml-auto">
+ Nguồn: Search Console · lô dữ liệu {data.snapshot_date} · {data.rows_in_batch} dòng
+ </span>
+ )}
+ </div>
+
+ {data.status === "no_data" ? (
+ <p className="text-xs text-gray-400">{data.message}</p>
+ ) : (
+ <>
+ <div className="flex flex-wrap gap-2" role="tablist">
+ {tabs.map(t => (
+ <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+ className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${tab === t.key
+ ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+ : "text-gray-500 border-gray-800 hover:text-gray-300"}`}>
+ {t.label} <span className="tabular-nums">({t.count})</span>
+ </button>
+ ))}
+ </div>
+ <p className="text-[11px] text-gray-500">Quy tắc: {active.rule}</p>
+ {tab === "low_ctr" && data.skipped_buckets.length > 0 && (
+ <ul className="text-[11px] text-amber-400/80 space-y-0.5">
+ {data.skipped_buckets.map(s => (
+ <li key={s.bucket.join("-")}>Nhóm vị trí {s.bucket[0]}–{s.bucket[1]}: {s.reason}</li>
+ ))}
+ </ul>
+ )}
+
+ {active.count === 0 ? (
+ <p className="text-xs text-gray-500 py-3">Không có dòng nào khớp quy tắc trong lô dữ liệu này.</p>
+ ) : tab === "cannibal" ? (
+ <div className="space-y-2 max-h-80 overflow-y-auto">
+ {data.cannibalization.map(g => (
+ <div key={g.keyword} className="bg-[#111315] border border-gray-800 rounded-lg p-3">
+ <p className="text-white text-xs font-semibold">{g.keyword} <span className="text-gray-500 font-normal">— {g.reason}</span></p>
+ <table className="w-full text-[11px] mt-2">
+ <thead><tr className="text-gray-500 text-left"><th className="py-1">URL</th><th className="text-right">Vị trí</th><th className="text-right">Hiển thị</th><th className="text-right">Click</th></tr></thead>
+ <tbody>{g.urls.map(u => (
+ <tr key={u.url} className="border-t border-gray-800/60">
+ <td className="py-1 font-mono text-gray-300 truncate max-w-[320px]" title={u.url}>{u.url}</td>
+ <td className="text-right tabular-nums">{u.position.toFixed(1)}</td>
+ <td className="text-right tabular-nums">{u.impressions.toLocaleString("vi-VN")}</td>
+ <td className="text-right tabular-nums">{u.clicks.toLocaleString("vi-VN")}</td>
+ </tr>
+ ))}</tbody>
+ </table>
+ </div>
+ ))}
+ </div>
+ ) : (
+ <div className="overflow-x-auto max-h-80 overflow-y-auto">
+ <table className="w-full text-[11px]">
+ <thead><tr className="text-gray-500 text-left border-b border-gray-800">
+ <th className="py-1.5">Từ khoá</th><th>URL</th>
+ <th className="text-right">Vị trí</th><th className="text-right">Hiển thị</th>
+ <th className="text-right">Click</th><th className="text-right">CTR</th><th className="pl-3">Lý do</th>
+ </tr></thead>
+ <tbody>{rows.map(r => (
+ <tr key={`${r.keyword}|${r.url}`} className="border-b border-gray-800/60">
+ <td className="py-1.5 text-white">{r.keyword}</td>
+ <td className="font-mono text-gray-400 truncate max-w-[240px]" title={r.url}>{r.url}</td>
+ <td className="text-right tabular-nums">{r.position.toFixed(1)}</td>
+ <td className="text-right tabular-nums">{r.impressions.toLocaleString("vi-VN")}</td>
+ <td className="text-right tabular-nums">{r.clicks.toLocaleString("vi-VN")}</td>
+ <td className="text-right tabular-nums">{r.ctr.toFixed(2)}%</td>
+ <td className="pl-3 text-gray-500">{r.reason}</td>
+ </tr>
+ ))}</tbody>
+ </table>
+ </div>
+ )}
+ </>
  )}
  </div>
  );

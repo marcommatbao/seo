@@ -63,8 +63,8 @@ class CitationQuality(BaseModel):
 
 class SentimentAnalysis(BaseModel):
     """Chiều 3 — Sentiment & Narrative Analysis."""
-    overall_sentiment: SentimentType = SentimentType.NEUTRAL
-    sentiment_score: float = Field(0.0, ge=-1.0, le=1.0, description="-1 negative → +1 positive")
+    overall_sentiment: Optional[SentimentType] = None   # None = chưa đo
+    sentiment_score: Optional[float] = Field(None, ge=-1.0, le=1.0, description="-1 negative → +1 positive; null = chưa đo")
     narrative_summary: str = ""
     key_themes: list[str] = Field(default_factory=list)
     content_recommendations: list[str] = Field(default_factory=list)

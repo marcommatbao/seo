@@ -91,6 +91,7 @@ def test_run_records_only_real_actions_and_keeps_control_untouched(env, monkeypa
         return False, "website chưa nối WordPress (tài khoản ứng dụng)"
     monkeypatch.setattr(svc, "indexnow_submit", fake_indexnow)
     monkeypatch.setattr(svc, "publish_wp_hub", fake_hub)
+    _mock_http(monkeypatch, lambda req: httpx.Response(200, text="<html><body>ok</body></html>", request=req))
     env.ws.wp_username, env.ws.wp_app_password = "u", "p"     # WordPress trên CHÍNH tên miền website
     env.db.commit()
     urls = [f"https://khach.example/bai-{i}" for i in range(40)] + ["https://khac.example/x"]
@@ -100,9 +101,9 @@ def test_run_records_only_real_actions_and_keeps_control_untouched(env, monkeypa
     assert calls["indexnow"] == []                                # chưa xác minh khoá → không gửi
     items = env.db.query(IndexBoostItem).all()
     control = [i for i in items if i.cohort == "control"]
-    assert all(i.actions == [] for i in control)                  # nhóm đối chứng: không tác động
+    assert all(all(a["action"] == "preflight" for a in i.actions) for i in control)  # nhóm đối chứng: không tác động
     boost = [i for i in items if i.cohort == "boost"]
-    assert all(a["ok"] is False for i in boost for a in i.actions)
+    assert all(any(a["action"] != "preflight" and a["ok"] is False for a in i.actions) for i in boost)
     assert set(calls["hub"][0]) >= {i.url for i in boost} and not set(calls["hub"][0]) & {i.url for i in control}
 
     cfg = svc.get_config(env.db, env.ws)
@@ -120,6 +121,7 @@ def test_recheck_schedule_and_no_guessing(env, monkeypatch):
         return False, "x"
     monkeypatch.setattr(svc, "indexnow_submit", noop)
     monkeypatch.setattr(svc, "publish_wp_hub", noop)
+    _mock_http(monkeypatch, lambda req: httpx.Response(200, text="<html><body>ok</body></html>", request=req))
     asyncio.run(svc.start_run(env.db, env.ws, ["https://khach.example/a", "https://khach.example/b"]))
     answers = {"https://khach.example/a": ("indexed", "gsc_url_inspection", ""),
                "https://khach.example/b": ("unknown", "none", "chưa kết nối")}
@@ -236,6 +238,7 @@ def test_public_feeds_only_boost_cohort_and_respect_account_status(env, monkeypa
     async def noop(*a, **k):
         return False, "x"
     monkeypatch.setattr(svc, "indexnow_submit", noop)
+    _mock_http(monkeypatch, lambda req: httpx.Response(200, text="<html><body>ok</body></html>", request=req))
     urls = [f"https://khach.example/bai-{i}" for i in range(20)]
     asyncio.run(svc.start_run(env.db, env.ws, urls))
     cfg = svc.get_config(env.db, env.ws)

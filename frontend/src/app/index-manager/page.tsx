@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import {
  ListChecks, Loader2, AlertCircle, CheckCircle, XCircle,
  AlertTriangle, Clock, Zap, Download, Upload, Send, Shield,
- Tag, ExternalLink, Search, RefreshCw, ChevronLeft, ChevronRight,
- BarChart3, History, Globe, Filter, ArrowUpDown, TrendingUp,
+ Search, RefreshCw, ChevronLeft, ChevronRight,
+ BarChart3, History, Globe, TrendingUp,
  Scan, Database, FileWarning, Ban, SquareCheck, Square,
 } from "lucide-react";
 
@@ -15,6 +15,7 @@ import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
 import { apiFetch } from "@/lib/apiFetch";
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
+import { useAuth } from "@/hooks/useAuth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -27,7 +28,6 @@ function useAnimatedCount(target: number, duration = 800) {
  const start = prevTarget.current;
  prevTarget.current = target;
  const diff = target - start;
- if (diff === 0) { setCount(target); return; }
  const startTime = performance.now();
  const step = (now: number) => {
  const elapsed = now - startTime;
@@ -68,9 +68,45 @@ interface DashboardData {
  total_urls: number; indexed: number; not_indexed: number;
  soft_404: number; excluded: number; pending: number; errors: number;
  index_rate: number; has_service_account: boolean;
- last_scan: any; status_breakdown: Record<string, number>;
+ last_scan: LastScan | null; status_breakdown: Record<string, number>;
  method_breakdown?: { gsc_api: number; crawler: number; unknown: number };
 }
+interface LastScan {
+ id?: string; session_id?: string; status: string;
+ started_at: string; checked_urls: number; total_urls: number;
+}
+interface CheckResultRow {
+ url: string; url_type: string; status: string; reason?: string;
+ has_sitemap_entry?: boolean; suggestion?: string;
+}
+interface CheckSummary {
+ total: number; indexed: number; not_indexed: number; excluded: number;
+ soft_404: number; pending: number; errors: number;
+}
+interface CheckResult {
+ total_unique: number; summary: CheckSummary; results: CheckResultRow[];
+}
+interface HybridRow {
+ url: string; status: string; check_method: string; reason?: string;
+ confidence?: number; layers_tried?: string[];
+}
+interface AccelRow {
+ url: string; url_type: string; google_api_submitted?: boolean;
+ status?: string; actions_taken?: string[];
+}
+interface AccelResult {
+ total_processed: number; summary?: string[]; action_plan?: string[]; results: AccelRow[];
+}
+interface SAStatus { success: boolean; message?: string; client_email?: string; daily_quota?: number; }
+interface Pagination { page: number; total: number; total_pages: number; }
+type WorkspaceStatusResponse = DashboardData;
+interface ScanHistoryResponse { sessions?: ScanSession[]; }
+interface WorkspaceUrlsResponse { urls?: URLRecord[]; pagination?: Pagination; }
+
+function errorText(e: unknown, fallback = "Lỗi"): string {
+ return e instanceof Error ? e.message : (typeof e === "string" ? e : fallback);
+}
+
 interface ScanSession {
  id: string; workspace_id: number; status: string;
  started_at: string; completed_at: string | null;
@@ -89,12 +125,12 @@ interface URLRecord {
 const CHECK_METHOD_BADGE: Record<string, { label: string; title: string; color: string }> = {
  gsc_api: {
  label: "GSC",
- title: "Google Search Console URL Inspection — Google xác nhận (100%)",
+ title: "Google Search Console URL Inspection — dữ liệu do Google trả về",
  color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
  },
  crawler: {
  label: "Suy đoán",
- title: "Crawler heuristic (~60%) — chưa hỏi Google, chỉ suy đoán từ HTTP/noindex/canonical",
+ title: "Crawler heuristic — chưa hỏi Google, chỉ suy đoán từ HTTP/noindex/canonical",
  color: "text-orange-400 bg-orange-500/10 border-orange-500/20",
  },
 };
@@ -110,6 +146,8 @@ const UNKNOWN_METHOD_BADGE = {
 // ══════════════════════════════════════
 
 export default function IndexManagerPage() {
+ const { user } = useAuth();
+ const canUploadServiceAccount = user?.role === "admin" || user?.role === "superadmin";
  const [tab, setTab] = useState<TabKey>("dashboard");
  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
  const [selectedWs, setSelectedWs] = useState<number>(0);
@@ -125,12 +163,12 @@ export default function IndexManagerPage() {
  const [urls, setUrls] = useState("");
  const [domain, setDomain] = useState("");
  const [sitemapUrl, setSitemapUrl] = useState("");
- const [checkResult, setCheckResult] = useState<any>(null);
- const [accelResult, setAccelResult] = useState<any>(null);
+ const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
+ const [accelResult, setAccelResult] = useState<AccelResult | null>(null);
  const [error, setError] = useState<string | null>(null);
 
  // SA state
- const [saStatus, setSaStatus] = useState<any>(null);
+ const [saStatus, setSaStatus] = useState<SAStatus | null>(null);
  const [uploadingSA, setUploadingSA] = useState(false);
 
  // History state
@@ -195,7 +233,7 @@ export default function IndexManagerPage() {
  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
  const toggleSelect = (id: number) => setSelectedIds(prev => {
  const next = new Set(prev);
- next.has(id) ? next.delete(id) : next.add(id);
+ if (next.has(id)) next.delete(id); else next.add(id);
  return next;
  });
  const toggleAll = () => setSelectedIds(prev =>
@@ -215,7 +253,7 @@ export default function IndexManagerPage() {
  setSelectedIds(new Set());
  setTab("accelerate");
  setAccelResult(data);
- } catch (e: any) { setError(e.message); }
+ } catch (e: unknown) { setError(errorText(e)); }
  finally { setLoading(false); }
  }, [selectedIds, urlRecords, sitemapUrl]);
 
@@ -249,8 +287,8 @@ export default function IndexManagerPage() {
  if (!selectedWs) return;
  setDashboardError(null);
  const [statusResult, historyResult] = await Promise.all([
- apiFetch<any>(`${API}/api/v1/index/workspace-status/${selectedWs}`),
- apiFetch<any>(`${API}/api/v1/index/scan-history/${selectedWs}?limit=10`),
+ apiFetch<WorkspaceStatusResponse>(`${API}/api/v1/index/workspace-status/${selectedWs}`),
+ apiFetch<ScanHistoryResponse>(`${API}/api/v1/index/scan-history/${selectedWs}?limit=10`),
  ]);
  if (!statusResult.ok) {
  setDashboardError(statusResult.error);
@@ -270,7 +308,7 @@ export default function IndexManagerPage() {
  // Resume polling if active scan
  if (data.last_scan && (data.last_scan.status === "running" || data.last_scan.status === "queued")) {
  setScanning(true);
- resumePolling(data.last_scan.id || data.last_scan.session_id);
+ resumePolling(String(data.last_scan.id || data.last_scan.session_id || ""));
  } else {
  setScanning(false);
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
@@ -288,7 +326,7 @@ export default function IndexManagerPage() {
  page: String(page),
  per_page: "50",
  });
- const result = await apiFetch<any>(`${API}/api/v1/index/workspace-urls/${selectedWs}?${params}`);
+ const result = await apiFetch<WorkspaceUrlsResponse>(`${API}/api/v1/index/workspace-urls/${selectedWs}?${params}`);
  if (result.ok) {
  setUrlRecords(result.data.urls || []);
  setUrlPagination(result.data.pagination || { page: 1, total: 0, total_pages: 0 });
@@ -322,8 +360,8 @@ export default function IndexManagerPage() {
  const urlList = urls.split("\n").map(u => u.trim()).filter(Boolean);
  if (!urlList.length) return;
  setLoading(true); setError(null); setCheckResult(null);
- let allResults: any[] = [];
- let summary = { total: 0, indexed: 0, not_indexed: 0, excluded: 0, soft_404: 0, pending: 0, errors: 0 };
+ let allResults: CheckResultRow[] = [];
+ const summary: CheckSummary = { total: 0, indexed: 0, not_indexed: 0, excluded: 0, soft_404: 0, pending: 0, errors: 0 };
  try {
  for (let i = 0; i < urlList.length; i += 50) {
  const chunk = urlList.slice(i, i + 50);
@@ -345,7 +383,6 @@ export default function IndexManagerPage() {
  setCheckResult({ 
  total_unique: urlList.length, 
  summary: summary,
- overall_index_rate: Math.round((summary.indexed / Math.max(1, i + chunk.length)) * 100) || 0,
  results: allResults 
  });
  if (i + 50 < urlList.length) await new Promise(r => setTimeout(r, 2000));
@@ -359,7 +396,7 @@ export default function IndexManagerPage() {
  const urlList = urls.split("\n").map(u => u.trim()).filter(Boolean);
  if (!urlList.length) return;
  setLoading(true); setError(null); setAccelResult(null);
- let allResults: any[] = [];
+ let allResults: AccelRow[] = [];
  let totalProcessed = 0;
  try {
  for (let i = 0; i < urlList.length; i += 50) {
@@ -400,8 +437,8 @@ export default function IndexManagerPage() {
  setScanStatus("Đã gửi lệnh scan. Đợi xử lý...");
  setTimeout(() => { setScanning(false); loadDashboard(); }, 5000);
  }
- } catch (e: any) {
- setError(e.message);
+ } catch (e: unknown) {
+ setError(errorText(e));
  setScanning(false);
  }
  }, [selectedWs, scanning, loadDashboard, loadUrls]);
@@ -415,7 +452,7 @@ export default function IndexManagerPage() {
  const u = URL.createObjectURL(blob);
  const a = document.createElement("a"); a.href = u; a.download = `index_results_ws${selectedWs}.csv`; a.click();
  URL.revokeObjectURL(u);
- } catch (e: any) { setError(e.message); }
+ } catch (e: unknown) { setError(errorText(e)); }
  }, [selectedWs, urlFilter]);
 
  const handleSendUnindexed = async () => {
@@ -423,21 +460,19 @@ export default function IndexManagerPage() {
  const res = await fetch(`${API}/api/v1/index/workspace-urls/${selectedWs}?status=not_indexed&per_page=500`);
  if (res.ok) {
  const data = await res.json();
- const unindexedUrls = (data.urls || []).map((r: any) => r.url);
+ const unindexedUrls = ((data.urls || []) as URLRecord[]).map(r => r.url);
  if (unindexedUrls.length > 0) {
  setUrls(unindexedUrls.join("\n"));
  setTab("accelerate");
  }
  }
- } catch (e: any) { setError(`Không lấy được danh sách URL chưa index: ${e.message || e}`); }
+ } catch (e: unknown) { setError(`Không lấy được danh sách URL chưa index: ${errorText(e)}`); }
  };
-
- const currentWs = workspaces.find(w => w.id === selectedWs);
 
  const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
  { key: "dashboard", label: "Dashboard", icon: BarChart3 },
  { key: "check", label: "Kiểm tra Index", icon: CheckCircle },
- { key: "accelerate", label: "Ép Index (3 tầng)", icon: Zap },
+ { key: "accelerate", label: "Submit & Monitor", icon: Send },
  { key: "history", label: "Lịch sử Scan", icon: History },
  ];
 
@@ -454,7 +489,7 @@ export default function IndexManagerPage() {
  <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full font-semibold">v4.0</span>
  </h1>
  <p className="text-gray-500 mt-1.5 text-sm">
- Quản lý vòng đời Index — Dashboard • Kiểm tra • Ép Index • Google Indexing API
+ Quản lý vòng đời Index — Dashboard • Kiểm tra • Submit & Monitor
  </p>
  </div>
 
@@ -479,15 +514,17 @@ export default function IndexManagerPage() {
  ? `✅ ${saStatus.client_email} (${saStatus.daily_quota} req/ngày)`
  : dashboard?.has_service_account
  ? "✅ Đã cấu hình"
- : "Chưa cấu hình — Upload JSON để dùng Google Indexing API"}
+ : canUploadServiceAccount ? "Chưa cấu hình — Upload JSON để dùng Google Indexing API" : "Chưa cấu hình — liên hệ quản trị viên để kết nối"}
  </p>
  </div>
  </div>
+ {canUploadServiceAccount && (
  <label className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 text-amber-400 rounded-lg text-xs hover:bg-amber-500/20 transition-all cursor-pointer">
  {uploadingSA ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
  Upload JSON
- <input type="file" accept=".json" onChange={handleSAUpload} className="hidden" />
+ <input type="file" accept=".json" onChange={handleSAUpload} className="hidden" aria-label="Tải lên Service Account JSON" />
  </label>
+ )}
  </div>
  </div>
 
@@ -587,7 +624,7 @@ function DashboardTab({
  dashboardError?: string | null; urlsError?: string | null;
  scanning: boolean; scanProgress: number; scanStatus: string;
  onScan: () => void; onStopScan: () => void; onRefresh: () => void;
- urlRecords: URLRecord[]; urlPagination: any;
+ urlRecords: URLRecord[]; urlPagination: Pagination;
  urlFilter: string; urlSearch: string;
  onFilterChange: (f: string) => void; onSearchChange: (s: string) => void;
  onPageChange: (p: number) => void; onExport: () => void;
@@ -742,7 +779,7 @@ function DashboardTab({
  ✅ Google xác nhận (GSC API): <strong>{data.method_breakdown.gsc_api}</strong>
  </span>
  <span className="text-orange-400" title={CHECK_METHOD_BADGE.crawler.title}>
- ≈ Suy đoán bằng crawler (~60%): <strong>{data.method_breakdown.crawler}</strong>
+ ≈ Suy đoán bằng crawler: <strong>{data.method_breakdown.crawler}</strong>
  </span>
  {data.method_breakdown.unknown > 0 && (
  <span className="text-gray-500" title={UNKNOWN_METHOD_BADGE.title}>
@@ -785,7 +822,7 @@ function DashboardTab({
  <button
  onClick={onSendUnindexed}
  className="ml-3 flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-red-500 to-orange-500 text-white text-[10px] font-bold rounded-md hover:from-red-400 hover:to-orange-400 shadow shadow-red-500/20 active:scale-95 transition-all whitespace-nowrap">
- <Zap size={12} /> Gửi {Math.min(data.status_breakdown.not_indexed, 500)} URL sang Ép Index
+ <Zap size={12} /> Gửi {Math.min(data.status_breakdown.not_indexed, 500)} URL sang Submit & Monitor
  </button>
  )}
  </div>
@@ -807,7 +844,7 @@ function DashboardTab({
  <button onClick={onBatchAccelerate} disabled={batchLoading}
  className="flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-red-500 to-orange-500 text-white text-xs font-bold rounded-lg hover:from-red-400 hover:to-orange-400 transition-all active:scale-95">
  {batchLoading ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
- Ép Index ({selectedIds.size})
+ Submit & Monitor ({selectedIds.size})
  </button>
  <button onClick={onExport} className="flex items-center gap-1.5 px-3 py-1 bg-cyan-500/10 text-cyan-400 text-xs rounded-lg hover:bg-cyan-500/20 transition-all">
  <Download size={12} />Export
@@ -924,8 +961,14 @@ function DashboardTab({
 // CHECK TAB
 // ══════════════════════════════════════
 
-function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }: any) {
- const [hybridResults, setHybridResults] = useState<any[]>([]);
+interface CheckTabProps {
+ urls: string; setUrls: (v: string) => void;
+ domain: string; setDomain: (v: string) => void;
+ loading: boolean; result: CheckResult | null; onCheck: () => void;
+}
+
+function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }: CheckTabProps) {
+ const [hybridResults, setHybridResults] = useState<HybridRow[]>([]);
  const [hybridLoading, setHybridLoading] = useState(false);
  const [hybridProgress, setHybridProgress] = useState({ current: 0, total: 0 });
  const [checkMode, setCheckMode] = useState<"fast" | "accurate">("accurate");
@@ -937,7 +980,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  if (!urlList.length) return;
  setHybridLoading(true); setHybridResults([]);
  setHybridProgress({ current: 0, total: urlList.length });
- let accumulated: any[] = [];
+ let accumulated: HybridRow[] = [];
  try {
  // Get site_url from domain
  const siteUrl = domain ? `https://${domain.replace(/^https?:\/\//, "")}` : "";
@@ -957,7 +1000,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  setHybridProgress({ current: Math.min(i + chunk.length, urlList.length), total: urlList.length });
  if (i + 50 < urlList.length) await new Promise(r => setTimeout(r, 3000));
  }
- } catch (e: any) { setHybridError(`Kiểm tra index thất bại: ${e.message || e}`); }
+ } catch (e: unknown) { setHybridError(`Kiểm tra index thất bại: ${errorText(e)}`); }
  finally { setHybridLoading(false); }
  };
 
@@ -1004,9 +1047,9 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  </div>
  <div className="bg-[#111315] border border-gray-700/50 rounded-lg p-3 text-xs space-y-1.5">
  <p className="text-amber-400 font-bold">🔍 Hệ thống Kiểm tra 3 Lớp:</p>
- <p className="text-gray-400"><strong className="text-emerald-400">Layer 1:</strong> GSC URL Inspection API → <span className="text-emerald-400">100% chính xác</span></p>
- <p className="text-gray-400"><strong className="text-blue-400">Layer 2:</strong> Google site: search → <span className="text-blue-400">~95% chính xác</span></p>
- <p className="text-gray-400"><strong className="text-orange-400">Layer 3:</strong> Crawler heuristics → <span className="text-orange-400">~60% chính xác</span></p>
+ <p className="text-gray-400"><strong className="text-emerald-400">Layer 1:</strong> GSC URL Inspection API — dữ liệu do Google trả về</p>
+ <p className="text-gray-400"><strong className="text-blue-400">Layer 2:</strong> Google site: search — chỉ là tín hiệu tham khảo</p>
+ <p className="text-gray-400"><strong className="text-orange-400">Layer 3:</strong> Crawler heuristic — suy đoán, chưa hỏi Google</p>
  <div className="border-t border-gray-700/50 pt-1.5 mt-1.5">
  <p className="text-cyan-400 text-[11px]">💡 Upload Service Account JSON để dùng Layer 1 (GSC API)</p>
  </div>
@@ -1075,7 +1118,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <th className="px-4 py-3 text-left">Lý do</th>
  </tr></thead>
  <tbody className="divide-y divide-gray-800/60">
- {hybridResults.map((r: any, i: number) => {
+ {hybridResults.map((r, i) => {
  const sc = STATUS_CONFIG[r.status] || STATUS_CONFIG.error;
  const mc = getMethodLabel(r.check_method);
  const Icon = sc.icon;
@@ -1115,7 +1158,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <SummaryCard label="Chưa Index" value={(result.summary?.not_indexed || 0) + (result.summary?.excluded || 0)} color="red" />
  <SummaryCard label="Soft 404" value={result.summary?.soft_404 || 0} color="amber" />
  <SummaryCard label="Pending" value={result.summary?.pending || 0} color="blue" />
- <SummaryCard label="Index Rate" value={`${result.overall_index_rate}%`} color="cyan" />
+ <SummaryCard label="Tỉ lệ (trên URL đã kiểm)" value={result.results.length ? `${Math.round(((result.summary?.indexed || 0) / result.results.length) * 100)}%` : "—"} color="cyan" />
  </div>
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl overflow-hidden">
  <div className="overflow-x-auto">
@@ -1129,7 +1172,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <th className="px-4 py-3 text-left">Gợi ý</th>
  </tr></thead>
  <tbody className="divide-y divide-gray-800/60">
- {result.results?.map((r: any, i: number) => {
+ {result.results?.map((r, i) => {
  const sc = STATUS_CONFIG[r.status] || STATUS_CONFIG.error;
  const tc = URL_TYPE_CONFIG[r.url_type] || { label: r.url_type, color: "text-gray-400 bg-gray-500/10" };
  const Icon = sc.icon;
@@ -1161,7 +1204,13 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
 // ACCELERATE TAB
 // ══════════════════════════════════════
 
-function AccelerateTab({ urls, setUrls, sitemapUrl, setSitemapUrl, loading, result, onAccelerate }: any) {
+interface AccelerateTabProps {
+ urls: string; setUrls: (v: string) => void;
+ sitemapUrl: string; setSitemapUrl: (v: string) => void;
+ loading: boolean; result: AccelResult | null; onAccelerate: () => void;
+}
+
+function AccelerateTab({ urls, setUrls, sitemapUrl, setSitemapUrl, loading, result, onAccelerate }: AccelerateTabProps) {
  return (
  <div className="space-y-5">
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-6">
@@ -1187,7 +1236,7 @@ function AccelerateTab({ urls, setUrls, sitemapUrl, setSitemapUrl, loading, resu
  </div>
  <button onClick={onAccelerate} disabled={loading || !urls.trim()}
  className="bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-400 hover:to-orange-400 disabled:from-gray-700 disabled:to-gray-700 text-white disabled:text-gray-500 font-bold py-2.5 px-6 rounded-lg transition-all flex items-center gap-2 shadow-[0_0_15px_rgba(239,68,68,0.2)] active:scale-95 disabled:shadow-none">
- {loading ? <><Loader2 size={18} className="animate-spin" />Đang ép index...</> : <><Zap size={18} />Ép Index (Auto-Tier)</>}
+ {loading ? <><Loader2 size={18} className="animate-spin" />Đang gửi...</> : <><Send size={18} />Submit & Monitor</>}
  </button>
  </div>
 
@@ -1201,13 +1250,13 @@ function AccelerateTab({ urls, setUrls, sitemapUrl, setSitemapUrl, loading, resu
  </h3>
  {result.summary?.map((s: string, i: number) => <p key={i} className="text-sm text-gray-400 mb-1">{s}</p>)}
  </div>
- {result.action_plan?.length > 0 && (
+ {(result.action_plan?.length ?? 0) > 0 && (
  <div className="bg-[#1A1D21] border border-amber-500/20 rounded-xl p-5">
  <h3 className="text-amber-400 font-bold text-sm mb-3">⚡ Action Plan</h3>
- {result.action_plan.map((p: string, i: number) => <p key={i} className="text-sm text-gray-300 mb-2">{p}</p>)}
+ {(result.action_plan ?? []).map((p: string, i: number) => <p key={i} className="text-sm text-gray-300 mb-2">{p}</p>)}
  </div>
  )}
- {result.results?.map((r: any, i: number) => {
+ {result.results?.map((r, i) => {
  const tc = URL_TYPE_CONFIG[r.url_type] || { label: r.url_type, color: "text-gray-400 bg-gray-500/10" };
  return (
  <div key={i} className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4">
@@ -1216,8 +1265,8 @@ function AccelerateTab({ urls, setUrls, sitemapUrl, setSitemapUrl, loading, resu
  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${tc.color}`}>{tc.label}</span>
  </div>
  <div className="flex items-center gap-4 text-xs text-gray-500 mb-2">
- <span>Tier: <strong className="text-amber-400">{r.tier_used?.replace("_", " ").toUpperCase()}</strong></span>
- {r.google_api_submitted && <span className="text-emerald-400">🔑 API ✓</span>}
+ <span>Google Indexing API: <strong className={r.google_api_submitted ? "text-emerald-400" : "text-gray-400"}>{r.google_api_submitted ? "đã nhận" : "chưa gửi / không nhận"}</strong></span>
+ <span className="text-gray-600">Đã nhận ≠ đã index</span>
  </div>
  <ul className="space-y-1">{r.actions_taken?.map((a: string, j: number) => (
  <li key={j} className="text-xs text-gray-400 flex items-start gap-2"><span className="text-amber-400 shrink-0">→</span>{a}</li>
@@ -1249,7 +1298,7 @@ function HistoryTab({ sessions, onRefresh }: { sessions: ScanSession[]; onRefres
  {sessions.length === 0 ? (
  <div className="flex flex-col items-center py-16 text-gray-500">
  <Clock size={36} className="text-gray-600 mb-3" />
- <p>Chưa có lịch sử scan. Nhấn "Quét toàn bộ Site" ở tab Dashboard.</p>
+ <p>Chưa có lịch sử scan. Nhấn &ldquo;Quét toàn bộ Site&rdquo; ở tab Dashboard.</p>
  </div>
  ) : sessions.map(s => {
  const summary = s.results_summary || {};

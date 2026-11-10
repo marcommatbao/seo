@@ -16,7 +16,6 @@
 export const HIDDEN_ROUTES: readonly string[] = [
   "/rank-tracker",
   "/weekly-summary",
-  "/geo-monitor",
 ];
 
 /** Route này có đang bị ẩn không (khớp cả route con và URL kèm query/hash). */

@@ -1,3 +1,4 @@
+import asyncio
 """Ép index trang trên website của chính khách — xem app/services/index_boost.py."""
 from typing import Optional
 
@@ -124,6 +125,22 @@ def hub_html(workspace_id: int = Depends(require_workspace_access), db: Session 
     """Đoạn HTML trang "Bài viết mới" cho website không tự đăng được (Next.js / website AI)."""
     ws = _ws(db, workspace_id)
     return PlainTextResponse(svc.hub_html(svc._recent_boost_urls(db, ws.id)[: svc.HUB_MAX_LINKS]))
+
+
+class PreflightIn(BaseModel):
+    urls: list[str] = Field(..., min_length=1, max_length=50)
+
+
+@router.post("/preflight")
+async def preflight(body: PreflightIn, workspace_id: int = Depends(require_workspace_access),
+                    db: Session = Depends(get_db)):
+    ws = _ws(db, workspace_id)
+    urls = svc.own_urls(ws, body.urls)[:50]
+    semaphore = asyncio.Semaphore(5)
+    async def check(url):
+        async with semaphore:
+            return await svc.preflight(url)
+    return {"results": await asyncio.gather(*(check(u) for u in urls))}
 
 
 class RunIn(BaseModel):
