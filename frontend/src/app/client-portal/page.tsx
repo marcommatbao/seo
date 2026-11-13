@@ -270,7 +270,7 @@ function WhiteLabelTab({ wsId }: { wsId: number }) {
      </div>
 
      <div className="bg-[#1A1D21] border border-cyan-500/20 rounded-xl p-5">
-      <h3 className="text-white font-bold text-sm mb-3 flex items-center gap-2"><Globe size={14} className="text-cyan-400" />Preview — Client View</h3>
+      <h3 className="text-white font-bold text-sm mb-3 flex items-center gap-2"><Globe size={14} className="text-cyan-400" />Preview — Client View (minh hoạ, chưa có dữ liệu thật)</h3>
       <div className="border border-gray-800 rounded-lg p-3" style={{ backgroundColor: cfg?.bg_color || "#111315" }}>
        <div className="flex items-center gap-2 mb-3">
         {cfg?.logo_url ? <img src={cfg.logo_url} alt="Logo" className="w-6 h-6 rounded" /> : <div className="w-6 h-6 rounded flex items-center justify-center" style={{ backgroundColor: cfg?.primary_color || "#6366f1" }}><Crown size={12} className="text-white" /></div>}
@@ -281,7 +281,7 @@ function WhiteLabelTab({ wsId }: { wsId: number }) {
         {["Rankings", "Traffic", "Backlinks"].map((m, i) => (
          <div key={i} className="rounded p-2 text-center" style={{ backgroundColor: cfg?.sidebar_color || "#1A1D21", border: "1px solid #333" }}>
           <p className="text-[10px] text-gray-400">{m}</p>
-          <p className="text-white text-sm font-bold" style={{ color: cfg?.accent_color || "#22c55e" }}>{["#3", "+16%", "18"][i]}</p>
+          <p className="text-white text-sm font-bold" style={{ color: cfg?.accent_color || "#22c55e" }}>{["Chưa có dữ liệu", "Chưa có dữ liệu", "Chưa có dữ liệu"][i]}</p>
          </div>
         ))}
        </div>

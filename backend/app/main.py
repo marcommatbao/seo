@@ -391,6 +391,9 @@ def _run_column_migrations():
         # ghi FALSE. Hai dòng: bản IF NOT EXISTS cho Postgres (prod), bản trần
         # cho SQLite (dev — SQLite không hiểu IF NOT EXISTS trong ADD COLUMN).
         "ALTER TABLE zero_click_keywords ADD COLUMN IF NOT EXISTS ai_estimated BOOLEAN DEFAULT TRUE",
+        "ALTER TABLE zero_click_keywords ALTER COLUMN search_volume DROP DEFAULT",
+        "ALTER TABLE zero_click_keywords ALTER COLUMN estimated_ctr DROP DEFAULT",
+        "ALTER TABLE zero_click_keywords ALTER COLUMN opportunity_score DROP DEFAULT",
         "ALTER TABLE zero_click_keywords ADD COLUMN ai_estimated BOOLEAN DEFAULT TRUE",
         # SaaS Phase 1 — tenant. Bản IF NOT EXISTS cho Postgres, bản trần cho SQLite.
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_id INTEGER",

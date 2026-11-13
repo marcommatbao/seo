@@ -936,25 +936,9 @@ CHỈ TRẢ VỀ JSON."""
 
 
 # ══════════════════════════════════════════════════════════════════════
-#  CTR Lookup Table (based on Advanced Web Ranking / Backlinko studies)
+# ETV is shown only when DataForSEO returns it. No CTR-model fallback is used.
 #  Used to estimate traffic when DataForSEO returns etv = 0
 # ══════════════════════════════════════════════════════════════════════
-
-_CTR_BY_POSITION = {
-    1: 0.316, 2: 0.241, 3: 0.186, 4: 0.107, 5: 0.073,
-    6: 0.051, 7: 0.036, 8: 0.025, 9: 0.019, 10: 0.014,
-    11: 0.010, 12: 0.009, 13: 0.008, 14: 0.007, 15: 0.006,
-    16: 0.005, 17: 0.005, 18: 0.004, 19: 0.004, 20: 0.003,
-}
-
-
-def _estimate_traffic(search_volume: int, position: int) -> float:
-    """Estimate organic traffic using CTR model when DataForSEO etv is 0."""
-    if search_volume <= 0 or position <= 0:
-        return 0.0
-    ctr = _CTR_BY_POSITION.get(position, 0.005 if position <= 50 else 0.001)
-    return round(search_volume * ctr, 1)
-
 
 # ══════════════════════════════════════════════════════════════════════
 #  Competitor Organic Keywords (DataForSEO ranked_keywords)
@@ -1077,10 +1061,11 @@ async def fetch_competitor_organic_keywords(
                         old_pos = previous_keywords[prev_key]["position"]
                         position_change = old_pos - pos  # positive = improved
 
-                    # Use DataForSEO etv if available, else estimate from CTR model
-                    raw_etv = item.get("etv", 0.0) or 0.0
-                    sv = item.get("search_volume", 0) or 0
-                    effective_etv = raw_etv if raw_etv > 0 else _estimate_traffic(sv, pos)
+                    # ETV is vendor data. Missing/zero is unknown, not traffic 0
+                    # and not a reason to invent a CTR-based estimate.
+                    raw_etv = item.get("etv")
+                    sv = item.get("search_volume")
+                    effective_etv = raw_etv if raw_etv and raw_etv > 0 else None
 
                     keyword_items.append({
                         "keyword": kw,
@@ -1105,9 +1090,9 @@ async def fetch_competitor_organic_keywords(
                         if url not in landing_page_map:
                             landing_page_map[url] = {"url": url, "kw_count": 0, "total_traffic": 0.0}
                         landing_page_map[url]["kw_count"] += 1
-                        landing_page_map[url]["total_traffic"] += effective_etv
+                        landing_page_map[url]["total_traffic"] += effective_etv or 0
 
-                    total_traffic += effective_etv
+                    total_traffic += effective_etv or 0
                     total_positions += pos
                     if pos <= 10:
                         top_10 += 1

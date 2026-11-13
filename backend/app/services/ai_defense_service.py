@@ -307,39 +307,8 @@ class AIOverviewImpactService:
                         "ai_overview_source_count": len(aio_refs),
                     }
             else:
-                logger.info("DataForSEO not configured. Fallback to Gemini estimation")
-                try:
-                    prompt = f"""Bạn là chuyên gia SEO phân tích Google SERP tại Việt Nam (2026).
-    
-    Dưới đây là danh sách keywords đang bị giảm CTR trên Google:
-    {json.dumps(kw_list, ensure_ascii=False)}
-    
-    Với mỗi keyword, hãy đánh giá xem Google có hiển thị AI Overview (AI-generated answer) cho keyword đó trên SERP không.
-    
-    Trích xuất từ database và ước tính. Trả về JSON:
-    {{
-      "keywords": [
-        {{"keyword": "...", "has_ai_overview": true/false, "confidence": 0.0-1.0, "reason": "Giải thích ngắn gọn"}}
-      ]
-    }}
-    
-    Lưu ý:
-    - Informational keywords (là gì, cách, hướng dẫn) → rất có thể có AI Overview
-    - Transactional keywords (mua, giá, dịch vụ) → ít khi có AI Overview
-    CHỈ TRẢ VỀ JSON."""
-                    raw = await _call_gemini(prompt, max_tokens=2048)  # 30 kw × ~60 tokens = ~1800
-                    result = _extract_json(raw)
-                    for item in result.get("keywords", []):
-                        ai_overview_flags[item["keyword"]] = {
-                            "has_ai_overview": item.get("has_ai_overview", False),
-                            "data_source": "gemini_estimate",
-                            "ai_overview_references": [],
-                            "is_brand_cited": False,
-                            "ai_overview_source_count": 0,
-                            "confidence": item.get("confidence", 0.5),
-                        }
-                except Exception as e:
-                    logger.warning("Gemini AI Overview detection failed: %s", e)
+                # Không có DataForSEO → không được đoán AIO bằng Gemini. Để trống.
+                logger.info("DataForSEO not configured; AI Overview remains unmeasured")
 
         # Step 4: Build results and save to DB
         # Clear old data
@@ -660,18 +629,18 @@ CHỈ TRẢ VỀ JSON."""
                 fixes_applied.append({
                     "type": "faq_schema",
                     "action": "Inject FAQPage schema via WordPress API",
-                    "status": "ready",
+                    "status": "suggestion",
                 })
                 opt.has_faq_schema = True
             elif fix_type == "definition_box":
                 fixes_applied.append({
                     "type": "definition_box",
                     "action": f"Add 'What is {opt.keyword}?' H2 with 50-word answer",
-                    "status": "ready",
+                    "status": "suggestion",
                 })
                 opt.has_definition_box = True
 
-        opt.auto_fix_applied = True
+        opt.auto_fix_applied = False
         opt.fix_details = fixes_applied
         opt.citation_readiness_score = _calculate_readiness_score({
             "has_direct_answer": opt.has_direct_answer,
@@ -857,10 +826,10 @@ CHỈ TRẢ VỀ JSON."""
             # cần cờ tự khai riêng — cùng kiểu với BacklinkEntry.ai_scored.
             ai_estimated = ai_data is not None
             data = ai_data if ai_data is not None else {
-                "search_volume": 1000, "intent": "informational",
-                "zero_click_risk": "medium", "estimated_ctr": 8.0,
-                "recommended_action": "keep", "pivot_suggestion": None,
-                "opportunity_score": 50,
+                "search_volume": None, "intent": None,
+                "zero_click_risk": None, "estimated_ctr": None,
+                "recommended_action": None, "pivot_suggestion": None,
+                "opportunity_score": None,
             }
             if not ai_estimated:
                 logger.warning(
@@ -906,21 +875,22 @@ CHỈ TRẢ VỀ JSON."""
             # str(... or "medium"): Gemini có thể trả zero_click_risk = null →
             # risk_counts sẽ mọc thêm key None và UI nhận risk rỗng.
             risk = str(data.get("zero_click_risk") or "medium")
-            risk_counts[risk] = risk_counts.get(risk, 0) + 1
+            if ai_estimated and risk in risk_counts:
+                risk_counts[risk] = risk_counts.get(risk, 0) + 1
 
             zck = ZeroClickKeyword(
                 workspace_id=workspace_id, keyword=kw_text,
-                search_volume=data.get("search_volume", 0),
-                intent_type=data.get("intent", "informational"),
+                search_volume=data.get("search_volume"),
+                intent_type=data.get("intent"),
                 has_ai_overview=has_ai_overview,
                 has_featured_snippet=has_featured_snippet,
                 has_knowledge_panel=has_knowledge_panel,
                 has_paa=has_paa,
-                zero_click_risk=risk,
-                estimated_ctr=data.get("estimated_ctr", 0),
-                recommended_action=data.get("recommended_action", "keep"),
+                zero_click_risk=risk if ai_estimated else None,
+                estimated_ctr=data.get("estimated_ctr"),
+                recommended_action=data.get("recommended_action"),
                 pivot_suggestion=data.get("pivot_suggestion"),
-                opportunity_score=data.get("opportunity_score", 50),
+                opportunity_score=data.get("opportunity_score"),
                 data_source=data_source,
                 ai_estimated=ai_estimated,
             )

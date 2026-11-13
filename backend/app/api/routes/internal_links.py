@@ -83,6 +83,10 @@ ALLOWED_STATUSES = {"pending", "approved", "rejected", "applied"}
 async def update_status(opp_id: int, status: str = Query("approved"), current_user: User = Depends(get_current_active_user)):
     # Unvalidated, this wrote any string into the status column, which then
     # never matched a dashboard filter and silently skewed the summary counts.
+    if status == "applied":
+        # Không cho endpoint status-only tuyên bố đã áp dụng. Việc ghi link thật
+        # phải đi qua /approve-apply, nơi WordPress được gọi và kết quả được ghi.
+        raise HTTPException(status_code=409, detail="Không thể đặt trạng thái applied trực tiếp; dùng approve-apply để ghi link thật vào CMS")
     if status not in ALLOWED_STATUSES:
         raise HTTPException(
             status_code=400,

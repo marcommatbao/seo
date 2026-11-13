@@ -1238,13 +1238,13 @@ function KeywordsTab({ connected, siteUrl }: { connected: boolean; siteUrl: stri
  </td>
  <td className="p-3 text-center">
  {k.position > 10 ? (
- <button onClick={() => showToast(`Redirecting to Content Engine for optimization.`, "success")} className="text-[9px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-1 rounded hover:bg-amber-500/20 transition-all whitespace-nowrap">Optimize</button>
+ <button disabled title="Chưa triển khai thao tác tự động" className="text-[9px] bg-gray-500/10 text-gray-500 border border-gray-500/20 px-2 py-1 rounded whitespace-nowrap">Gợi ý tối ưu</button>
  ) : k.position <= 3 ? (
- <button onClick={() => showToast(`Added page to Link Building campaign for ranking boost.`, "success")} className="text-[9px] bg-teal-500/10 text-teal-400 border border-teal-500/20 px-2 py-1 rounded hover:bg-teal-500/20 transition-all whitespace-nowrap">Boost</button>
+ <button disabled title="Chưa tạo campaign — chỉ là gợi ý" className="text-[9px] bg-gray-500/10 text-gray-500 border border-gray-500/20 px-2 py-1 rounded whitespace-nowrap">Gợi ý boost</button>
  ) : k.ctr < 3 ? (
- <button onClick={() => showToast(`Sending to AI Copilot to generate new Title & Meta.`, "info")} className="text-[9px] bg-violet-500/10 text-violet-400 border border-violet-500/20 px-2 py-1 rounded hover:bg-violet-500/20 transition-all whitespace-nowrap">Fix Title</button>
+ <button disabled title="Chưa gọi AI Copilot — chỉ là gợi ý" className="text-[9px] bg-gray-500/10 text-gray-500 border border-gray-500/20 px-2 py-1 rounded whitespace-nowrap">Gợi ý title</button>
  ) : (
- <button onClick={() => showToast(`Added keyword tracking schedule.`, "info")} className="text-[9px] bg-gray-500/10 text-gray-400 border border-gray-500/20 px-2 py-1 rounded hover:bg-gray-500/20 transition-all whitespace-nowrap">Track</button>
+ <button disabled title="Chưa tạo lịch theo dõi — chỉ là gợi ý" className="text-[9px] bg-gray-500/10 text-gray-500 border border-gray-500/20 px-2 py-1 rounded whitespace-nowrap">Gợi ý theo dõi</button>
  )}
  </td>
  </tr>
@@ -1331,10 +1331,8 @@ function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string 
 
  const fetchDecay = useCallback(async () => {
  if (!connected) {
- setDecaying([
- { id: 1, url: "/blog/schema-markup-guide", keyword: "schema markup seo", page_type: "blog", clicks_drop_pct: -48.0, position_drop: -6.3, decay_score: 52.5, severity: "critical", recommendation: "UPDATE NOW: Schema markup SEO article lost 48% clicks. Needs rewrite with current SERP data, 2026 stats update, and FAQ Schema." },
- { id: 2, url: "/services/seo-tong-the", keyword: "dich vu seo", page_type: "service", clicks_drop_pct: -42.0, position_drop: -5.2, decay_score: 45.0, severity: "critical", recommendation: "Check competitors, update pricing and service details." },
- ]);
+ setDecaying([]);
+ setLoadError("Chưa kết nối Search Console — chưa có dữ liệu Content Decay.");
  setFetched(true);
  return;
  }
@@ -1639,7 +1637,7 @@ function IndexingTab({ connected, siteUrl }: { connected: boolean; siteUrl: stri
  setLoadError(null);
  const result = await apiFetch<any>(`${API}/api/v1/gsc-command/indexing/index-status?site_url=${encodeURIComponent(siteUrl)}&workspace_id=${getUrlWorkspaceId()}`);
  if (result.ok) {
- setSummary(result.data.summary || { indexed: 0, error: 0, excluded: 0, pending: 0, total: 0 });
+ setSummary(result.data.summary || null);
  setIndexUrls(result.data.urls || []);
  setFetched(true);
  setPage(1);
@@ -1917,7 +1915,7 @@ function IndexingTab({ connected, siteUrl }: { connected: boolean; siteUrl: stri
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl overflow-hidden">
  <div className="p-4 border-b border-gray-800 flex items-center justify-between">
  <h3 className="text-white font-bold text-sm flex items-center gap-2"><Database size={14} className="text-cyan-400" />URL Index Status</h3>
- <span className="text-[10px] text-gray-500">{summary.total.toLocaleString()} total URLs</span>
+ <span className="text-[10px] text-gray-500">{summary ? `${summary.total.toLocaleString()} total URLs` : "Chưa đo tổng URL"}</span>
  </div>
  {loading && !fetched ? (
  <div className="p-8 text-center text-gray-500">
@@ -2195,7 +2193,7 @@ function CoverageTab({ connected, siteUrl }: { connected: boolean; siteUrl: stri
  setAiLoading(true);
  fetch(`${API}/api/v1/gsc-command/coverage-ai-analysis`, {
  method: "POST", headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ issues: data.issues, site_url: siteUrl, health_score: data.health_score, indexed_count: data.indexed_count, not_indexed: data.not_indexed, excluded_urls: data.excluded_urls }),
+ body: JSON.stringify({ workspace_id: getUrlWorkspaceId(), issues: data.issues, site_url: siteUrl, health_score: data.health_score, indexed_count: data.indexed_count, not_indexed: data.not_indexed, excluded_urls: data.excluded_urls }),
  }).then(r => r.json()).then(d => {
  if (d.success) { setAiAnalysis(d.analysis); showToast("AI Analysis complete!", "success"); }
  else showToast(d.error || "AI Analysis failed", "error");

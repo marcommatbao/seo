@@ -199,18 +199,18 @@ export default function ROIDashboardPage() {
  if (loading) return <div className="min-h-screen bg-[#111315] flex items-center justify-center"><Loader2 className="text-emerald-400 animate-spin" size={32} /></div>;
 
  // Compute metrics
- const sessions = traffic?.sessions || 0;
- const users = traffic?.users || 0;
- const avgTime = traffic?.avg_session_duration || 0;
- const pagesPerSession = traffic?.pages_per_session || 0;
- const conversions = traffic?.total_conversions || 0;
+ const sessions = traffic?.sessions ?? null;
+ const users = traffic?.users ?? null;
+ const avgTime = traffic?.avg_session_duration ?? null;
+ const pagesPerSession = traffic?.pages_per_session ?? null;
+ const conversions = traffic?.total_conversions ?? null;
  const convRate = traffic?.conversion_rate ?? (sessions > 0 ? Math.min((conversions / sessions * 100), 100).toFixed(2) : "0.00");
  const convRateNum = Number(convRate);
  const convQuality = convRateNum < 1 ? { label: "Thấp — cần cải thiện", color: "red" }
  : convRateNum < 3 ? { label: "Trung bình", color: "amber" }
  : convRateNum < 8 ? { label: "Tốt ✅", color: "emerald" }
  : { label: "Xuất sắc 🏆", color: "emerald" };
- const revenue = traffic?.total_revenue || 0;
+ const revenue = traffic?.total_revenue ?? null;
  const bounceRate = typeof traffic?.bounce_rate === "number" ? parseFloat(traffic.bounce_rate.toFixed(2)) : 0;
 
  // Real GA4 daily breakdown (empty arrays if GA4 not connected — Sparkline
@@ -271,10 +271,10 @@ export default function ROIDashboardPage() {
  {/* ═══ ROW 1: Traffic & Engagement ══════════════════════════════ */}
  <p className="text-gray-600 text-[9px] uppercase tracking-widest mb-2 font-semibold">Traffic & Engagement</p>
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
- <StatCard label="Sessions" value={fmtNum(sessions)} icon={<Eye size={14} />} color="blue"
+ <StatCard label="Sessions" value={sessions == null ? "Chưa đo" : fmtNum(sessions)} icon={<Eye size={14} />} color="blue"
  sub={traffic?.sessions_mom_pct ? `${traffic.sessions_mom_pct > 0 ? "+" : ""}${traffic.sessions_mom_pct}% MoM` : "—"}
  sparkData={dailySessions} tooltip="Tổng số phiên truy cập trong kỳ" />
- <StatCard label="Users" value={fmtNum(users)} icon={<Users size={14} />} color="cyan"
+ <StatCard label="Users" value={users == null ? "Chưa đo" : fmtNum(users)} icon={<Users size={14} />} color="cyan"
  sub={traffic?.users_mom_pct ? `${traffic.users_mom_pct > 0 ? "+" : ""}${traffic.users_mom_pct}% MoM` : "—"}
  sparkData={dailyUsers} tooltip="Số người dùng duy nhất" />
  <StatCard label="Avg Time on Site" value={fmtTime(avgTime)} icon={<Clock size={14} />} color="violet"
@@ -330,13 +330,13 @@ export default function ROIDashboardPage() {
  label="Bốn bậc của phễu nghĩa là gì?"
  />
  </div>
- {funnel?.organic_sessions ? (
+ {funnel?.organic_sessions != null ? (
  <div className="space-y-3">
  {[
  { label: "Organic Sessions", value: fmtNum(funnel.organic_sessions), pct: "100%", color: "blue", width: "100%" },
  { label: "Engaged Sessions", value: fmtNum(funnel.engaged_sessions), pct: `${funnel.engaged_rate}%`, color: "cyan", width: `${funnel.engaged_rate}%` },
  { label: "Conversion Events", value: fmtNum(funnel.conversion_events), pct: `${funnel.conversion_rate}%`, color: "emerald", width: `${Math.max(funnel.conversion_rate * 5, 5)}%` },
- { label: "Revenue (est.)", value: fmtVND(funnel.estimated_revenue || 0), pct: "—", color: "amber", width: "100%" },
+ { label: "Revenue (est.)", value: funnel.estimated_revenue == null ? "Chưa đo" : fmtVND(funnel.estimated_revenue), pct: "—", color: "amber", width: "100%" },
  ].map((step, i) => (
  <div key={i} className="flex items-center gap-4">
  <div className="w-40 text-right"><span className="text-gray-400 text-xs">{step.label}</span></div>

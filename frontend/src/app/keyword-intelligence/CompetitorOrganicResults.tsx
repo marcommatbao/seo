@@ -277,7 +277,7 @@ export default function CompetitorOrganicResults({
           <p className="text-[10px] text-gray-600 mt-1">{data.competitors.length} đối thủ</p>
         </div>
         <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4">
-          <p className="text-gray-500 text-[10px] uppercase tracking-wider mb-1">Traffic ước tính</p>
+          <p className="text-gray-500 text-[10px] uppercase tracking-wider mb-1">ETV DataForSEO</p>
           <p className="text-2xl font-bold text-emerald-400">{Math.round(totalTraffic).toLocaleString()}</p>
           <p className="text-[10px] text-gray-600 mt-1">ETV/tháng</p>
         </div>
@@ -677,8 +677,8 @@ export default function CompetitorOrganicResults({
                     </td>
 
                     {/* ETV */}
-                    <td className="px-3 py-2.5 text-emerald-400 text-xs font-medium">
-                      {Math.round(kw.etv).toLocaleString()}
+                    <td className="px-3 py-2.5 text-emerald-400 text-xs font-medium" title="ETV do DataForSEO; không phải traffic đo từ GA4">
+                      {kw.etv == null ? "Chưa đo" : Math.round(kw.etv).toLocaleString()}
                     </td>
 
                     {/* KD */}

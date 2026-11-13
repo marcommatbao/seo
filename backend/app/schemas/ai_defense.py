@@ -104,7 +104,7 @@ class CitationChecklistItem(BaseModel):
 class ZeroClickKeywordOut(BaseModel):
     id: int
     keyword: str
-    search_volume: int = 0
+    search_volume: Optional[int] = None
     current_position: Optional[float] = None
     intent_type: Optional[str] = None
     has_ai_overview: bool = False
@@ -113,11 +113,11 @@ class ZeroClickKeywordOut(BaseModel):
     has_paa: bool = False
     data_source: str = "gemini_estimate"
     zero_click_risk: Optional[str] = None
-    estimated_ctr: float = 0.0
+    estimated_ctr: Optional[float] = None
     recommended_action: Optional[str] = None
     pivot_suggestion: Optional[str] = None
     cluster_name: Optional[str] = None
-    opportunity_score: float = 0.0
+    opportunity_score: Optional[float] = None
     class Config:
         from_attributes = True
 
@@ -131,7 +131,7 @@ class ZeroClickSummary(BaseModel):
     risk_high: int = 0
     risk_medium: int = 0
     risk_low: int = 0
-    avg_estimated_ctr: float = 0.0
+    avg_estimated_ctr: Optional[float] = None
     recommended_pivots: int = 0
     strategy: list[ZeroClickKeywordOut] = []
     cluster_recommendations: list[dict] = []

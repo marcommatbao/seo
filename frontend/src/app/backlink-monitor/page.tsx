@@ -171,7 +171,8 @@ export default function BacklinkMonitorPage() {
  finally { setScanning(false); }
  };
 
- const healthScore = profile?.health_score || 0;
+ const profileMeasured = Boolean(profile && !profile.note);
+ const healthScore = profileMeasured ? profile.health_score : null;
  const healthColor = healthScore >= 70 ? "emerald" : healthScore >= 40 ? "amber" : "red";
 
  if (loading) return <div className="min-h-screen bg-[#111315] flex items-center justify-center"><Loader2 className="text-blue-400 animate-spin" size={32} /></div>;
@@ -287,11 +288,11 @@ export default function BacklinkMonitorPage() {
  {/* Stats Row */}
  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
  {[
- { label: "Total Backlinks", value: profile?.total_backlinks || 0, color: "white" },
- { label: "Referring Domains", value: profile?.referring_domains || 0, color: "blue" },
- { label: "New (7d)", value: `+${profile?.new_links_7d || 0}`, color: "emerald" },
- { label: "Lost (7d)", value: `-${profile?.lost_links_7d || 0}`, color: "red" },
- { label: "Health Score", value: `${healthScore}/100`, color: healthColor },
+ { label: "Total Backlinks", value: profileMeasured ? profile.total_backlinks : "Chưa đo", color: "white" },
+ { label: "Referring Domains", value: profileMeasured ? profile.referring_domains : "Chưa đo", color: "blue" },
+ { label: "New (7d)", value: profileMeasured ? `+${profile.new_links_7d || 0}` : "Chưa đo", color: "emerald" },
+ { label: "Lost (7d)", value: profileMeasured ? `-${profile.lost_links_7d || 0}` : "Chưa đo", color: "red" },
+ { label: "Health Score", value: profileMeasured ? `${healthScore}/100` : "Chưa đo", color: profileMeasured ? healthColor : "gray" },
  ].map((s, i) => (
  <div key={i} className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4 text-center">
  <p className={`text-2xl font-bold text-${s.color}-400`}>{s.value}</p>
@@ -301,7 +302,7 @@ export default function BacklinkMonitorPage() {
  </div>
 
  {/* Health Score Bar */}
- {profile?.health_score !== undefined && (
+ {profileMeasured && profile?.health_score != null && (
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-4 mb-6">
  <div className="flex items-center justify-between mb-2">
  <h3 className="text-white font-bold text-sm flex items-center gap-2"><Shield size={14} className="text-indigo-400" />Backlink Health Score</h3>
@@ -309,14 +310,14 @@ export default function BacklinkMonitorPage() {
  </div>
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
  {[
- { label: "Link Diversity", val: profile?.link_diversity_score || 0, max: 25 },
- { label: "Anchor Text", val: profile?.anchor_score || 0, max: 25 },
- { label: "DR Quality", val: profile?.dr_quality_score || 0, max: 25 },
- { label: "DoF/NoF Ratio", val: profile?.ratio_score || 0, max: 25 },
+ { label: "Link Diversity", val: profile.link_diversity_score ?? null, max: 25 },
+ { label: "Anchor Text", val: profile.anchor_score ?? null, max: 25 },
+ { label: "DR Quality", val: profile.dr_quality_score ?? null, max: 25 },
+ { label: "DoF/NoF Ratio", val: profile.ratio_score ?? null, max: 25 },
  ].map((item, i) => (
  <div key={i}>
- <div className="flex justify-between text-xs mb-1"><span className="text-gray-500">{item.label}</span><span className="text-white">{item.val}/{item.max}</span></div>
- <div className="w-full bg-gray-800 rounded-full h-1.5"><div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${(item.val / item.max) * 100}%` }} /></div>
+ <div className="flex justify-between text-xs mb-1"><span className="text-gray-500">{item.label}</span><span className="text-white">{item.val == null ? "Chưa đo" : `${item.val}/${item.max}`}</span></div>
+ <div className="w-full bg-gray-800 rounded-full h-1.5"><div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${item.val == null ? 0 : (item.val / item.max) * 100}%` }} /></div>
  </div>
  ))}
  </div>

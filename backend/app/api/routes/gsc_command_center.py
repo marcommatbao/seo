@@ -385,7 +385,13 @@ async def coverage_real(
 
 
 @router.post("/coverage-ai-analysis")
-async def coverage_ai_analysis(data: dict):
+async def coverage_ai_analysis(data: dict, current_user: User = Depends(get_current_active_user)):
+    # Coverage AI analysis is a paid/LLM action: require authenticated user and
+    # a workspace owner before accepting any site/issues payload.
+    workspace_id = data.get("workspace_id")
+    if workspace_id is None:
+        raise HTTPException(status_code=422, detail="workspace_id bắt buộc")
+    assert_workspace_access(workspace_id, current_user)
     """Use Gemini AI to analyze coverage issues and generate fix suggestions."""
     import json
     try:

@@ -150,7 +150,10 @@ async def queue_gap(data: QueueGapRequest, db: Session = Depends(get_db), curren
     if not gap:
         raise HTTPException(status_code=404, detail="Gap not found")
     assert_workspace_access(gap.workspace_id, current_user)
-    return await ContentGapService.queue_to_calendar(data.gap_id, db)
+    result = await ContentGapService.queue_to_calendar(data.gap_id, db)
+    if result.get("code") == "not_implemented":
+        raise HTTPException(status_code=501, detail=result["error"])
+    return result
 
 
 @router.get("/gaps/list")

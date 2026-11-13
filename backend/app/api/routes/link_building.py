@@ -836,14 +836,14 @@ def log_email(pid: int, body: SendEmailPayload, workspace_id: int = Query(...),
     if not p:
         raise HTTPException(404, "Prospect not found")
     assert_workspace_access(p.workspace_id, current_user)
-    e = OutreachEmail(prospect_id=pid, workspace_id=p.workspace_id, direction="sent",
+    e = OutreachEmail(prospect_id=pid, workspace_id=p.workspace_id, direction="draft",
                       subject=body.subject, body=body.body, email_type=body.email_type,
-                      sent_at=datetime.now(timezone.utc), status="sent")
+                      sent_at=datetime.now(timezone.utc), status="draft")
     db.add(e)
     p.last_email_at = datetime.now(timezone.utc)
     p.emails_sent = (p.emails_sent or 0) + 1
     db.commit()
-    return {"success": True, "email_id": e.id}
+    return {"success": True, "email_id": e.id, "status": "draft", "message": "Đã lưu bản nháp; chưa gửi email."}
 
 
 @router.get("/outreach/prospects/{pid}/emails")

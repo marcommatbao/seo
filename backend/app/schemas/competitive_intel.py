@@ -67,13 +67,13 @@ class KeywordTrendOut(BaseModel):
     id: int
     keyword: str
     cluster: Optional[str] = None
-    current_volume: int = 0
-    previous_volume: int = 0
+    current_volume: int | None = None
+    previous_volume: int | None = None
     volume_change_pct: float = 0.0
     google_trends_score: int = 0
     trend_direction: str = "stable"
-    current_kd: int = 0
-    predicted_kd_30d: int = 0
+    current_kd: int | None = None
+    predicted_kd_30d: int | None = None
     opportunity_window: Optional[str] = None
     class Config:
         from_attributes = True

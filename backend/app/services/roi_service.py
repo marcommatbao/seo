@@ -241,7 +241,7 @@ def _save_snapshot(db: Session, workspace_id: int, period: str, data: dict) -> d
     actual_revenue = existing.total_revenue or 0
 
     # Calculate estimated revenue from ConversionConfig if actual is 0
-    estimated_revenue = actual_revenue
+    estimated_revenue = actual_revenue if actual_revenue > 0 else None
     revenue_note = ""
     config_set = False
     if conversions > 0:
@@ -272,18 +272,17 @@ def _save_snapshot(db: Session, workspace_id: int, period: str, data: dict) -> d
 
 
 def _mock_traffic(workspace_id: int, period: str = None) -> dict:
-    """Return mock data when GA4 is not connected."""
+    """No GA4 data is available: return unknown fields, never fake zero metrics."""
+    unknown = None
     return {
-        "workspace_id": workspace_id,
-        "period": period or "2026-03",
-        "sessions": 0, "users": 0, "pageviews": 0,
-        "avg_session_duration": 0, "bounce_rate": 0,
-        "sessions_mom_pct": 0, "users_mom_pct": 0,
-        "total_conversions": 0, "conversion_rate": 0,
-        "pages_per_session": 0,
-        "total_revenue": 0, "revenue_mom_pct": 0,
-        "config_set": False,
-        "note": "GA4 chưa kết nối — Vào Workspace Settings để cấu hình",
+        "workspace_id": workspace_id, "period": period,
+        "sessions": unknown, "users": unknown, "pageviews": unknown,
+        "avg_session_duration": unknown, "bounce_rate": unknown,
+        "sessions_mom_pct": unknown, "users_mom_pct": unknown,
+        "total_conversions": unknown, "conversion_rate": unknown,
+        "pages_per_session": unknown, "total_revenue": unknown,
+        "revenue_mom_pct": unknown, "config_set": False,
+        "note": "Chưa có dữ liệu GA4 — hãy kết nối GA4 trong Workspace Settings",
     }
 
 async def get_content_roi(db: Session, workspace_id: int) -> list[dict]:

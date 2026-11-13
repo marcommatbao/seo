@@ -22,11 +22,11 @@ router = APIRouter()
 
 
 class ConversionConfigUpdate(BaseModel):
-    value_per_lead: float = 500_000
-    value_per_sale: float = 2_000_000
-    value_per_signup: float = 200_000
-    value_per_pageview: float = 500
-    close_rate: float = 0.3
+    value_per_lead: float | None = None
+    value_per_sale: float | None = None
+    value_per_signup: float | None = None
+    value_per_pageview: float | None = None
+    close_rate: float | None = None
     currency: str = "VND"
 
 
@@ -110,11 +110,11 @@ async def get_conversion_config(workspace_id: int = Depends(require_workspace_ac
     else:
         return {
             "workspace_id": workspace_id,
-            "value_per_lead": 500_000,
-            "value_per_sale": 2_000_000,
-            "value_per_signup": 200_000,
-            "value_per_pageview": 500,
-            "close_rate": 0.3,
+            "value_per_lead": None,
+            "value_per_sale": None,
+            "value_per_signup": None,
+            "value_per_pageview": None,
+            "close_rate": None,
             "currency": "VND",
             "config_set": False,
         }

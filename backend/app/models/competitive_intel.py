@@ -113,15 +113,15 @@ class KeywordTrend(Base):
     keyword = Column(String(300), nullable=False)
     cluster = Column(String(200))
     # Volume
-    current_volume = Column(Integer, default=0)
-    previous_volume = Column(Integer, default=0)
+    current_volume = Column(Integer, nullable=True)
+    previous_volume = Column(Integer, nullable=True)
     volume_change_pct = Column(Float, default=0.0)  # e.g. +340%
     # Trend
     google_trends_score = Column(Integer, default=0)  # 0-100
     trend_direction = Column(String(20), default="stable")
     # Competition
-    current_kd = Column(Integer, default=0)          # Keyword Difficulty
-    predicted_kd_30d = Column(Integer, default=0)    # Predicted KD in 30 days
+    current_kd = Column(Integer, nullable=True)          # Keyword Difficulty
+    predicted_kd_30d = Column(Integer, nullable=True)    # Predicted KD in 30 days
     # Alert
     alert_sent = Column(Boolean, default=False)
     opportunity_window = Column(String(50))          # e.g. "2-4 tuần"

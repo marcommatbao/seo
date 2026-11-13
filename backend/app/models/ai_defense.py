@@ -96,7 +96,7 @@ class ZeroClickKeyword(Base):
     id = Column(Integer, primary_key=True, index=True)
     workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=False)
     keyword = Column(String(500), nullable=False)
-    search_volume = Column(Integer, default=0)
+    search_volume = Column(Integer, nullable=True)
     current_position = Column(Float)
     intent_type = Column(String(30))          # informational, navigational, commercial, transactional
     # Zero-click analysis
@@ -112,13 +112,13 @@ class ZeroClickKeyword(Base):
     # Cùng kiểu cờ tự khai với BacklinkEntry.ai_scored.
     ai_estimated = Column(Boolean, default=True)
     zero_click_risk = Column(String(20))      # low, medium, high, extreme
-    estimated_ctr = Column(Float, default=0.0)
+    estimated_ctr = Column(Float, nullable=True)
     # Strategy recommendation
     recommended_action = Column(String(30))   # keep, deprioritize, pivot, boost
     pivot_suggestion = Column(Text)           # alternative keyword suggestion
     cluster_name = Column(String(200))
     # Priority
-    opportunity_score = Column(Float, default=0.0)  # 0-100, higher = more valuable
+    opportunity_score = Column(Float, nullable=True)  # 0-100; NULL = chưa đo
     analyzed_at = Column(DateTime, server_default=func.now())
 
 

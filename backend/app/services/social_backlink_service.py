@@ -79,7 +79,7 @@ class SocialBacklinkService:
             profile_url=profile_url,
             target_url=target_url,
             anchor_text=anchor_text,
-            da_score=platform.default_da if platform else 0,
+            da_score=None,  # DA chưa đo
             link_type=platform.link_type if platform else "nofollow",
             status="active",
         )
@@ -505,7 +505,7 @@ class SocialBacklinkService:
             
             p = platforms.get(link.platform_id)
             link_type = p.link_type if p else "nofollow"
-            da_score = link.da_score or (p.default_da if p else 50)
+            da_score = link.da_score  # None = chưa đo; không dùng default platform DA
             
             # Rule 1: Too new
             if link.created_at and (now - link.created_at).days < 7:

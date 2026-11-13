@@ -414,12 +414,12 @@ class GSCIndexingService:
         creds = load_credentials(workspace_id)
         if not creds:
             # Fallback: return empty
-            return {"summary": {"indexed": 0, "error": 0, "excluded": 0, "pending": 0, "total": 0}, "urls": []}
+            return {"summary": None, "urls": [], "status": "not_measured", "message": "Chưa kết nối Google Search Console hoặc không lấy được dữ liệu"}
 
         data = await get_all_pages(site_url, workspace_id=workspace_id)
         if "error" in data:
             logger.warning("GSC get_all_pages error: %s", data["error"])
-            return {"summary": {"indexed": 0, "error": 0, "excluded": 0, "pending": 0, "total": 0}, "urls": []}
+            return {"summary": None, "urls": [], "status": "not_measured", "message": "Chưa kết nối Google Search Console hoặc không lấy được dữ liệu"}
 
         gsc_pages = data.get("pages", [])
 

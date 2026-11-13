@@ -75,7 +75,7 @@ export default function EmailComposer({
  body: JSON.stringify({ status: newStatus }),
  });
  }
- toast.success("Đã log email! Gửi email thủ công qua Gmail/Outlook của bạn.");
+ toast.success("Đã lưu bản nháp email và cập nhật trạng thái prospect. Chưa gửi email — hãy gửi thủ công qua Gmail/Outlook.");
  onSent();
  } catch { toast.error("Lỗi"); }
  finally { setSending(false); }

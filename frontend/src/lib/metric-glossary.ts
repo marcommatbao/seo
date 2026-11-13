@@ -160,7 +160,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
  roi_score: {
   term: "ROI Score",
   desc: "Một bài viết đang **đáng giá đến đâu**, thang **0-100**. Do app tự tính từ số liệu Search Console và GA4.",
-  formula: "Doanh thu ước tính **35%** + lượt bấm **25%** + tỷ lệ chuyển đổi **20%** + thời gian đọc **10%** + thứ hạng **10%**, cộng thêm tối đa **5 điểm thưởng** từ E-E-A-T. Mốc để một phần đạt tối đa: doanh thu 5.000.000đ · 500 lượt bấm · tỷ lệ chuyển đổi 10% · đọc 3 phút · hạng 1 (hạng 30 trở xuống thì phần này bằng 0).",
+  formula: "Backend hiện chấm từ dữ liệu GA4/GSC thật của bài: clicks, conversion rate, thời gian phiên, vị trí trung bình và doanh thu; trọng số/chuẩn hóa nằm trong services/content_roi_service.py. Đây là điểm nội bộ, không phải điểm Google.",
  },
  roi_label: {
   term: "Xếp loại",

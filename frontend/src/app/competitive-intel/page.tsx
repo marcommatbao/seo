@@ -619,7 +619,7 @@ function TrendsTab({ workspaceId }: { workspaceId: number }) {
  <Zap size={18} className="text-cyan-400" />
  <div>
  <p className="text-white font-bold text-sm">🚀 BREAKOUT: &quot;{topBreakout.keyword}&quot; — +{topBreakout.volume_change_pct}% volume</p>
- <p className="text-[10px] text-gray-500">Google Trends: {topBreakout.google_trends_score}/100 • KD: {topBreakout.current_kd} → {topBreakout.predicted_kd_30d} • Window: {topBreakout.opportunity_window}</p>
+ <p className="text-[10px] text-gray-500">Google Trends: {topBreakout.google_trends_score}/100 • KD: {topBreakout.current_kd == null ? "Chưa đo" : `${topBreakout.current_kd} → ${topBreakout.predicted_kd_30d ?? "Chưa đo"}`} • Window: {topBreakout.opportunity_window}</p>
  </div>
  <button onClick={() => handleCreateContent(topBreakout.keyword)}
  className="ml-auto text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 rounded-lg hover:bg-cyan-500/20 transition-colors">Create Content</button>
@@ -677,7 +677,7 @@ function TrendsTab({ workspaceId }: { workspaceId: number }) {
  {t.trend_direction === "breakout" && <span className="text-[8px] bg-red-500/10 text-red-400 px-1 py-0.5 rounded ml-1">🔥 BREAKOUT</span>}
  </td>
  <td className="p-3 text-center"><span className="text-[9px] bg-violet-500/10 text-violet-400 px-1.5 py-0.5 rounded">{t.cluster || "—"}</span></td>
- <td className="p-3 text-center"><span className="text-gray-400">{(t.current_volume || 0).toLocaleString()}</span><br /><span className="text-[9px] text-gray-600">từ {(t.previous_volume || 0).toLocaleString()}</span></td>
+ <td className="p-3 text-center"><span className="text-gray-400">{t.current_volume == null ? "Chưa đo" : t.current_volume.toLocaleString()}</span><br /><span className="text-[9px] text-gray-600">từ {t.previous_volume == null ? "Chưa đo" : t.previous_volume.toLocaleString()}</span></td>
  <td className="p-3 text-center">
  <span className={`font-bold flex items-center justify-center gap-0.5 ${t.volume_change_pct >= 0 ? "text-emerald-400" : "text-red-400"}`}>
  {t.volume_change_pct >= 0 ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
@@ -690,7 +690,7 @@ function TrendsTab({ workspaceId }: { workspaceId: number }) {
  </div>
  <span className="text-[9px] text-gray-500 ml-1">{t.google_trends_score}</span>
  </td>
- <td className="p-3 text-center"><span className="text-emerald-400">{t.current_kd}</span><span className="text-gray-600 mx-1">→</span><span className="text-red-400">{t.predicted_kd_30d}</span></td>
+ <td className="p-3 text-center"><span className="text-emerald-400">{t.current_kd == null ? "Chưa đo" : t.current_kd}</span><span className="text-gray-600 mx-1">→</span><span className="text-red-400">{t.predicted_kd_30d == null ? "Chưa đo" : t.predicted_kd_30d}</span></td>
  <td className="p-3 text-center"><span className="text-[9px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded"><Clock size={8} className="inline mr-0.5" />{t.opportunity_window}</span></td>
  <td className="p-3 text-center">
  <button onClick={() => handleCreateContent(t.keyword)}
@@ -795,11 +795,11 @@ function GapsTab({ workspaceId }: { workspaceId: number }) {
  let queued = 0;
  for (const gap of discoveredGaps) {
  try {
- await fetch(`${API}/api/v1/competitive-intel/gaps/queue`, {
+ const response = await fetch(`${API}/api/v1/competitive-intel/gaps/queue`, {
  method: "POST", headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ gap_id: gap.id }),
  });
- queued++;
+ if (response.ok) queued++;
  } catch { /* continue */ }
  }
  setMsg(`✅ Đã queue ${queued}/${discoveredGaps.length} gaps vào Calendar!`);

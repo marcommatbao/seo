@@ -846,13 +846,13 @@ class PredictiveKeywordService:
                 trend = KeywordTrend(
                     workspace_id=workspace_id, keyword=kw,
                     cluster="",  # AI can fill this later
-                    current_volume=int(second_half_avg * 100),  # Estimated
-                    previous_volume=int(first_half_avg * 100),
+                    current_volume=None,  # Google Trends index is not search volume
+                    previous_volume=None,
                     volume_change_pct=change_pct,
                     google_trends_score=current_score,
                     trend_direction=direction,
-                    current_kd=0,  # Would need another API
-                    predicted_kd_30d=0,
+                    current_kd=None,  # DataForSEO KD not fetched by this scan
+                    predicted_kd_30d=None,
                     opportunity_window=window,
                     alert_sent=True,
                 )
@@ -1073,18 +1073,4 @@ class ContentGapService:
 
     @staticmethod
     async def queue_to_calendar(gap_id: int, db) -> dict:
-        from app.models.competitive_intel import ContentGap
-
-        gap = db.query(ContentGap).filter(ContentGap.id == gap_id).first()
-        if not gap:
-            return {"error": "Gap not found"}
-
-        gap.status = "queued"
-        gap.queued_to_calendar = True
-        db.commit()
-
-        logger.info("📅 Gap queued to calendar: %s", gap.keyword)
-        return {
-            "id": gap.id, "keyword": gap.keyword,
-            "status": "queued", "message": "Added to Content Calendar",
-        }
+        return {"error": "Tính năng queue gap vào Content Calendar chưa triển khai — chưa tạo CalendarEntry", "code": "not_implemented"}
