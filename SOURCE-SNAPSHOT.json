@@ -1,0 +1,17 @@
+{
+  "gitlab_source_commit": "0e3dd93",
+  "snapshot_date": "2026-11-27",
+  "github_repository": "https://github.com/marcommatbao/seo",
+  "excluded": [
+    "git history",
+    ".env and credentials",
+    "DB and backups",
+    "runtime data/media",
+    "dependency/build caches",
+    "presentations",
+    "internal audit and organization documents",
+    "archived scripts"
+  ],
+  "data_migrated": false,
+  "deployment_verified": false
+}

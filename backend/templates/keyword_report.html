@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page {
+    size: A4;
+    margin: 15mm;
+    @frame footer {
+      -pdf-frame-content: page-footer;
+      bottom: 0;
+      height: 12mm;
+      margin-left: 15mm;
+      margin-right: 15mm;
+    }
+  }
+
+  body {
+    font-family: Helvetica, sans-serif;
+    font-size: 10px;
+    color: #1f2937;
+    line-height: 1.4;
+  }
+
+  /* ── Cover Page ─────────────────────────────────────── */
+  .cover-page {
+    background-color: #0f172a;
+    margin: -15mm;
+    padding: 60mm 30mm 30mm 30mm;
+    text-align: center;
+    page-break-after: always;
+  }
+
+  .cover-badge {
+    background-color: #8b5cf6;
+    color: white;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 4px 16px;
+    letter-spacing: 1px;
+  }
+
+  .cover-title {
+    font-size: 26px;
+    font-weight: bold;
+    color: white;
+    margin-top: 20px;
+    margin-bottom: 8px;
+  }
+
+  .cover-subtitle {
+    font-size: 13px;
+    color: #94a3b8;
+    margin-bottom: 30px;
+  }
+
+  .cover-divider {
+    width: 60px;
+    height: 3px;
+    background-color: #8b5cf6;
+    margin: 0 auto;
+    margin-bottom: 24px;
+  }
+
+  .cover-meta {
+    color: #64748b;
+    font-size: 11px;
+    line-height: 2;
+  }
+
+  .cover-meta b { color: #cbd5e1; }
+
+  .cover-footer-text {
+    color: #475569;
+    font-size: 8px;
+    margin-top: 60px;
+  }
+
+  /* ── Section Headers ─────────────────────────────────── */
+  .section-header {
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    margin-top: 20px;
+  }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: #111827;
+  }
+
+  .section-icon {
+    color: #8b5cf6;
+    font-size: 14px;
+  }
+
+  /* ── Stat Cards (table-based for xhtml2pdf) ──────────── */
+  .stats-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 6px;
+    margin-bottom: 16px;
+  }
+
+  .stat-cell {
+    background-color: #f9fafb;
+    border: 1px solid #e5e7eb;
+    padding: 12px 8px;
+    text-align: center;
+    width: 25%;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: bold;
+    color: #111827;
+  }
+
+  .stat-label {
+    font-size: 8px;
+    font-weight: bold;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  /* ── Top Movers ────────────────────────────────────── */
+  .movers-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 8px;
+    margin-bottom: 16px;
+  }
+
+  .mover-cell {
+    background-color: #f9fafb;
+    border: 1px solid #e5e7eb;
+    padding: 12px;
+    vertical-align: top;
+    width: 50%;
+  }
+
+  .mover-title {
+    font-size: 11px;
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+
+  .mover-title-up { color: #10b981; }
+  .mover-title-down { color: #ef4444; }
+
+  .stat-up { color: #10b981; font-weight: bold; }
+  .stat-down { color: #ef4444; font-weight: bold; }
+
+  /* ── Data Tables ────────────────────────────────────── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9px;
+    margin-bottom: 16px;
+  }
+
+  .data-table thead th {
+    background-color: #1e293b;
+    color: white;
+    font-weight: bold;
+    font-size: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 8px 5px;
+    text-align: left;
+  }
+
+  .data-table tbody td {
+    padding: 6px 5px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .data-table tbody tr.even { background-color: #f9fafb; }
+
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+
+  /* ── Rank Colors ───────────────────────────────────── */
+  .rank-top3 {
+    background-color: #d1fae5;
+    color: #065f46;
+    font-weight: bold;
+    padding: 2px 6px;
+  }
+
+  .rank-top10 {
+    background-color: #fef3c7;
+    color: #92400e;
+    font-weight: bold;
+    padding: 2px 6px;
+  }
+
+  .rank-low {
+    background-color: #f3f4f6;
+    color: #6b7280;
+    padding: 2px 6px;
+  }
+
+  /* ── KD Colors ─────────────────────────────────────── */
+  .kd-easy { background-color: #d1fae5; color: #065f46; padding: 2px 5px; font-weight: bold; }
+  .kd-medium { background-color: #fef3c7; color: #92400e; padding: 2px 5px; font-weight: bold; }
+  .kd-hard { background-color: #fee2e2; color: #991b1b; padding: 2px 5px; font-weight: bold; }
+
+  /* ── Badges ────────────────────────────────────────── */
+  .badge-live { background-color: #d1fae5; color: #065f46; padding: 2px 6px; font-size: 7px; font-weight: bold; }
+  .badge-ai { background-color: #f3f4f6; color: #6b7280; padding: 2px 6px; font-size: 7px; font-weight: bold; }
+
+  /* ── AI Recommendations ────────────────────────────── */
+  .ai-card {
+    background-color: #faf5ff;
+    border: 1px solid #ddd6fe;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+
+  .ai-card-header {
+    font-size: 12px;
+    font-weight: bold;
+    color: #5b21b6;
+    margin-bottom: 8px;
+  }
+
+  .ai-list {
+    margin: 0;
+    padding: 0 0 0 16px;
+  }
+
+  .ai-list li {
+    padding: 4px 0;
+    font-size: 10px;
+    color: #374151;
+    border-bottom: 1px solid #ede9fe;
+  }
+
+  .ai-list li:last-child { border-bottom: none; }
+
+  .priority-critical { color: #dc2626; font-weight: bold; }
+  .priority-high { color: #f59e0b; font-weight: bold; }
+  .priority-medium { color: #3b82f6; }
+
+  .kw-text { font-weight: bold; color: #111827; }
+
+  .page-break { page-break-before: always; }
+
+  .report-footer {
+    margin-top: 20px;
+    padding: 10px;
+    background-color: #f9fafb;
+    border: 1px solid #e5e7eb;
+    font-size: 8px;
+    color: #6b7280;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ TRANG 1: COVER ═══════════ -->
+<div class="cover-page">
+  {% if logo_url %}
+  <img src="{{ logo_url }}" alt="Logo" width="80" height="80">
+  {% else %}
+  <table width="80" align="center"><tr><td style="background-color:#8b5cf6;text-align:center;padding:16px;color:white;font-size:28px;font-weight:bold;">G</td></tr></table>
+  {% endif %}
+  <br><br>
+  <span class="cover-badge">{{ report_type_label }}</span>
+  <div class="cover-title">Báo Cáo Phân Tích Từ Khóa SEO</div>
+  <div class="cover-subtitle">Keyword Intelligence Report</div>
+  <div class="cover-divider">&nbsp;</div>
+  <div class="cover-meta">
+    <b>Website:</b> {{ domain }}<br>
+    <b>Kỳ báo cáo:</b> {{ date_range_label }}<br>
+    <b>Ngày tạo:</b> {{ generated_at }}
+  </div>
+  <div class="cover-footer-text">
+    Powered by GenSeo AI — AI SEO Automation Platform
+  </div>
+</div>
+
+<!-- ═══════════ TRANG 2: EXECUTIVE SUMMARY ═══════════ -->
+<div class="section-header">
+  <span class="section-icon">📊</span>
+  <span class="section-title">Tổng Quan (Executive Summary)</span>
+</div>
+
+<table class="stats-table">
+  <tr>
+    <td class="stat-cell">
+      <div class="stat-value">{{ total_keywords }}</div>
+      <div class="stat-label">Từ khóa theo dõi</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ total_clicks | format_number }}</div>
+      <div class="stat-label">Tổng Click</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ total_impressions | format_number }}</div>
+      <div class="stat-label">Tổng Impression</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ avg_ctr }}%</div>
+      <div class="stat-label">CTR Trung bình</div>
+    </td>
+  </tr>
+</table>
+
+<table class="stats-table">
+  <tr>
+    <td class="stat-cell">
+      <div class="stat-value">{{ avg_position }}</div>
+      <div class="stat-label">Hạng TB</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ top3_count }}</div>
+      <div class="stat-label">Top 3 KWs</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ top10_count }}</div>
+      <div class="stat-label">Top 10 KWs</div>
+    </td>
+    <td class="stat-cell">
+      <div class="stat-value">{{ total_volume | format_number }}</div>
+      <div class="stat-label">Tổng Volume</div>
+    </td>
+  </tr>
+</table>
+
+<!-- Top Movers -->
+<table class="movers-table">
+  <tr>
+    <td class="mover-cell">
+      <div class="mover-title mover-title-up">📈 Top 5 Tăng Hạng</div>
+      <table width="100%">
+        {% for kw in top_gainers %}
+        <tr>
+          <td style="padding:3px 0;font-size:9px;">{{ kw.keyword }}</td>
+          <td class="text-right stat-up" style="padding:3px 0;font-size:9px;">{{ kw.change }} ({{ kw.position }})</td>
+        </tr>
+        {% endfor %}
+        {% if not top_gainers %}
+        <tr><td style="color:#9ca3af;font-size:9px;">Chưa có dữ liệu</td></tr>
+        {% endif %}
+      </table>
+    </td>
+    <td class="mover-cell">
+      <div class="mover-title mover-title-down">📉 Top 5 Giảm Hạng</div>
+      <table width="100%">
+        {% for kw in top_losers %}
+        <tr>
+          <td style="padding:3px 0;font-size:9px;">{{ kw.keyword }}</td>
+          <td class="text-right stat-down" style="padding:3px 0;font-size:9px;">{{ kw.change }} ({{ kw.position }})</td>
+        </tr>
+        {% endfor %}
+        {% if not top_losers %}
+        <tr><td style="color:#9ca3af;font-size:9px;">Chưa có dữ liệu</td></tr>
+        {% endif %}
+      </table>
+    </td>
+  </tr>
+</table>
+
+<!-- ═══════════ TRANG 3+: CHI TIẾT TỪ KHÓA ═══════════ -->
+<div class="page-break"></div>
+<div class="section-header">
+  <span class="section-icon">🔍</span>
+  <span class="section-title">Chi Tiết Từ Khóa ({{ keywords | length }} từ khóa)</span>
+</div>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width:4%;">#</th>
+      <th style="width:28%;">Từ Khóa</th>
+      <th class="text-center" style="width:8%;">Hạng</th>
+      <th class="text-right" style="width:10%;">Volume</th>
+      <th class="text-center" style="width:7%;">KD</th>
+      <th class="text-right" style="width:9%;">CPC</th>
+      <th class="text-right" style="width:9%;">Click</th>
+      <th class="text-right" style="width:8%;">CTR</th>
+      <th class="text-center" style="width:8%;">Source</th>
+      <th class="text-center" style="width:7%;">Trend</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for kw in keywords %}
+    <tr class="{{ 'even' if loop.index is divisibleby 2 else '' }}">
+      <td style="color:#9ca3af;">{{ loop.index }}</td>
+      <td class="kw-text">{{ kw.keyword }}</td>
+      <td class="text-center">
+        {% if kw.position and kw.position <= 3 %}
+        <span class="rank-top3">{{ kw.position }}</span>
+        {% elif kw.position and kw.position <= 10 %}
+        <span class="rank-top10">{{ kw.position }}</span>
+        {% elif kw.position %}
+        <span class="rank-low">{{ kw.position }}</span>
+        {% else %}
+        <span style="color:#d1d5db;">—</span>
+        {% endif %}
+      </td>
+      <td class="text-right">{{ kw.volume | format_number if kw.volume else '—' }}</td>
+      <td class="text-center">
+        {% if kw.kd is not none %}
+          {% if kw.kd >= 70 %}
+          <span class="kd-hard">{{ kw.kd }}</span>
+          {% elif kw.kd >= 40 %}
+          <span class="kd-medium">{{ kw.kd }}</span>
+          {% else %}
+          <span class="kd-easy">{{ kw.kd }}</span>
+          {% endif %}
+        {% else %}
+        —
+        {% endif %}
+      </td>
+      <td class="text-right">{{ kw.cpc | format_cpc }}</td>
+      <td class="text-right">{{ kw.clicks | format_number if kw.clicks else '0' }}</td>
+      <td class="text-right">{{ kw.ctr | format_pct }}%</td>
+      <td class="text-center">
+        {% if kw.data_source == 'dataforseo' %}
+        <span class="badge-live">LIVE</span>
+        {% else %}
+        <span class="badge-ai">AI</span>
+        {% endif %}
+      </td>
+      <td class="text-center">
+        {% if kw.trend == 'up' %}
+        <span style="color:#10b981;font-weight:bold;">▲</span>
+        {% elif kw.trend == 'down' %}
+        <span style="color:#ef4444;font-weight:bold;">▼</span>
+        {% else %}
+        <span style="color:#9ca3af;">→</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- ═══════════ TRANG CUỐI: KHUYẾN NGHỊ AI ═══════════ -->
+<div class="page-break"></div>
+<div class="section-header">
+  <span class="section-icon">🤖</span>
+  <span class="section-title">Khuyến Nghị AI (Gemini Analysis)</span>
+</div>
+
+{% if ai_recommendations %}
+{% for rec in ai_recommendations %}
+<div class="ai-card">
+  <div class="ai-card-header">
+    {% if rec.category == 'optimize' %}🎯{% elif rec.category == 'opportunity' %}💡{% elif rec.category == 'risk' %}⚠️{% else %}📋{% endif %}
+    {{ rec.title }}
+  </div>
+  <ul class="ai-list">
+    {% for item in rec['items'] %}
+    <li class="{{ 'priority-critical' if item.priority == 'critical' else 'priority-high' if item.priority == 'high' else 'priority-medium' }}">
+      <b>{{ item.keyword }}</b> — {{ item.action }}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% else %}
+<div class="ai-card">
+  <div class="ai-card-header">📋 Khuyến nghị chung</div>
+  <ul class="ai-list">
+    <li>Tiếp tục theo dõi các từ khóa đang trong Top 10 để duy trì vị trí.</li>
+    <li>Tối ưu nội dung cho các từ khóa có Volume cao nhưng CTR thấp.</li>
+    <li>Xem xét tạo nội dung mới cho các từ khóa có KD thấp và Volume trung bình.</li>
+    <li>Kiểm tra và cải thiện các trang có Bounce Rate cao.</li>
+    <li>Cập nhật nội dung cũ cho các từ khóa đang giảm hạng.</li>
+  </ul>
+</div>
+{% endif %}
+
+<div class="report-footer">
+  Báo cáo được tạo tự động bởi <b>GenSeo AI</b> vào {{ generated_at }}.<br>
+  Dữ liệu từ khóa sử dụng DataForSEO API và Google Search Console. Khuyến nghị AI do Gemini phân tích.
+</div>
+
+<!-- Page Footer -->
+<div id="page-footer" style="text-align:center;font-size:7px;color:#9ca3af;">
+  GenSeo AI — Báo Cáo Phân Tích Từ Khóa SEO
+</div>
+
+</body>
+</html>

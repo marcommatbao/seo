@@ -1,0 +1,133 @@
+/* ═══════════════════════════════════════
+   GenerateArticleButton — Toolbar.module.css
+   ═══════════════════════════════════════ */
+
+.generateWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+/* ── Main button ─────────────────────── */
+.generateBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+
+  /* Default idle state — gradient */
+  background: linear-gradient(135deg, #4f98a3, #10b981);
+  color: white;
+  box-shadow:
+    0 4px 16px rgba(79, 152, 163, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.generateBtn:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 20px rgba(79, 152, 163, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.generateBtn:active {
+  transform: translateY(0);
+}
+
+/* Active (writing/generating) */
+.generateBtnActive {
+  background: linear-gradient(135deg, #1a3a3c, #0f2b2d);
+  color: #4f98a3;
+  border: 1px solid #4f98a344;
+  box-shadow: 0 0 0 2px rgba(79, 152, 163, 0.15);
+  animation: gentlePulse 2s ease-in-out infinite;
+}
+
+.generateBtnActive:hover {
+  background: linear-gradient(135deg, #2a1a1c, #1f0f0f);
+  color: #e05c6e;
+  border-color: #e05c6e44;
+}
+
+/* Done */
+.generateBtnDone {
+  background: linear-gradient(135deg, #0a2a1a, #0f2b1d);
+  color: #10b981;
+  border: 1px solid #10b98133;
+}
+
+/* Error */
+.generateBtnError {
+  background: linear-gradient(135deg, #2a1a1c, #1f0f0f);
+  color: #e05c6e;
+  border: 1px solid #e05c6e33;
+}
+
+/* ── Progress bar ────────────────────── */
+.generateProgress {
+  height: 3px;
+  background: #1a1d21;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.generateProgressFill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease-out;
+  position: relative;
+}
+
+.generateProgressFill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    transparent 100%
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+/* ── Error message ───────────────────── */
+.generateError {
+  font-size: 11px;
+  color: #e05c6e;
+  margin: 0;
+  padding: 4px 8px;
+  background: #e05c6e11;
+  border-radius: 6px;
+  line-height: 1.4;
+}
+
+/* ── Animations ──────────────────────── */
+@keyframes gentlePulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.85; }
+}
+
+@keyframes shimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}

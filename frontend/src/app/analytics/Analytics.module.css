@@ -1,0 +1,466 @@
+.root {
+  --bg:          #0f0f0f;
+  --surface:     #161616;
+  --surface-2:   #1c1c1c;
+  --surface-3:   #222;
+  --border:      #2a2a2a;
+  --text:        #e2e2e2;
+  --text-muted:  #888;
+  --text-faint:  #444;
+  --accent:      #4f98a3;
+  --success:     #10b981;
+  --error:       #e05c6e;
+  --warning:     #fb923c;
+  --radius:      8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --transition:  180ms cubic-bezier(0.16,1,0.3,1);
+  --font:        'Inter','Segoe UI',sans-serif;
+  --shadow:      0 4px 24px #00000044;
+
+  font-family:  var(--font);
+  background:   var(--bg);
+  color:        var(--text);
+  min-height:   100vh;
+  padding:      24px;
+  max-width:    1400px;
+  margin:       0 auto;
+}
+
+/* ── Header ───────────────────────── */
+.header {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  flex-wrap:       wrap;
+  gap:             16px;
+  margin-bottom:   24px;
+}
+.pageTitle {
+  font-size:   22px;
+  font-weight: 800;
+  margin:      0 0 4px;
+}
+.pageSubtitle {
+  font-size: 13px;
+  color:     var(--text-muted);
+  margin:    0;
+}
+.headerFilters {
+  display:     flex;
+  align-items: center;
+  gap:         8px;
+  flex-wrap:   wrap;
+}
+.filterSelect,
+.filterInput {
+  padding:       7px 10px;
+  background:    var(--surface-2);
+  border:        1px solid var(--border);
+  border-radius: var(--radius);
+  color:         var(--text);
+  font-size:     12px;
+  font-family:   var(--font);
+  color-scheme:  dark;
+  transition:    border-color var(--transition);
+}
+.filterSelect:focus,
+.filterInput:focus {
+  outline:      none;
+  border-color: var(--accent);
+}
+.dateSep {
+  color:     var(--text-faint);
+  font-size: 12px;
+}
+.refreshBtn {
+  width:         34px;
+  height:        34px;
+  background:    var(--surface-2);
+  border:        1px solid var(--border);
+  border-radius: var(--radius);
+  color:         var(--text-muted);
+  font-size:     14px;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+}
+.refreshBtn:hover { border-color: var(--accent); }
+
+/* ── KPI Row ──────────────────────── */
+.kpiRow {
+  display:               grid;
+  grid-template-columns: repeat(
+    auto-fill, minmax(170px, 1fr)
+  );
+  gap:                   12px;
+  margin-bottom:         20px;
+}
+.kpiCard {
+  background:    var(--surface);
+  border:        1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding:       16px;
+  position:      relative;
+  overflow:      hidden;
+  transition:    border-color var(--transition);
+}
+.kpiCard::before {
+  content:    "";
+  position:   absolute;
+  top:        0; left: 0; right: 0;
+  height:     2px;
+  background: var(--kpi-color, var(--accent));
+}
+.kpiCard:hover {
+  border-color: var(--kpi-color, var(--accent));
+}
+.kpiTop {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  margin-bottom:   10px;
+}
+.kpiIcon  { font-size: 18px; }
+.kpiTrend {
+  font-size:  13px;
+  font-weight:700;
+}
+.kpiTrend[data-trend="up"]      { color: var(--success); }
+.kpiTrend[data-trend="down"]    { color: var(--error);   }
+.kpiTrend[data-trend="neutral"] { color: var(--text-faint); }
+
+.kpiValue {
+  font-size:   26px;
+  font-weight: 800;
+  margin:      0 0 4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.kpiLabel {
+  font-size: 11px;
+  color:     var(--text-muted);
+  margin:    0 0 2px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+}
+.kpiSub {
+  font-size: 11px;
+  color:     var(--text-faint);
+  margin:    0;
+}
+
+/* ── Charts ───────────────────────── */
+.chartsRow {
+  display:               grid;
+  grid-template-columns: 1fr 340px;
+  gap:                   12px;
+  margin-bottom:         16px;
+}
+@media (max-width: 900px) {
+  .chartsRow {
+    grid-template-columns: 1fr;
+  }
+}
+.chartCard,
+.chartCardSm {
+  background:    var(--surface);
+  border:        1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding:       16px 20px;
+}
+.chartTitle {
+  font-size:   13px;
+  font-weight: 700;
+  color:       var(--text-muted);
+  margin:      0 0 14px;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+}
+
+/* ── Funnel bars ──────────────────── */
+.funnelWrap {
+  display:        flex;
+  flex-direction: column;
+  gap:            14px;
+  padding:        4px 0;
+}
+.funnelRow {
+  display:     flex;
+  align-items: center;
+  gap:         10px;
+}
+.funnelMeta {
+  display:    flex;
+  align-items:center;
+  gap:        8px;
+  width:      120px;
+  flex-shrink:0;
+}
+.funnelLabel {
+  font-size:  12px;
+  color:      var(--text-muted);
+  font-weight:600;
+}
+.funnelCount {
+  font-size:   13px;
+  font-weight: 800;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.funnelTrack {
+  flex:          1;
+  height:        8px;
+  background:    var(--surface-3);
+  border-radius: 999px;
+  overflow:      hidden;
+}
+.funnelFill {
+  height:        100%;
+  border-radius: 999px;
+  transition:    width 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.funnelPct {
+  font-size:  11px;
+  color:      var(--text-faint);
+  width:      32px;
+  text-align: right;
+  flex-shrink:0;
+}
+
+/* ── Assignee table ───────────────── */
+.assigneeTable {
+  display:        flex;
+  flex-direction: column;
+  gap:            8px;
+}
+.assigneeHeader {
+  display:               grid;
+  grid-template-columns: 1fr 70px 70px 80px 1fr;
+  padding:               6px 0;
+  border-bottom:         1px solid var(--border);
+  font-size:             11px;
+  color:                 var(--text-faint);
+  font-weight:           700;
+  text-transform:        uppercase;
+  letter-spacing:        0.05em;
+}
+.assigneeRow {
+  display:               grid;
+  grid-template-columns: 1fr 70px 70px 80px 1fr;
+  align-items:           center;
+  padding:               10px 0;
+  border-bottom:         1px solid var(--border);
+}
+.assigneeRow:last-child {
+  border-bottom: none;
+}
+.assigneeUser {
+  display:     flex;
+  align-items: center;
+  gap:         10px;
+}
+.assigneeAvatar {
+  width:         32px;
+  height:        32px;
+  border-radius: 50%;
+  display:       flex;
+  align-items:   center;
+  justify-content:center;
+  font-size:     11px;
+  font-weight:   800;
+  color:         #fff;
+  flex-shrink:   0;
+}
+.assigneeInfo {
+  display:        flex;
+  flex-direction: column;
+  gap:            2px;
+}
+.assigneeName {
+  font-size:   12px;
+  font-weight: 600;
+  color:       var(--text);
+}
+.assigneeTotal {
+  font-size: 11px;
+  color:     var(--text-faint);
+}
+.assigneePub {
+  font-size:   14px;
+  font-weight: 700;
+  color:       var(--success);
+  text-align:  center;
+  font-variant-numeric: tabular-nums;
+}
+.assigneeOverdue {
+  font-size:  12px;
+  font-weight:600;
+  text-align: center;
+}
+.assigneeWords {
+  font-size:  12px;
+  color:      var(--text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.assigneeBar {
+  display:     flex;
+  align-items: center;
+  gap:         8px;
+}
+.assigneeBarFill {
+  height:        6px;
+  border-radius: 999px;
+  flex:          1;
+  min-width:     4px;
+  transition:    width 0.5s ease;
+}
+.assigneeBarPct {
+  font-size:  11px;
+  color:      var(--text-faint);
+  width:      32px;
+  text-align: right;
+  flex-shrink:0;
+}
+
+/* ── Overdue section ──────────────── */
+.overdueSection {
+  background:    var(--surface);
+  border:        1px solid
+    color-mix(in oklch, var(--error) 40%, transparent);
+  border-radius: var(--radius-xl);
+  padding:       16px 20px;
+  margin-top:    4px;
+}
+.overdueTable {
+  display:        flex;
+  flex-direction: column;
+  gap:            0;
+}
+.overdueHead {
+  display:               grid;
+  grid-template-columns: 2fr 1fr 90px 60px 80px;
+  padding:               6px 0;
+  border-bottom:         1px solid var(--border);
+  font-size:             11px;
+  color:                 var(--text-faint);
+  font-weight:           700;
+  text-transform:        uppercase;
+  letter-spacing:        0.05em;
+}
+.overdueRow {
+  display:               grid;
+  grid-template-columns: 2fr 1fr 90px 60px 80px;
+  align-items:           center;
+  padding:               10px 0;
+  border-bottom:         1px solid var(--border);
+  gap:                   8px;
+}
+.overdueRow:last-child {
+  border-bottom: none;
+}
+.overdueTitle {
+  font-size:  13px;
+  font-weight:600;
+  color:      var(--text);
+  overflow:   hidden;
+  text-overflow: ellipsis;
+  white-space:nowrap;
+}
+.overdueKw {
+  font-size: 12px;
+  color:     var(--text-muted);
+  overflow:  hidden;
+  text-overflow: ellipsis;
+  white-space:nowrap;
+}
+.overdueDl {
+  font-size: 12px;
+  color:     var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.overdueDays {
+  font-size:  12px;
+  font-weight:700;
+  font-variant-numeric: tabular-nums;
+}
+.overdueEditBtn {
+  padding:       5px 10px;
+  background:    var(--surface-2);
+  border:        1px solid var(--border);
+  border-radius: var(--radius);
+  color:         var(--text-muted);
+  font-size:     11px;
+  font-weight:   600;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  white-space:   nowrap;
+}
+.overdueEditBtn:hover {
+  border-color: var(--accent);
+  color:        var(--accent);
+}
+
+/* ── Error ───────────────────────── */
+.errorMsg    { color: var(--error); font-size: 13px; }
+.errorBanner {
+  padding:       10px 16px;
+  background:    #e05c6e14;
+  border:        1px solid #e05c6e44;
+  border-radius: var(--radius);
+  font-size:     13px;
+  color:         var(--error);
+  margin-bottom: 16px;
+}
+.emptyChart {
+  font-size: 13px;
+  color:     var(--text-faint);
+  text-align:center;
+  padding:   24px 0;
+}
+
+/* ── Skeleton ────────────────────── */
+.skeleton {
+  display:               grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:                   12px;
+  margin-bottom:         20px;
+}
+.skeletonCard {
+  height:        100px;
+  background:    linear-gradient(
+    90deg,
+    var(--surface) 25%,
+    var(--surface-2) 50%,
+    var(--surface) 75%
+  );
+  background-size: 200% 100%;
+  animation:       shimmer 1.4s ease infinite;
+  border-radius:   var(--radius-xl);
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+/* ── Responsive ──────────────────── */
+@media (max-width: 640px) {
+  .root        { padding: 12px; }
+  .kpiRow      { grid-template-columns: 1fr 1fr; }
+  .overdueHead,
+  .overdueRow  {
+    grid-template-columns: 1fr 60px 60px;
+  }
+  .overdueKw,
+  .overdueDl   { display: none; }
+  .assigneeHeader,
+  .assigneeRow {
+    grid-template-columns: 1fr 50px 60px;
+  }
+  .assigneeOverdue,
+  .assigneeWords { display: none; }
+}
