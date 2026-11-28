@@ -1,0 +1,112 @@
+"""Offline cache observation adapter; no provider calls or inferred evidence."""
+import re
+from datetime import datetime, timezone
+from urllib.parse import urlsplit, urlunsplit
+
+FIELDS = ("has_ai_overview", "measurement_status", "error_reason", "observation_provenance",
+          "observed_at", "references_complete", "source_references", "real_call_verified")
+
+
+def safe_url(value):
+    if not isinstance(value, str) or len(value) > 2048 or any(ord(c) < 33 for c in value) or "\\" in value:
+        return None
+    try:
+        u = urlsplit(value)
+        if u.scheme not in ("https", "http") or not u.hostname or u.username or u.password:
+            return None
+        if u.port not in (None, 80 if u.scheme == "http" else 443):
+            return None
+        host = u.hostname.encode("idna").decode().lower()
+        # Query/fragment can contain credentials; retain bounded source URL paths only.
+        return urlunsplit((u.scheme, host, u.path, "", ""))
+    except (ValueError, UnicodeError):
+        return None
+
+
+def host(value):
+    url = safe_url(value if "://" in (value or "") else "https://" + (value or ""))
+    return urlsplit(url).hostname.removeprefix("www.") if url else None
+
+
+def observe(prompt, brand, domain, competitors, cache):
+    data = (cache or {}).get(prompt)
+    row = dict(prompt=prompt, platform="ai_overview", is_mentioned=None, is_cited=None,
+        has_ai_overview=None, measurement_status="unavailable", error_reason="missing_cache",
+        observation_provenance="dataforseo_serp_cache/v1", observed_at=None,
+        references_complete=None, source_references=None, real_call_verified=False,
+        citation_url=None, citation_position=None, snippet="", competitor_aio_domains=[])
+    if not isinstance(data, dict):
+        return row
+    if data.get("check_failed"):
+        reason = data.get("error_reason")
+        allowed = {"quota_exhausted", "rate_limited", "provider_task_failed", "provider_request_failed"}
+        safe_code = isinstance(reason, str) and re.fullmatch(r"provider_status_[0-9]{5}", reason)
+        row["error_reason"] = reason if isinstance(reason, str) and (reason in allowed or safe_code) else "provider_check_failed"
+        return row
+    if type(data.get("has_ai_overview")) is not bool:
+        row["error_reason"] = "invalid_cache"
+        return row
+    row.update(has_ai_overview=data["has_ai_overview"], measurement_status="observed",
+               error_reason=None, observed_at=datetime.now(timezone.utc), real_call_verified=True)
+    if not row["has_ai_overview"]:
+        row.update(is_mentioned=False, is_cited=False, source_references=[])
+        return row
+    refs = data.get("references")
+    complete = data.get("references_complete") is True and isinstance(refs, list) and len(refs) <= 100
+    safe_refs = []
+    positions = []
+    for source_position, ref in enumerate((refs if isinstance(refs, list) else [])[:100], 1):
+        url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
+        if url:
+            safe_refs.append({"url": url, "domain": urlsplit(url).hostname})
+            positions.append(source_position)
+        else:
+            complete = False
+    row.update(source_references=safe_refs, references_complete=True if complete else None)
+    target = host(domain)
+    for i, ref in enumerate(safe_refs):
+        if target and host(ref["url"]) == target:
+            row.update(is_cited=True, citation_url=ref["url"], citation_position=positions[i])
+            break
+    if row["is_cited"] is None and complete and target:
+        row["is_cited"] = False
+    text = data.get("aio_text")
+    if isinstance(text, str) and text.strip():
+        # Mention requires answer text, never a source URL or a generated snippet.
+        row["is_mentioned"] = bool(brand.strip() and re.search(
+            r"(?<!\w)" + re.escape(brand.strip()) + r"(?!\w)", text, re.I))
+    row["competitor_aio_domains"] = [host(c) for c in competitors if host(c) and any(host(r["url"]) == host(c) for r in safe_refs)]
+    return row
+
+
+def observation_fields(row):
+    get = row.get if isinstance(row, dict) else lambda key, default=None: getattr(row, key, default)
+    result = {key: get(key) for key in FIELDS}
+    result["measurement_status"] = result["measurement_status"] or "legacy_unknown"
+    result["real_call_verified"] = result["real_call_verified"] is True
+    return result
+
+
+def keyword_row(row):
+    get = row.get if isinstance(row, dict) else lambda key, default=None: getattr(row, key, default)
+    fields = observation_fields(row)
+    known = fields["measurement_status"] == "observed"
+    return dict(keyword=get("prompt"), search_volume=get("search_volume", 0) or 0,
+        is_mentioned=get("is_mentioned") if known else None,
+        is_cited=get("is_cited") if known else None, citation_position=get("citation_position"),
+        competitor_aio_domains=get("competitor_aio_domains") or [],
+        feature_denominator_eligible=known and fields["has_ai_overview"] is not None,
+        citation_denominator_eligible=known and get("is_cited") is not None, **fields)
+
+
+def metric_coverage(results):
+    """Signal-specific denominators; preserve legacy evidence without backfill."""
+    def eligible(row, field):
+        return (row.get('platform') != 'ai_overview' or row.get('measurement_status') == 'observed') and type(row.get(field)) is bool
+    valid = [r for r in results if eligible(r, 'is_cited') and (r.get('is_cited') is True or eligible(r, 'is_mentioned'))]
+    errors = sum(bool(r.get('error_reason')) and r.get('error_reason') not in ('missing_cache', 'invalid_cache') for r in results if r not in valid)
+    return valid, dict(valid_count=len(valid), error_count=errors,
+        missing_count=len(results)-len(valid)-errors,
+        feature_valid_count=sum(r.get('platform') == 'ai_overview' and r.get('measurement_status') == 'observed' and type(r.get('has_ai_overview')) is bool for r in results),
+        citation_valid_count=sum(eligible(r, 'is_cited') for r in results),
+        mention_valid_count=sum(eligible(r, 'is_mentioned') for r in results))

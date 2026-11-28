@@ -279,7 +279,7 @@ export default function ROIDashboardPage() {
  sparkData={dailyUsers} tooltip="Số người dùng duy nhất" />
  <StatCard label="Avg Time on Site" value={fmtTime(avgTime)} icon={<Clock size={14} />} color="violet"
  sub={"—"} sparkData={dailyAvgTime} tooltip="Thời gian trung bình mỗi phiên (phút:giây)" />
- <StatCard label="Pages / Session" value={pagesPerSession.toFixed(1)} icon={<FileStack size={14} />} color="indigo"
+ <StatCard label="Pages / Session" value={pagesPerSession == null ? "Chưa đo" : pagesPerSession.toFixed(1)} icon={<FileStack size={14} />} color="indigo"
  sub={"—"} sparkData={dailyPagesPerSession} tooltip="Số trang xem trung bình mỗi phiên" />
  </div>
 

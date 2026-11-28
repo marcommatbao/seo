@@ -1,11 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Globe, TrendingUp, TrendingDown, Quote, MessageSquare, Map, ChevronDown, ChevronUp,
-  Send, Loader2, AlertCircle, Target, Search, RefreshCw, BarChart3,
-  Eye, ExternalLink, Sparkles, Award, Brain, Star, Hash, LineChart as LineChartIcon,
-  PieChart as PieChartIcon, Smile, Wand2, X, Users, CheckCircle2, DollarSign, Megaphone, Calendar
+  Globe, TrendingUp, TrendingDown, Map, ChevronDown, ChevronUp,
+  Send, Loader2, AlertCircle, Target, Search, BarChart3,
+  Eye, ExternalLink, Sparkles, Award, Brain, Hash,
+  PieChart as PieChartIcon, Smile, Wand2, X, CheckCircle2, DollarSign, Megaphone, Calendar
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart,
@@ -16,7 +17,29 @@ import { useWorkspaceContextSync } from "@/hooks/useWorkspaceContextSync";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
 
+import { aioCounts, aioText, featureEligible, observationNote, signal, type GeoAioKeyword } from "@/lib/aio-observation";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+type GeoTopic = { topic_name: string; topic_name_vi?: string; visibility_score: number; your_mentions: number; competitor_mentions: number; ai_volume?: number; prompts_count?: number; topic_prompts?: string[]; intent_distribution?: Record<string, number> };
+type GeoOverview = { visibility_score?: number; total_mentions?: number; total_citations?: number; cited_pages_count?: number; distribution_by_llm?: Array<{ platform: string; mentions: number }>; topics?: GeoTopic[]; results?: GeoResult[]; total_prompts_scanned?: number; mentions_change_pct?: number; citations_change_pct?: number; ai_overview_citations?: number; sentiment_overall?: string; sentiment_score?: number; brand_attributes?: string[]; share_of_voice?: number; brand_name?: string; competitors_detected?: Array<{ name: string; mentions: number }>; enrichment_carried_forward?: boolean; enrichment_measured_at?: string | null; cited_pages_detail?: Array<{ url: string; count: number }>; error?: string };
+type GeoHistory = { mentions?: number; citations?: number; cited_pages?: number; date?: string; visibility_score?: number; total_mentions?: number; total_citations?: number; platforms?: Record<string, number> };
+
+type GeoResult = import("@/lib/aio-observation").Observation & {
+  platform: string; prompt: string; citation_position?: number | null;
+  citation_url?: string; snippet?: string; response_snippet?: string;
+  model?: string | null; checked_at?: string | null;
+  location_code?: number | null; language_code?: string | null;
+};
+type Contacts = { emails: string[]; phones: string[]; social_links: Record<string, string>; pages_checked?: number; error?: string };
+type AdKeyword = { keyword: string; competitor_domain: string; ad_position: number; search_volume?: number; cpc?: number; search_intent?: string; title?: string; description?: string; landing_url?: string };
+type AdsData = { total_ad_keywords: number; avg_cpc: number; total_estimated_spend: number; scan_timeline?: Array<{ date: string; keyword_count: number }>; keywords: AdKeyword[] };
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+const formatHistory = (rows: GeoHistory[]) => rows.map(item => ({
+  ...item, shortDate: item.date ? item.date.substring(5) : "",
+  openai: item.platforms?.openai || 0, gemini: item.platforms?.gemini || 0,
+  ai_overview: item.platforms?.ai_overview || 0, perplexity: item.platforms?.perplexity || 0,
+}));
+
 
 type Tab = "visibility" | "topics" | "analysis" | "ads";
 type Workspace = { id: number; name: string; site_url?: string };
@@ -90,10 +113,10 @@ export default function GEOMonitorPage() {
         })}
       </div>
 
-      <div className={activeTab === "visibility" ? "" : "hidden"}><VisibilityTab workspaceId={selectedWs} onScanComplete={() => setScanKey(k => k + 1)} /></div>
-      <div className={activeTab === "topics" ? "" : "hidden"}><TopicsTab workspaceId={selectedWs} scanKey={scanKey} /></div>
-      <div className={activeTab === "analysis" ? "" : "hidden"}><AnalysisTab workspaceId={selectedWs} /></div>
-      <div className={activeTab === "ads" ? "" : "hidden"}><AdsIntelligenceTab workspaceId={selectedWs} /></div>
+      <div className={activeTab === "visibility" ? "" : "hidden"}><VisibilityTab key={selectedWs} workspaceId={selectedWs} onScanComplete={() => setScanKey(k => k + 1)} /></div>
+      <div className={activeTab === "topics" ? "" : "hidden"}><TopicsTab key={`${selectedWs}:${scanKey}`} workspaceId={selectedWs} /></div>
+      <div className={activeTab === "analysis" ? "" : "hidden"}><AnalysisTab key={selectedWs} workspaceId={selectedWs} /></div>
+      <div className={activeTab === "ads" ? "" : "hidden"}><AdsIntelligenceTab key={selectedWs} workspaceId={selectedWs} /></div>
     </div>
   );
 }
@@ -104,9 +127,9 @@ export default function GEOMonitorPage() {
 // ══════════════════════════════════════════════════════════════════════
 
 function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; onScanComplete?: () => void }) {
-  const [data, setData] = useState<any>(null);
-  const [history, setHistory] = useState<any[]>([]);
-  const [aioKeywords, setAioKeywords] = useState<any[]>([]);
+  const [data, setData] = useState<GeoOverview | null>(null);
+  const [history, setHistory] = useState<ReturnType<typeof formatHistory>>([]);
+  const [aioKeywords, setAioKeywords] = useState<GeoAioKeyword[]>([]);
   const [loading, setLoading] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanForm, setScanForm] = useState({ brand_name: "", domain: "", industry: "", prompts: "", competitors: "" });
@@ -124,61 +147,41 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
       if (payload.prompts) setSuggestedPromptsModal(payload.prompts);
-    } catch (e: any) { setTabError(`Không gợi ý được prompt: ${e.message || e}`); }
+    } catch (e: unknown) { setTabError(`Không gợi ý được prompt: ${errorMessage(e, "Lỗi kết nối đến server")}`); }
     setSuggestingPrompts(false);
   };
 
-  // Fetch only history + aio-keywords (called after a fresh scan so we don't overwrite scan result)
+  // Refresh history after a scan without overwriting its overview or AIO results.
   const fetchHistory = useCallback(() => {
     fetch(`${API_BASE}/api/v1/geo/visibility/history?workspace_id=${workspaceId}&days=30`)
       .then(r => r.json())
       .then(d => {
-        const formatted = (Array.isArray(d) ? d : []).map((item: any) => ({
-          ...item,
-          shortDate: item.date ? item.date.substring(5) : "",
-          openai: item.platforms?.openai || 0,
-          gemini: item.platforms?.gemini || 0,
-          ai_overview: item.platforms?.ai_overview || 0,
-          perplexity: item.platforms?.perplexity || 0,
-        }));
-        setHistory(formatted);
+        setHistory(formatHistory(Array.isArray(d) ? d : []));
       })
       .catch(() => setHistory([]));
   }, [workspaceId]);
 
-  // Full refresh: fetch overview + history + aio-keywords (called on mount / workspace change)
-  const fetchOverview = useCallback(() => {
-    setLoading(true);
-    fetch(`${API_BASE}/api/v1/geo/visibility/overview?workspace_id=${workspaceId}`)
-      .then(r => r.json())
-      .then(d => {
-        if (!d.error) setData(d);
-      })
-      .catch(() => {});
-
-    fetch(`${API_BASE}/api/v1/geo/visibility/history?workspace_id=${workspaceId}&days=30`)
-      .then(r => r.json())
-      .then(d => {
-        const formatted = (Array.isArray(d) ? d : []).map((item: any) => ({
-          ...item,
-          shortDate: item.date ? item.date.substring(5) : "",
-          openai: item.platforms?.openai || 0,
-          gemini: item.platforms?.gemini || 0,
-          ai_overview: item.platforms?.ai_overview || 0,
-          perplexity: item.platforms?.perplexity || 0,
-        }));
-        setHistory(formatted);
-      })
-      .catch(() => setHistory([]));
-
-    fetch(`${API_BASE}/api/v1/geo/visibility/aio-keywords?workspace_id=${workspaceId}`)
-      .then(r => r.json())
-      .then(d => setAioKeywords(Array.isArray(d) ? d : []))
-      .catch(() => setAioKeywords([]))
-      .finally(() => setLoading(false));
+  // This instance is scoped to one workspace; abort reads when it unmounts.
+  useEffect(() => {
+    const controller = new AbortController();
+    const read = (path: string) => fetch(`${API_BASE}/api/v1/geo/visibility/${path}`, { signal: controller.signal }).then(r => r.json());
+    Promise.allSettled([
+      read(`overview?workspace_id=${workspaceId}`),
+      read(`history?workspace_id=${workspaceId}&days=30`),
+      read(`aio-keywords?workspace_id=${workspaceId}`),
+    ]).then(([overview, rows, keywords]) => {
+      if (controller.signal.aborted) return;
+      if (overview.status === "fulfilled" && !overview.value.error) setData(overview.value);
+      setHistory(formatHistory(rows.status === "fulfilled" && Array.isArray(rows.value) ? rows.value : []));
+      setAioKeywords(keywords.status === "fulfilled" && Array.isArray(keywords.value) ? keywords.value : []);
+      if ([overview, rows, keywords].some(result => result.status === "rejected")) {
+        setTabError("Lỗi kết nối đến server");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
   }, [workspaceId]);
-
-  useEffect(() => { fetchOverview(); }, [fetchOverview]);
 
   const [scanError, setScanError] = useState<string | null>(null);
 
@@ -209,8 +212,8 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
       if (result.aio_keywords) setAioKeywords(result.aio_keywords);
       fetchHistory();
       onScanComplete?.();  // Notify parent → re-sync TopicsTab
-    } catch (e: any) {
-      setScanError(e.message || "Lỗi kết nối đến server");
+    } catch (e: unknown) {
+      setScanError(errorMessage(e, "Lỗi kết nối đến server"));
     }
     setScanning(false);
   };
@@ -223,6 +226,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
   const cited_pages = data?.cited_pages_count || 0;
   const distribution = data?.distribution_by_llm || [];
   const results = data?.results || [];
+  const aioCoverage = aioCounts(aioKeywords);
 
   const scoreColor = score >= 70 ? "text-emerald-400" : score >= 40 ? "text-amber-400" : "text-red-400";
   const scoreBg = score >= 70 ? "stroke-emerald-500" : score >= 40 ? "stroke-amber-500" : "stroke-red-500";
@@ -379,7 +383,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-2xl font-bold text-blue-400">{mentions}</span>
-                        {data?.mentions_change_pct !== 0 && (
+                        {typeof data?.mentions_change_pct === "number" && data.mentions_change_pct !== 0 && (
                           <div className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${data.mentions_change_pct > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                             {data.mentions_change_pct > 0 ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
                             {data.mentions_change_pct > 0 ? '+' : ''}{data.mentions_change_pct}%
@@ -393,7 +397,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-2xl font-bold text-emerald-400">{citations}</span>
-                        {data?.citations_change_pct !== 0 && (
+                        {typeof data?.citations_change_pct === "number" && data.citations_change_pct !== 0 && (
                           <div className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${data.citations_change_pct > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                             {data.citations_change_pct > 0 ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
                             {data.citations_change_pct > 0 ? '+' : ''}{data.citations_change_pct}%
@@ -426,7 +430,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       </div>
                       <div className="text-2xl font-bold text-purple-400">{score.toFixed(1)}</div>
                     </div>
-                    {distribution.map((d: any) => {
+                    {distribution.map((d) => {
                       const cfg = llmColors[d.platform] || { bg: "bg-gray-500", text: "text-gray-400", label: d.platform };
                       return (
                         <div key={d.platform}>
@@ -571,7 +575,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                   <div className="flex items-center justify-between text-xs">
                     <span className="flex items-center gap-1.5 text-gray-300"><span className="w-2 h-2 rounded-full bg-cyan-500" /> {data.brand_name}</span>
                   </div>
-                  {(data.competitors_detected || []).slice(0, 3).map((comp: any, i: number) => (
+                  {(data.competitors_detected || []).slice(0, 3).map((comp, i) => (
                     <div key={i} className="flex items-center justify-between text-xs pl-3.5">
                       <span className="text-gray-500 truncate max-w-[80px]" title={comp.name}>{comp.name}</span>
                       <span className="text-gray-400">{comp.mentions}</span>
@@ -596,7 +600,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
             <h3 className="text-white font-bold text-sm flex items-center gap-2 mb-4"><ExternalLink size={14} className="text-amber-400" /> Top Cited Pages</h3>
             <div className="flex-1 overflow-y-auto pr-1 space-y-2">
               {(data.cited_pages_detail && data.cited_pages_detail.length > 0) ? (
-                data.cited_pages_detail.map((cp: any, i: number) => (
+                data.cited_pages_detail.map((cp, i) => (
                   <div key={i} className="flex items-center justify-between bg-[#111315] p-2 rounded border border-gray-800/60">
                     <span className="text-xs text-gray-300 truncate mr-3" title={cp.url}>{cp.url}</span>
                     <span className="text-xs font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">{cp.count}</span>
@@ -624,13 +628,12 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
               </h3>
               <p className="text-[10px] text-gray-500 leading-relaxed max-w-xl">
                 Kiểm tra từng prompt qua Google SERP để phát hiện AI Overview.
-                {aioKeywords.every(k => !k.has_ai_overview) && <span className="text-amber-500/80"> Prompts dài/branded thường không trigger Google AIO — thử thêm từ khóa ngắn như "hosting việt nam", "mua tên miền".</span>}
                 {aioKeywords.every(k => k.search_volume === 0) && <span className="text-gray-600"> Vol N/A: cần DataForSEO Keywords Data API.</span>}
               </p>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-lg font-bold text-amber-400">{aioKeywords.filter(k => k.has_ai_overview).length}<span className="text-gray-600 text-xs font-normal">/{aioKeywords.length}</span></div>
-              <div className="text-[10px] text-gray-500">có AIO</div>
+              <div className="text-lg font-bold text-amber-400">{aioCoverage.measured ? `${aioCoverage.present}/${aioCoverage.measured}` : aioText.unavailable}</div>
+              <div className="text-[10px] text-gray-500">có AIO / đã đo · {aioCoverage.unknown} chưa xác minh · {aioCoverage.error} lỗi</div>
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -647,30 +650,22 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                 </tr>
               </thead>
               <tbody>
-                {aioKeywords.map((kw: any, i: number) => {
-                  const isGap = kw.has_ai_overview && !kw.is_cited;
-                  const isWin = kw.has_ai_overview && kw.is_cited;
+                {aioKeywords.map((kw: GeoAioKeyword, i: number) => {
+                  const isGap = featureEligible(kw) && kw.has_ai_overview === true && kw.is_cited === false;
+                  const isWin = featureEligible(kw) && kw.has_ai_overview === true && kw.is_cited === true;
                   const compDomains: string[] = kw.competitor_aio_domains || [];
                   return (
                     <tr key={i} className={`border-b border-gray-800/50 hover:bg-gray-800/20 ${isGap ? "bg-amber-500/5" : ""}`}>
-                      <td className="p-3 text-white font-medium max-w-[240px] truncate" title={kw.keyword}>{kw.keyword}</td>
+                      <td className="p-3 text-white font-medium max-w-[240px]" title={kw.keyword}>{kw.keyword}<div className="text-[10px] text-gray-500">{observationNote(kw)}</div></td>
                       <td className="p-3 text-center">
-                        {kw.search_volume > 0
-                          ? <span className="text-cyan-400 font-bold">{kw.search_volume.toLocaleString()}</span>
+                        {(kw.search_volume ?? 0) > 0
+                          ? <span className="text-cyan-400 font-bold">{kw.search_volume?.toLocaleString()}</span>
                           : <span className="text-gray-600 text-[10px]">N/A</span>}
                       </td>
                       <td className="p-3 text-center">
-                        {kw.has_ai_overview
-                          ? <span className="text-emerald-400 font-bold text-base">✓</span>
-                          : <span className="text-gray-600">—</span>}
+                        {signal(kw, kw.has_ai_overview)}
                       </td>
-                      <td className="p-3 text-center">
-                        {kw.is_cited
-                          ? <span className="text-emerald-400 font-bold">✓</span>
-                          : kw.has_ai_overview
-                            ? <span className="text-red-400 font-bold">✗</span>
-                            : <span className="text-gray-600">—</span>}
-                      </td>
+                      <td className="p-3 text-center">{signal(kw, kw.is_cited)}</td>
                       <td className="p-3 text-center">
                         {kw.citation_position
                           ? <span className="text-white font-bold">#{kw.citation_position}</span>
@@ -697,7 +692,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                             <Award size={9} /> WIN
                           </span>
                         ) : (
-                          <span className="text-gray-600 text-[10px]">—</span>
+                          <span className="text-gray-600 text-[10px]">{kw.priority_score == null ? aioText.unknown : kw.priority_score}</span>
                         )}
                       </td>
                     </tr>
@@ -707,10 +702,9 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
             </table>
           </div>
           <div className="p-3 border-t border-gray-800/50 bg-[#141618] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[10px] text-gray-500">
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500/50" /> <strong className="text-amber-400">GAP ⚡</strong> = AIO có nhưng domain chưa được cite → ưu tiên cao nhất</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500/50" /> <strong className="text-amber-400">GAP ⚡</strong> = đã quan sát AIO và xác nhận domain không được trích dẫn</span>
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500/50" /> <strong className="text-emerald-400">WIN</strong> = đang được cite trong AIO</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500/50" /> <strong className="text-red-400">Đối thủ trong AIO</strong> = competitor đang được Google cite thay bạn</span>
-            <span className="ml-auto text-gray-600 italic">💡 Scan với từ khóa ngắn (VD: "hosting vietnam", "mua domain") để AIO dễ trigger hơn</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500/50" /> <strong className="text-red-400">Đối thủ trong AIO</strong> = đối thủ có trong nguồn trích dẫn đã ghi nhận</span>
           </div>
         </div>
       )}
@@ -724,7 +718,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
           {results.length === 0 ? (
             <div className="p-8 text-center text-gray-500 text-sm">
               <Eye size={32} className="mx-auto mb-3 text-gray-700" />
-              <p>Nhấn "Scan AI Visibility" để bắt đầu.</p>
+              <p>Nhấn &quot;Scan AI Visibility&quot; để bắt đầu.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -737,7 +731,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                   <th className="p-3 text-center">Position</th>
                   <th className="p-3 text-left">Snippet</th>
                 </tr></thead>
-                <tbody>{results.slice(0, 50).map((r: any, i: number) => {
+                <tbody>{results.slice(0, 50).map((r, i) => {
                   const cfg = llmColors[r.platform] || { bg: "bg-gray-500", text: "text-gray-400", label: r.platform };
                   return (
                     <tr key={i} className="border-b border-gray-800/50 hover:bg-gray-800/20">
@@ -745,10 +739,10 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       <td className="p-3 text-center">
                         <span className={`text-[9px] px-1.5 py-0.5 rounded ${r.platform === "openai" ? "bg-emerald-500/10 text-emerald-400" : r.platform === "gemini" ? "bg-blue-500/10 text-blue-400" : r.platform === "ai_overview" ? "bg-red-500/10 text-red-400" : "bg-purple-500/10 text-purple-400"}`}>
                           {cfg.label}
-                        </span>
+                        </span><div className="text-[10px] text-gray-500">{observationNote(r)}</div>
                       </td>
-                      <td className="p-3 text-center">{r.is_mentioned ? <span className="text-emerald-400 font-bold">✓</span> : <span className="text-gray-600">—</span>}</td>
-                      <td className="p-3 text-center">{r.is_cited ? <span className="text-emerald-400 font-bold">✓</span> : <span className="text-gray-600">—</span>}</td>
+                      <td className="p-3 text-center">{signal(r, r.is_mentioned)}</td>
+                      <td className="p-3 text-center">{signal(r, r.is_cited)}</td>
                       <td className="p-3 text-center">{r.citation_position ? <span className="text-white font-bold">#{r.citation_position}</span> : <span className="text-gray-600">—</span>}</td>
                       <td className="p-3 text-gray-500 max-w-[250px] truncate text-[10px]">
                         <div>{r.snippet || r.response_snippet || "—"}</div>
@@ -770,7 +764,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
         <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-12 text-center">
           <Globe size={48} className="mx-auto mb-4 text-gray-700" />
           <h3 className="text-white font-bold mb-2">Chưa có dữ liệu AI Visibility</h3>
-          <p className="text-sm text-gray-500 mb-1">Điền thông tin thương hiệu phía trên và nhấn "Scan AI Visibility" để bắt đầu theo dõi.</p>
+          <p className="text-sm text-gray-500 mb-1">Điền thông tin thương hiệu phía trên và nhấn &quot;Scan AI Visibility&quot; để bắt đầu theo dõi.</p>
           <p className="text-[10px] text-gray-600">Hệ thống sẽ gửi prompts đến OpenAI, Gemini, Perplexity và Google AI Overview để kiểm tra mức độ hiển thị.</p>
         </div>
       )}
@@ -784,7 +778,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
               <button onClick={() => setSuggestedPromptsModal(null)} className="text-gray-500 hover:text-white p-1 rounded-md transition-colors"><X size={18} /></button>
             </div>
             <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2">
-              <p className="text-xs text-gray-400 mb-4">Các prompts tiếng Việt người dùng hay hỏi liên quan đến "{scanForm.industry}" và "{scanForm.brand_name}":</p>
+              <p className="text-xs text-gray-400 mb-4">Các prompts tiếng Việt người dùng hay hỏi liên quan đến &quot;{scanForm.industry}&quot; và &quot;{scanForm.brand_name}&quot;:</p>
               {suggestedPromptsModal.map((p, i) => {
                 const isSelected = scanForm.prompts.includes(p);
                 return (
@@ -823,37 +817,40 @@ const llmIcons: Record<string, { icon: string; label: string }> = {
   perplexity: { icon: "⚡", label: "Perplexity" },
 };
 
-function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: number }) {
-  const [topics, setTopics] = useState<any[]>([]);
-  const [results, setResults] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+function TopicsTab({ workspaceId }: { workspaceId: number }) {
+  const [topics, setTopics] = useState<GeoTopic[]>([]);
+  const [results, setResults] = useState<GeoResult[]>([]);
+  const [loading, setLoading] = useState(true);
   const [expandedTopic, setExpandedTopic] = useState<string | null>(null);
   const [expandedPrompts, setExpandedPrompts] = useState<Set<number>>(new Set());
-  const [overview, setOverview] = useState<any>(null);
+  const [overview, setOverview] = useState<GeoOverview | null>(null);
 
   // ── Phase 3: Action states ──
   const [monitoredPrompts, setMonitoredPrompts] = useState<Set<string>>(new Set());
   const [monitorLoading, setMonitorLoading] = useState<string | null>(null);
   const [briefModal, setBriefModal] = useState<{ prompt: string; brief: string; loading: boolean } | null>(null);
-  const [contactsModal, setContactsModal] = useState<{ domain: string; data: any; loading: boolean } | null>(null);
+  const [contactsModal, setContactsModal] = useState<{ domain: string; data: Contacts | null; loading: boolean } | null>(null);
 
   useEffect(() => {
-    setLoading(true);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
     Promise.all([
-      fetch(`${API_BASE}/api/v1/geo/visibility/topics?workspace_id=${workspaceId}`).then(r => r.json()),
-      fetch(`${API_BASE}/api/v1/geo/visibility/overview?workspace_id=${workspaceId}`).then(r => r.json()),
-      fetch(`${API_BASE}/api/v1/geo/visibility/monitored-prompts?workspace_id=${workspaceId}`).then(r => r.json()),
+      fetch(`${API_BASE}/api/v1/geo/visibility/topics?workspace_id=${workspaceId}`, options).then(r => r.json()),
+      fetch(`${API_BASE}/api/v1/geo/visibility/overview?workspace_id=${workspaceId}`, options).then(r => r.json()),
+      fetch(`${API_BASE}/api/v1/geo/visibility/monitored-prompts?workspace_id=${workspaceId}`, options).then(r => r.json()),
     ])
       .then(([topicsData, overviewData, monitoredData]) => {
+        if (controller.signal.aborted) return;
         setTopics(Array.isArray(topicsData) ? topicsData : []);
         setOverview(overviewData);
         setResults(Array.isArray(overviewData?.results) ? overviewData.results : []);
-        const monSet = new Set<string>((Array.isArray(monitoredData) ? monitoredData : []).map((m: any) => m.prompt));
+        const monSet = new Set<string>((Array.isArray(monitoredData) ? monitoredData : []).map((m: { prompt: string }) => m.prompt));
         setMonitoredPrompts(monSet);
       })
-      .catch(() => { setTopics([]); setResults([]); })
-      .finally(() => setLoading(false));
-  }, [workspaceId, scanKey]);
+      .catch(() => { if (!controller.signal.aborted) { setTopics([]); setResults([]); } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [workspaceId]);
 
   // ── Action Handlers ──
   const handleToggleMonitor = async (prompt: string) => {
@@ -863,7 +860,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
       const data = await resp.json();
       setMonitoredPrompts(prev => {
         const next = new Set(prev);
-        data.is_monitored ? next.add(prompt) : next.delete(prompt);
+        if (data.is_monitored) next.add(prompt);
+        else next.delete(prompt);
         return next;
       });
     } catch { /* silent */ }
@@ -881,9 +879,9 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
     }
   };
 
-  const handleFindContacts = async (prompt: string, details: any[]) => {
+  const handleFindContacts = async (prompt: string, details: GeoResult[]) => {
     // Extract cited URLs from prompt details
-    const citedUrls = details.filter(d => d.citation_url).map(d => d.citation_url);
+    const citedUrls = details.flatMap(d => d.citation_url ? [d.citation_url] : []);
     const snippetUrls = details.flatMap(d => {
       const matches = (d.snippet || d.response_snippet || "").match(/https?:\/\/[^\s)\]"'<>]+/g) || [];
       return matches;
@@ -906,13 +904,14 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
   };
 
   // Group results by prompt (aggregate across platforms)
-  const getPromptsByTopic = (topic: any) => {
+  const getPromptsByTopic = (topic: GeoTopic) => {
     const uniquePrompts = [...new Set(results.map(r => r.prompt))];
 
     let matchedPrompts: string[];
     if (topic.topic_prompts && topic.topic_prompts.length > 0) {
       // Exact match using saved prompt list from backend
-      matchedPrompts = uniquePrompts.filter(p => topic.topic_prompts.includes(p));
+      const savedPrompts = topic.topic_prompts;
+      matchedPrompts = uniquePrompts.filter(p => savedPrompts.includes(p));
     } else if (topic.topic_name === "General Topics") {
       // Fallback: If it's the default topic and no specific prompts saved, match all
       matchedPrompts = uniquePrompts;
@@ -934,8 +933,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
       const isMentioned = promptResults.some(r => r.is_mentioned);
       const isCited = promptResults.some(r => r.is_cited);
       const bestSnippet = promptResults.find(r => r.snippet || r.response_snippet);
-      const brandCount = promptResults.filter(r => r.is_mentioned).length;
-      const sourceCount = promptResults.filter(r => r.is_cited).length;
+      const brandCount = promptResults.some(r => typeof r.is_mentioned === "boolean") ? promptResults.filter(r => r.is_mentioned === true).length : aioText.unknown;
+      const sourceCount = promptResults.some(r => typeof r.is_cited === "boolean") ? promptResults.filter(r => r.is_cited === true).length : aioText.unknown;
 
       return {
         prompt,
@@ -953,7 +952,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
   const togglePromptExpand = (idx: number) => {
     setExpandedPrompts(prev => {
       const n = new Set(prev);
-      n.has(idx) ? n.delete(idx) : n.add(idx);
+      if (n.has(idx)) n.delete(idx);
+      else n.add(idx);
       return n;
     });
   };
@@ -965,7 +965,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
       <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-12 text-center">
         <Hash size={48} className="mx-auto mb-4 text-gray-700" />
         <h3 className="text-white font-bold mb-2">Chưa có Topics</h3>
-        <p className="text-sm text-gray-500">Chạy "Scan AI Visibility" ở tab đầu tiên để tạo dữ liệu Topics.</p>
+        <p className="text-sm text-gray-500">Chạy &quot;Scan AI Visibility&quot; ở tab đầu tiên để tạo dữ liệu Topics.</p>
       </div>
     );
   }
@@ -994,8 +994,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
           <span className="text-[10px] text-gray-500 bg-gray-800/50 px-2 py-1 rounded">Quét lượng Coverage của Brand vs Top Competitors theo Topic</span>
         </div>
         <div className="overflow-x-auto pb-2">
-          {topics.length > 0 && overview?.results?.length > 0 ? (() => {
-             const comps = (overview?.competitors_detected || []).slice(0, 5).map((c: any) => c.name);
+          {topics.length > 0 && (overview?.results?.length ?? 0) > 0 ? (() => {
+             const comps = (overview?.competitors_detected || []).slice(0, 5).map((c) => c.name);
              const topTopics = topics.slice(0, 8);
              if (comps.length === 0) return <div className="text-sm text-gray-500 text-center py-4">Chưa phát hiện ra đối thủ chung nào.</div>
              return (
@@ -1008,8 +1008,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                    </tr>
                  </thead>
                  <tbody>
-                   {topTopics.map((t: any, i: number) => {
-                     const isGap = t.competitor_mentions > 0 && t.your_mentions === 0;
+                   {topTopics.map((t, i) => {
                      return (
                        <tr key={i} className="border-b border-gray-800/30 hover:bg-gray-800/10">
                          <td className="p-3 text-white truncate w-[220px] border-r border-gray-800/50 font-medium" title={t.topic_name}>{t.topic_name}</td>
@@ -1021,8 +1020,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                          {comps.map((c: string, j: number) => {
                            let compCount = 0;
                            const tPrompts = getPromptsByTopic(t);
-                           tPrompts.forEach((p: any) => {
-                             p.details.forEach((r: any) => {
+                           tPrompts.forEach((p) => {
+                             p.details.forEach((r) => {
                                const text = (r.snippet || r.response_snippet || "").toLowerCase();
                                if (text.includes(c.toLowerCase())) compCount++;
                              });
@@ -1061,7 +1060,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
         </div>
 
         {/* Topic Rows (Accordion) */}
-        {topics.map((t: any, i: number) => {
+        {topics.map((t, i) => {
           const intentDist = t.intent_distribution || {};
           const isExpanded = expandedTopic === t.topic_name;
           const topicPrompts = isExpanded ? getPromptsByTopic(t) : [];
@@ -1098,7 +1097,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                 </div>
                 <div className="col-span-1 text-center text-sm text-gray-400" title="Tổng lượt tìm thật (DataForSEO) của các prompt trong chủ đề">{t.ai_volume == null ? <span className="text-gray-600 text-xs">Chưa đo</span> : t.ai_volume.toLocaleString("vi-VN")}</div>
                 <div className="col-span-2 flex items-center justify-center gap-0.5 flex-wrap">
-                  {Object.entries(intentDist).map(([intent, pct]: any, j: number) => {
+                  {Object.entries(intentDist).map(([intent, pct], j) => {
                     const iColor = intent === "transactional" ? "bg-emerald-500" : intent === "commercial" ? "bg-cyan-500" : intent === "navigational" ? "bg-amber-500" : "bg-blue-500";
                     return <div key={j} className={`h-2.5 rounded-sm ${iColor}`} style={{ width: `${Math.max(pct * 50, 5)}px` }} title={`${intent}: ${(pct * 100).toFixed(0)}%`} />;
                   })}
@@ -1172,13 +1171,13 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                           <div className="col-span-1 text-center">
                             {p.isCited ? (
                               <div>
-                                <span className="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Mentioned</span>
+                                <span className="text-[9px] text-gray-400">{p.isMentioned ? "Có nhắc tên" : aioText.unknown}</span>
                                 <span className="block text-[8px] text-cyan-400 mt-0.5">Cited</span>
                               </div>
                             ) : p.isMentioned ? (
                               <span className="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">Mentioned</span>
                             ) : (
-                              <span className="text-[9px] text-gray-600">—</span>
+                              <span className="text-[9px] text-gray-600">{aioText.unknown}</span>
                             )}
                           </div>
                           {/* Brands count */}
@@ -1221,7 +1220,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                         {expandedPrompts.has(pi) && (
                           <div className="mx-4 mb-3 ml-10 bg-[#1A1D21] border border-gray-800 rounded-lg p-3">
                             <p className="text-[10px] text-gray-500 mb-2 font-semibold">Chi tiết theo từng Platform:</p>
-                            {p.details.map((d: any, di: number) => {
+                            {p.details.map((d, di) => {
                               const plColor = d.platform === "openai" ? "text-emerald-400 bg-emerald-500/10" : d.platform === "gemini" ? "text-blue-400 bg-blue-500/10" : d.platform === "ai_overview" ? "text-red-400 bg-red-500/10" : "text-purple-400 bg-purple-500/10";
                               return (
                                 <div key={di} className="flex gap-3 items-start mb-2 last:mb-0">
@@ -1229,8 +1228,8 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                                   <div className="flex-1">
                                     <p className="text-[10px] text-gray-400 leading-relaxed">{d.snippet || d.response_snippet || "Không có dữ liệu"}</p>
                                     <div className="flex gap-3 mt-1 text-[9px]">
-                                      <span>{d.is_mentioned ? <span className="text-emerald-400">✓ Mentioned</span> : <span className="text-gray-600">Not mentioned</span>}</span>
-                                      <span>{d.is_cited ? <span className="text-cyan-400">✓ Cited</span> : <span className="text-gray-600">Not cited</span>}</span>
+                                      <span>{signal(d, d.is_mentioned)}</span>
+                                      <span>{signal(d, d.is_cited)}</span>
                                       {d.citation_position && <span className="text-amber-400">Position #{d.citation_position}</span>}
                                     </div>
                                   </div>
@@ -1310,9 +1309,9 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                   {/* Emails */}
                   <div>
                     <h4 className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-2 flex items-center gap-1.5">📧 Email ({contactsModal.data?.emails?.length || 0})</h4>
-                    {(contactsModal.data?.emails?.length > 0) ? (
+                    {((contactsModal.data?.emails?.length ?? 0) > 0) ? (
                       <div className="space-y-1.5">
-                        {contactsModal.data.emails.map((email: string, i: number) => (
+                        {contactsModal.data?.emails.map((email: string, i: number) => (
                           <div key={i} className="flex items-center justify-between bg-[#111315] border border-gray-800 rounded-lg px-3 py-2">
                             <span className="text-sm text-cyan-400 font-mono">{email}</span>
                             <button onClick={() => navigator.clipboard.writeText(email)} className="text-[9px] text-gray-500 hover:text-white border border-gray-700 px-2 py-0.5 rounded">Copy</button>
@@ -1324,9 +1323,9 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                   {/* Phones */}
                   <div>
                     <h4 className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-2 flex items-center gap-1.5">📞 Điện thoại ({contactsModal.data?.phones?.length || 0})</h4>
-                    {(contactsModal.data?.phones?.length > 0) ? (
+                    {((contactsModal.data?.phones?.length ?? 0) > 0) ? (
                       <div className="space-y-1.5">
-                        {contactsModal.data.phones.map((phone: string, i: number) => (
+                        {contactsModal.data?.phones.map((phone: string, i: number) => (
                           <div key={i} className="flex items-center justify-between bg-[#111315] border border-gray-800 rounded-lg px-3 py-2">
                             <span className="text-sm text-emerald-400 font-mono">{phone}</span>
                             <button onClick={() => navigator.clipboard.writeText(phone)} className="text-[9px] text-gray-500 hover:text-white border border-gray-700 px-2 py-0.5 rounded">Copy</button>
@@ -1340,7 +1339,7 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
                     <h4 className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-2 flex items-center gap-1.5">🌐 Social ({Object.keys(contactsModal.data?.social_links || {}).length})</h4>
                     {Object.keys(contactsModal.data?.social_links || {}).length > 0 ? (
                       <div className="space-y-1.5">
-                        {Object.entries(contactsModal.data.social_links).map(([platform, url]: any) => (
+                        {Object.entries(contactsModal.data?.social_links || {}).map(([platform, url]) => (
                           <a key={platform} href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 bg-[#111315] border border-gray-800 rounded-lg px-3 py-2 hover:border-gray-600 transition-all">
                             <span className="text-xs text-gray-400 uppercase font-semibold w-16">{platform}</span>
                             <span className="text-xs text-blue-400 truncate">{url}</span>
@@ -1369,7 +1368,10 @@ function TopicsTab({ workspaceId, scanKey }: { workspaceId: number; scanKey?: nu
 // ══════════════════════════════════════════════════════════════════════
 
 interface GEOAuditResponse {
-  readiness_score: number;
+  status: "available" | "partial" | "unavailable";
+  source_status: "observed" | "unavailable";
+  advice_status: "available" | "unavailable";
+  readiness_score: number | null;
   url_details: { url: string; title: string; h1_count: number; schema_count: number; };
   checklist: { criteria: string; status: string; score: number; feedback: string; }[];
   action_plan: string[];
@@ -1377,6 +1379,7 @@ interface GEOAuditResponse {
 }
 
 function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1385,7 +1388,7 @@ function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
 
   const handleAudit = async () => {
     if (!url.trim()) return;
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setResult(null);
     try {
       const res = await fetch(`${API_BASE}/api/v1/geo/audit-readiness`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -1399,7 +1402,7 @@ function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
   };
 
   const handleAutoFix = async () => {
-    if (!result?.url_details?.url || !result.action_plan) return;
+    if (!result?.url_details?.url || result.advice_status !== "available" || !result.action_plan?.length) return;
     setIsFixing(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/geo/audit-to-content`, {
@@ -1414,9 +1417,9 @@ function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Chuyển tiếp thất bại");
-      window.location.href = `/content-engine?id=${data.article_id}`;
-    } catch (e: any) {
-      alert(`Lỗi: ${e.message}`);
+      router.push(`/content-engine?id=${data.article_id}`);
+    } catch (e) {
+      alert(`Lỗi: ${errorMessage(e, "Lỗi kết nối đến server")}`);
     } finally {
       setIsFixing(false);
     }
@@ -1452,7 +1455,15 @@ function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
         </div>
       )}
 
-      {result && !loading && !result.error && (
+      {result && !loading && (result.status !== "available" || result.advice_status !== "available" || result.readiness_score === null || result.error) && (
+        <div role="status" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-400 text-sm">
+          {result.source_status === "unavailable"
+            ? "Không thể thu thập trang. Chưa có điểm hoặc checklist tư vấn."
+            : "Đã thu thập trang nhưng tư vấn AI chưa khả dụng. Chưa có điểm hoặc checklist tư vấn."}
+        </div>
+      )}
+
+      {result && !loading && result.status === "available" && result.advice_status === "available" && !result.error && result.readiness_score !== null && (
         <div className="animate-fade-in grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
           {/* Overview Score Sidebar */}
           <div className="space-y-5">
@@ -1537,17 +1548,18 @@ function AnalysisTab({ workspaceId = 1 }: { workspaceId?: number }) {
 // ══════════════════════════════════════════════════════════════════════
 
 function AdsIntelligenceTab({ workspaceId }: { workspaceId: number }) {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<AdsData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [expandedAd, setExpandedAd] = useState<number | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    fetch(`${API_BASE}/api/v1/geo/visibility/ads-intelligence?workspace_id=${workspaceId}`)
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/v1/geo/visibility/ads-intelligence?workspace_id=${workspaceId}`, { signal: controller.signal })
       .then(r => r.json())
-      .then(d => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
+      .then(d => { if (!controller.signal.aborted) setData(d); })
+      .catch(() => { if (!controller.signal.aborted) setData(null); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [workspaceId]);
 
   if (loading) return <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="animate-pulse bg-gray-800 rounded-lg h-20 w-full" />)}</div>;
@@ -1619,7 +1631,7 @@ function AdsIntelligenceTab({ workspaceId }: { workspaceId: number }) {
               </tr>
             </thead>
             <tbody>
-              {data.keywords.map((kw: any, i: number) => (
+              {data.keywords.map((kw, i) => (
                 <React.Fragment key={i}>
                   <tr className="border-b border-gray-800/50 hover:bg-gray-800/20 cursor-pointer" onClick={() => setExpandedAd(expandedAd === i ? null : i)}>
                     <td className="p-3 text-white font-medium max-w-[200px] truncate" title={kw.keyword}>{kw.keyword}</td>
@@ -1628,8 +1640,8 @@ function AdsIntelligenceTab({ workspaceId }: { workspaceId: number }) {
                       <span className={`font-bold ${kw.ad_position <= 3 ? "text-amber-400" : "text-gray-400"}`}>#{kw.ad_position}</span>
                     </td>
                     <td className="p-3 text-center">
-                      {kw.search_volume > 0
-                        ? <span className="text-cyan-400 font-bold">{kw.search_volume.toLocaleString()}</span>
+                      {(kw.search_volume ?? 0) > 0
+                        ? <span className="text-cyan-400 font-bold">{kw.search_volume?.toLocaleString()}</span>
                         : <span className="text-gray-600">N/A</span>}
                     </td>
                     <td className="p-3 text-center">

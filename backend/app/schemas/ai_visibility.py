@@ -5,6 +5,7 @@ Pydantic schemas for AI Visibility endpoints.
 """
 
 from __future__ import annotations
+from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel
 
@@ -45,11 +46,19 @@ class TopicItem(BaseModel):
 class PromptResult(BaseModel):
     prompt: str
     platform: str
-    is_mentioned: bool = False
-    is_cited: bool = False
+    is_mentioned: Optional[bool] = None
+    is_cited: Optional[bool] = None
     citation_url: Optional[str] = None
     citation_position: Optional[int] = None
     response_snippet: Optional[str] = None
+    has_ai_overview: Optional[bool] = None
+    measurement_status: Optional[str] = None
+    error_reason: Optional[str] = None
+    observation_provenance: Optional[str] = None
+    observed_at: Optional[datetime] = None
+    references_complete: Optional[bool] = None
+    source_references: Optional[list[dict]] = None
+    real_call_verified: Optional[bool] = None
 
 class AIVisibilityOverview(BaseModel):
     workspace_id: int

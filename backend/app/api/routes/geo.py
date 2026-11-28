@@ -18,7 +18,7 @@ from app.models.database import get_db
 from app.middleware.auth_middleware import assert_workspace_access, get_current_active_user, require_workspace_access
 from app.utils.url_validator import safe_fetch
 from fastapi import Request
-from app.schemas.geo import GEOMonitorRequest, GEOMonitorResponse
+from app.schemas.geo import GEOMonitorRequest, GEOMonitorResponse, AuditReadinessResponse
 from app.services.geo_audit import audit_url_readiness, score_aio_signals_from_html
 from app.services.geo_monitor import analyze_geo
 from app.core.rate_limiter import limiter
@@ -49,19 +49,17 @@ async def geo_analyze(request: Request, payload: GEOMonitorRequest):
         logger.error("GEO analysis failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"GEO analysis thất bại: {str(exc)}")
 
-@router.post("/audit-readiness")
+@router.post("/audit-readiness", response_model=AuditReadinessResponse)
 async def audit_url_readiness_endpoint(request: AuditReadinessRequest):
     """Thực hiện GEO Readiness Audit (Phase 2)."""
     try:
         result = await audit_url_readiness(request.url)
-        if "error" in result:
-             raise HTTPException(status_code=400, detail=result["error"])
         return result
     except HTTPException:
         raise
     except Exception as exc:
-        logger.error("GEO audit failed: %s", exc, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Lỗi hệ thống: {str(exc)}")
+        logger.error("GEO audit failed")
+        raise HTTPException(status_code=500, detail="GEO audit unavailable")
 
 class AuditToContentRequest(BaseModel):
     workspace_id: int

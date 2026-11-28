@@ -7,8 +7,8 @@ Request / Response models for Module 2: GEO (Generative Engine Optimization) Mon
 from __future__ import annotations
 
 from enum import Enum
-from typing import Optional
-from pydantic import BaseModel, Field
+from typing import Optional, Literal, Annotated
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -128,3 +128,69 @@ class GEOMonitorResponse(BaseModel):
             "rewritten to eliminate. None only on the error/fallback path."
         ),
     )
+
+
+# Evidence is deterministic; provider advice never establishes page facts.
+
+
+class AuditContract(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class AuditFinding(AuditContract):
+    rule: Literal["title", "h1", "json_ld"]
+    rule_version: Literal["1"] = "1"
+    source_url: str
+    observed_status: Literal["present", "absent", "invalid", "unknown"]
+    evidence: str = Field(max_length=160)
+
+
+class AuditAdviceItem(AuditContract):
+    criteria: str = Field(max_length=120)
+    status: Literal["passed", "warning", "failed"]
+    score: int = Field(ge=0, le=100)
+    feedback: str = Field(max_length=1000)
+
+
+class LandingCheck(AuditFinding):
+    """Static HTML observations, never a score or rendered/HTTP assertion."""
+    rule: Literal["title", "h1", "description", "canonical", "internal_links",
+                  "cta_candidate", "structured_data_presence"]
+    observed_status: Literal["present", "absent", "candidate", "unknown"]
+    location: str = Field(max_length=100)
+
+
+class AuditAdvice(AuditContract):
+    readiness_score: int = Field(ge=0, le=100)
+    checklist: list[AuditAdviceItem] = Field(max_length=5)
+    action_plan: list[Annotated[str, Field(max_length=1000)]] = Field(max_length=10)
+
+    @model_validator(mode="after")
+    def reject_unsafe_advice(self):
+        import re
+        text = " ".join(self.action_plan + [i.criteria + i.feedback for i in self.checklist])
+        if re.search(r"[<>]|(?:api[_-]?key|password|secret|token)\s*[:=]", text, re.I):
+            raise ValueError("Unsafe advice text")
+        return self
+
+
+class AuditURLDetails(AuditContract):
+    url: str
+    title: str = ""
+    h1_count: int = 0
+    schema_count: int = 0
+
+
+class AuditReadinessResponse(AuditContract):
+    status: Literal["available", "partial", "unavailable"]
+    source_status: Literal["observed", "unavailable"]
+    advice_status: Literal["available", "unavailable"] = "unavailable"
+    platform_scope: Literal["unknown"] = "unknown"
+    score_kind: Literal["llm_advice_not_measurement"] = "llm_advice_not_measurement"
+    readiness_score: int | None = Field(default=None, ge=0, le=100)
+    checklist: list[AuditAdviceItem] = Field(default_factory=list)
+    action_plan: list[str] = Field(default_factory=list)
+    findings: list[AuditFinding] = Field(default_factory=list)
+    landing_checks: list[LandingCheck] = Field(default_factory=list, max_length=7)
+    url_details: AuditURLDetails
+    error: Literal["source_unavailable", "advice_unavailable"] | None = None

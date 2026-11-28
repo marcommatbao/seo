@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.database import get_db
 from app.schemas.ai_visibility import AIVisibilityScanRequest
+from app.schemas.aio_pilot import PilotPreview
 from app.services.ai_visibility_service import ai_visibility_service
 from app.models.auth import User
 from app.middleware.auth_middleware import (
@@ -20,6 +21,34 @@ import logging
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/geo/visibility", tags=["GEO - AI Visibility"])
+
+
+@router.get("/pilot/manifest", response_model=PilotPreview)
+def get_pilot_manifest(workspace_id: int = Depends(require_workspace_access)):
+    """Read-only proposed matbao.net cohort. No execution, storage or paid calls."""
+    if workspace_id <= 0:
+        raise HTTPException(status_code=422, detail="workspace_id must be positive")
+    from app.services.aio_pilot import preview
+    return preview(workspace_id)
+
+
+@router.get("/pilot/budget")
+def get_pilot_budget(
+    workspace_id: int = Depends(require_workspace_access),
+    db: Session = Depends(get_db),
+):
+    """Read current Vietnam calendar month; no lazy initialization or execution."""
+    if workspace_id <= 0:
+        raise HTTPException(status_code=422, detail="workspace_id must be positive")
+    from datetime import datetime, timezone
+    from app.services.aio_pilot_budget import month_at, read
+    month = month_at(datetime.now(timezone.utc))
+    budget = read(db, workspace_id, month)
+    return {"workspace_id": workspace_id, "month": month,
+            "timezone": "Asia/Ho_Chi_Minh", "currency": "USD",
+            "unit": "micro_usd", "budget": budget,
+            "status": "NOT_ACTIVATED", "paid_execution_available": False,
+            "legacy_scans_protected": False}
 
 
 @router.post("/scan")
@@ -147,22 +176,14 @@ async def get_aio_keywords(workspace_id: int = Depends(require_workspace_access)
         AIVisibilityResult.platform == "ai_overview",
     ).all()
 
-    rows = []
-    for r in aio_results:
-        vol = getattr(r, "search_volume", 0) or 0
-        # GAP opportunity: AIO exists but domain not yet cited → highest priority
-        priority_score = vol * (1.5 if r.is_mentioned else 0.3) * (0.6 if r.is_cited else 1.0)
-        rows.append({
-            "keyword": r.prompt,
-            "search_volume": vol,
-            "has_ai_overview": r.is_mentioned,
-            "is_cited": r.is_cited,
-            "citation_position": r.citation_position,
-            "priority_score": round(priority_score),
-            "competitor_aio_domains": getattr(r, "competitor_aio_domains", None) or [],
-        })
-
-    rows.sort(key=lambda x: (not x["has_ai_overview"], -x["priority_score"]))
+    from app.services.aio_integrity import keyword_row
+    rows = [keyword_row(r) for r in aio_results]
+    for row in rows:
+        present = row["has_ai_overview"]
+        row["priority_score"] = (round(row["search_volume"] * (1.5 if present else 0.3)
+            * (0.6 if row["is_cited"] else 1.0))
+            if present is not None and row["is_cited"] is not None else None)
+    rows.sort(key=lambda x: (x["has_ai_overview"] is not True, -(x["priority_score"] or 0)))
     return rows
 
 

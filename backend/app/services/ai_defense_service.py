@@ -631,14 +631,14 @@ CHỈ TRẢ VỀ JSON."""
                     "action": "Inject FAQPage schema via WordPress API",
                     "status": "suggestion",
                 })
-                opt.has_faq_schema = True
+                # Chỉ lưu đề xuất; không bật cờ đo lường và không tăng score
             elif fix_type == "definition_box":
                 fixes_applied.append({
                     "type": "definition_box",
                     "action": f"Add 'What is {opt.keyword}?' H2 with 50-word answer",
                     "status": "suggestion",
                 })
-                opt.has_definition_box = True
+                # Chỉ lưu đề xuất; không bật cờ đo lường và không tăng score
 
         opt.auto_fix_applied = False
         opt.fix_details = fixes_applied

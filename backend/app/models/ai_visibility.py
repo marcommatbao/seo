@@ -73,8 +73,8 @@ class AIVisibilityResult(Base):
     platform = Column(String(50), nullable=False)   # openai, gemini, perplexity, ai_overview
     
     # Results
-    is_mentioned = Column(Boolean, default=False)
-    is_cited = Column(Boolean, default=False)
+    is_mentioned = Column(Boolean, nullable=True)
+    is_cited = Column(Boolean, nullable=True)
     citation_url = Column(Text)                      # URL cited if any
     citation_position = Column(Integer)              # Position in references (1st, 2nd...)
     response_snippet = Column(Text)                  # Relevant snippet from AI response
@@ -86,7 +86,15 @@ class AIVisibilityResult(Base):
     checked_at = Column(DateTime)
     location_code = Column(Integer)
     language_code = Column(String(10))
-    real_call_verified = Column(Boolean)
+    # Nullable observations: old rows remain unknown; never backfill from citation.
+    has_ai_overview = Column(Boolean, nullable=True)
+    measurement_status = Column(String(32), nullable=True)
+    error_reason = Column(String(64), nullable=True)
+    observation_provenance = Column(String(64), nullable=True)
+    observed_at = Column(DateTime(timezone=True), nullable=True)
+    references_complete = Column(Boolean, nullable=True)
+    source_references = Column(JSON, nullable=True)
+    real_call_verified = Column(Boolean, nullable=True)
 
     # Topic
     topic_id = Column(Integer, ForeignKey("ai_visibility_topics.id"))

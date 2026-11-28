@@ -693,16 +693,21 @@ class DataForSEOService:
                 
                 for task in tasks:
                     kw = task.get("data", {}).get("keyword", "")
-                    if not kw or not task.get("result"):
+                    if not kw or task.get("status_code", 20000) != 20000 or not task.get("result"):
                         if kw:
                             # Task-level failure (rate limit / invalid task / no result):
                             # the check itself did NOT run — mark it so callers don't
                             # read this as a real "no AI Overview" measurement.
-                            results[kw] = {"has_ai_overview": False, "references": [], "serp_features": [], "check_failed": True}
+                            code = task.get("status_code")
+                            reason = f"provider_status_{code}" if type(code) is int and 10000 <= code <= 99999 else "provider_task_failed"
+                            results[kw] = {"has_ai_overview": False, "references": [], "serp_features": [], "check_failed": True, "error_reason": reason}
                         continue
                         
                     result = task["result"][0]
-                    items = result.get("items", []) or []
+                    if not isinstance(result.get("items"), list):
+                        results[kw] = {"check_failed": True, "error_reason": "provider_task_failed"}
+                        continue
+                    items = result["items"]
                     
                     has_ai_overview = False
                     aio_text_from_dfs = ""
@@ -767,13 +772,13 @@ class DataForSEOService:
                     }
 
             except Exception as e:
-                logger.error("check_serp_ai_overview error: %s", e)
+                logger.error("check_serp_ai_overview request failed")
                 for kw in chunk:
                     if kw not in results:
                         # Whole-chunk request failure (network error, 403, exhausted
                         # balance…): fail closed — flag it instead of silently
                         # reporting "no AI Overview" as if it had been measured.
-                        results[kw] = {"has_ai_overview": False, "references": [], "serp_features": [], "check_failed": True}
+                        results[kw] = {"has_ai_overview": False, "references": [], "serp_features": [], "check_failed": True, "error_reason": "provider_request_failed"}
 
         return results
 

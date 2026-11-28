@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.config import get_settings
+from app.services.aio_integrity import keyword_row, observation_fields
 
 logger = logging.getLogger(__name__)
 
@@ -500,7 +501,7 @@ class AIVisibilityService:
                     checked_at=_parse_checked_at(r.get("checked_at")),
                     location_code=r.get("location_code"),
                     language_code=r.get("language_code"),
-                    real_call_verified=r.get("real_call_verified"),
+                    **observation_fields(r),
                 )
                 db.add(result_entry)
 
@@ -559,6 +560,8 @@ class AIVisibilityService:
             "workspace_id": workspace_id,
             "brand_name": brand_name,
             "domain": domain,
+            "measurement_coverage": metrics["measurement_coverage"],
+            "scores_available": metrics["scores_available"],
             "visibility_score": metrics["visibility_score"],
             "geo_score": metrics.get("geo_score", 0.0),
             "total_mentions": metrics["total_mentions"],
@@ -579,17 +582,7 @@ class AIVisibilityService:
             "distribution_by_llm": metrics["distribution"],
             "topics": topics,
             "results": all_results,
-            "aio_keywords": [
-                {
-                    "keyword": r["prompt"],
-                    "search_volume": r.get("search_volume", 0),
-                    "has_ai_overview": r["is_mentioned"],
-                    "is_cited": r["is_cited"],
-                    "citation_position": r.get("citation_position"),
-                    "competitor_aio_domains": r.get("competitor_aio_domains") or [],
-                }
-                for r in all_results if r.get("platform") == "ai_overview"
-            ],
+            "aio_keywords": [keyword_row(r) for r in all_results if r.get("platform") == "ai_overview"],
             "total_prompts_scanned": len(prompts),
             "scan_date": datetime.now().isoformat(),
         }
@@ -639,15 +632,11 @@ class AIVisibilityService:
                 logger.warning(f"Provider error for '{prompt}': {r}")
                 continue
             if isinstance(r, dict) and r:
-                # Provenance stamp — every dict reaching here came back from a
-                # real, live per-provider API call in this function (never a
-                # simulated/guessed completion). Stamped centrally here, not in
-                # each _check_* function, so it can't be forgotten when a new
-                # provider is added later; downstream consumers (GEO Monitor,
-                # AI Defense) should surface/require this rather than construct
-                # their own "mentions" numbers from a raw completion.
+                # AIO unavailable rows are retained for truthful coverage reporting.
+                # A successful cache observation verifies provider evidence, not a
+                # new paid call here; provenance explicitly identifies the cache.
                 r.setdefault("checked_at", checked_at)
-                r["real_call_verified"] = True
+                r["real_call_verified"] = (r.get("measurement_status") == "observed") if r.get("platform") == "ai_overview" else not bool(r.get("error_reason") or r.get("check_failed"))
                 results.append(r)
 
         return results
@@ -762,71 +751,10 @@ class AIVisibilityService:
     # ── Google AI Overview (DataForSEO) ──────────────────────────────
 
     async def _check_google_aio(self, prompt: str, brand: str, domain: Optional[str], competitors: list[str] = [], aio_cache: dict = {}) -> Optional[dict]:
-        """Check brand visibility in Google AI Overview using pre-batched cache."""
-        try:
-            # Use pre-batched data (avoids N individual API calls)
-            serp_data = aio_cache.get(prompt)
-
-            if serp_data and serp_data.get("check_failed"):
-                # DataForSEO's AI-Overview check itself failed for this query (network
-                # error, rate limit, exhausted balance) — do NOT report this as a real
-                # "brand not mentioned" measurement (that was the 2026-08-19 Perplexity
-                # bug's exact failure mode, recurring here). Fail closed like the other
-                # provider checks in this file.
-                return None
-
-            if not serp_data or not serp_data.get("has_ai_overview"):
-                return {
-                    "prompt": prompt,
-                    "platform": "ai_overview",
-                    "model": "google_aio_dataforseo",
-                    "is_mentioned": False,
-                    "is_cited": False,
-                    "snippet": "No AI Overview detected for this query",
-                    "competitor_aio_domains": [],
-                }
-
-            refs = serp_data.get("references", [])
-            is_cited = False
-            citation_url = None
-            position = None
-
-            if domain:
-                norm_domain = domain.lower().replace("www.", "")
-                for i, ref in enumerate(refs):
-                    ref_d = (ref.get("domain", "") or "").lower().replace("www.", "")
-                    ref_u = ref.get("url", "")
-                    if norm_domain in ref_d or norm_domain in ref_u:
-                        is_cited = True
-                        citation_url = ref_u
-                        position = i + 1
-                        break
-
-            # Track which competitors also appear in AIO references
-            competitor_aio_domains = []
-            for comp in competitors:
-                comp_norm = comp.lower().replace("www.", "").replace("https://", "").replace("http://", "").rstrip("/")
-                for ref in refs:
-                    ref_d = (ref.get("domain", "") or "").lower().replace("www.", "")
-                    ref_u = ref.get("url", "")
-                    if comp_norm in ref_d or comp_norm in ref_u:
-                        competitor_aio_domains.append(comp_norm)
-                        break
-
-            return {
-                "prompt": prompt,
-                "platform": "ai_overview",
-                "model": "google_aio_dataforseo",
-                "is_mentioned": is_cited,  # In AIO, citation = mention
-                "is_cited": is_cited,
-                "citation_url": citation_url,
-                "citation_position": position,
-                "snippet": f"AI Overview with {len(refs)} references. Refs: {', '.join(r.get('domain','') for r in refs[:5])}",
-                "competitor_aio_domains": competitor_aio_domains,
-            }
-        except Exception as e:
-            logger.error(f"Google AIO check error: {e}")
-            return None
+        from app.services.aio_integrity import observe
+        row = observe(prompt, brand, domain, competitors, aio_cache)
+        row["model"] = "google_aio_dataforseo"
+        return row
 
     # ── Future: Perplexity Sonar ─────────────────────────────────────
 
@@ -1311,7 +1239,7 @@ CHỈ TRẢ VỀ JSON."""
                 comp_m = sum(count_competitor_mentions(topic_results, comp_names).values())
 
                 # Calculate topic visibility
-                total_checks = len(topic_prompts) * 4  # 4 platforms (OpenAI, Gemini, AIO, Perplexity)
+                total_checks = sum(type(r.get("is_mentioned")) is bool and (r.get("platform") != "ai_overview" or r.get("measurement_status") == "observed") for r in topic_results)
                 vis_score = round((your_m / max(total_checks, 1)) * 100, 1)
 
                 topics.append({
@@ -1342,7 +1270,7 @@ CHỈ TRẢ VỀ JSON."""
             default_topic = {
                 "topic_name": "General Topics",
                 "topic_name_vi": "Chung",
-                "visibility_score": round((your_m / max(len(prompts) * 3, 1)) * 100, 1),
+                "visibility_score": round((your_m / max(sum(type(r.get("is_mentioned")) is bool and (r.get("platform") != "ai_overview" or r.get("measurement_status") == "observed") for r in results), 1)) * 100, 1),
                 "your_mentions": your_m,
                 "competitor_mentions": comp_m,
                 "ai_volume": None,
@@ -1512,8 +1440,11 @@ CHỈ TRẢ VỀ JSON."""
     @staticmethod
     def _calculate_metrics(results: list[dict], prompts: list[str]) -> dict:
         """Calculate overall visibility metrics from results."""
-        total_mentions = sum(1 for r in results if r.get("is_mentioned"))
-        total_citations = sum(1 for r in results if r.get("is_cited"))
+        from app.services.aio_integrity import metric_coverage
+        raw_results = results
+        results, coverage = metric_coverage(raw_results)
+        total_mentions = sum(1 for r in raw_results if r.get("is_mentioned") is True and (r.get("platform") != "ai_overview" or r.get("measurement_status") == "observed"))
+        total_citations = sum(1 for r in raw_results if r.get("is_cited") is True and (r.get("platform") != "ai_overview" or r.get("measurement_status") == "observed"))
         cited_urls = set(r.get("citation_url") for r in results if r.get("is_cited") and r.get("citation_url"))
 
         # Distribution by LLM
@@ -1539,16 +1470,16 @@ CHỈ TRẢ VỀ JSON."""
             elif r.get("is_mentioned"):
                 total_points += 1
 
-        max_possible = len(prompts) * len(platforms) * 3 * 2  # 3 platforms × 3 points × 2 max multiplier
+        max_possible = len(results) * 3 * 2  # 3 platforms × 3 points × 2 max multiplier
         visibility_score = round(min(100, (total_points / max(max_possible, 1)) * 100), 1)
 
         # GEO Score — weighted multi-engine citation coverage (0-100).
         # Per engine: cited_ratio = citations / num_prompts (each engine scans
         # the same prompt set). Weighted + renormalized over engines that ran.
         from app.core.geo_engines import compute_geo_score
-        n_prompts = max(len(prompts), 1)
         cited_ratio_by_platform = {
-            p: data["citations"] / n_prompts for p, data in platforms.items()
+            p: sum(r.get("is_cited") is True and (p != "ai_overview" or r.get("measurement_status") == "observed") for r in raw_results if r.get("platform") == p) / max(sum(type(r.get("is_cited")) is bool and (p != "ai_overview" or r.get("measurement_status") == "observed") for r in raw_results if r.get("platform") == p), 1)
+            for p in {r.get("platform") for r in raw_results if type(r.get("is_cited")) is bool and (r.get("platform") != "ai_overview" or r.get("measurement_status") == "observed")}
         }
         geo_score = compute_geo_score(cited_ratio_by_platform)
 
@@ -1563,6 +1494,8 @@ CHỈ TRẢ VỀ JSON."""
             })
 
         return {
+            "measurement_coverage": coverage,
+            "scores_available": bool(results),
             "visibility_score": visibility_score,
             "geo_score": geo_score,
             "total_mentions": total_mentions,
@@ -1716,7 +1649,8 @@ CHỈ TRẢ VỀ JSON."""
                     "citation_url": r.citation_url,
                     "citation_position": r.citation_position,
                     "response_snippet": r.response_snippet,
-                    "search_volume": getattr(r, "search_volume", 0) or 0,
+                    **observation_fields(r),
+                    "search_volume": getattr(r, "search_volume", None),
                     "model": getattr(r, "model", None),
                     "checked_at": r.checked_at.isoformat() if r.checked_at else None,
                     "location_code": getattr(r, "location_code", None),
@@ -1724,16 +1658,7 @@ CHỈ TRẢ VỀ JSON."""
                     "real_call_verified": getattr(r, "real_call_verified", None),
                 } for r in results
             ],
-            "aio_keywords": [
-                {
-                    "keyword": r.prompt,
-                    "search_volume": getattr(r, "search_volume", 0) or 0,
-                    "has_ai_overview": r.is_mentioned,
-                    "is_cited": r.is_cited,
-                    "citation_position": r.citation_position,
-                }
-                for r in results if r.platform == "ai_overview"
-            ],
+            "aio_keywords": [keyword_row(r) for r in results if r.platform == "ai_overview"],
             "total_prompts_scanned": snapshot.total_prompts_scanned,
             "scan_date": snapshot.scan_date.isoformat() if snapshot.scan_date else None,
         }
