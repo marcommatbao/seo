@@ -1003,6 +1003,13 @@ app.include_router(content.router, prefix="/api/v1/content", tags=["Module 4: Co
 app.include_router(copilot_routes.router, prefix="/api/v1/copilot", tags=["Module 2B: AI Co-Pilot"], dependencies=_auth)
 app.include_router(keyword_routes.router, prefix="/api/v1/keyword", tags=["Module 5: Keyword Intelligence"], dependencies=_auth)
 app.include_router(workspace_routes.router, prefix="/api/v1/workspaces", tags=["Multi-site Workspace"], dependencies=_auth)
+
+from app.workspace_transfer.router import build_router as _transfer_router
+from app.middleware.auth_middleware import require_admin as _transfer_admin, require_mfa_if_admin as _transfer_mfa
+from app.models.database import get_db as _transfer_db
+from app.services.auth_service import SECRET_KEY as _transfer_signing_key
+app.include_router(_transfer_router(_transfer_db, _transfer_admin, _transfer_mfa, lambda: _transfer_signing_key),
+                   prefix="/api/v1/workspace-transfer", tags=["Workspace metadata transfer"], dependencies=_auth)
 app.include_router(calendar_routes.router, prefix="/api/v1/calendar", tags=["Module 6: Content Calendar"], dependencies=_auth)
 app.include_router(backlink_routes.router, prefix="/api/v1/backlinks", tags=["Module 7: Backlink Monitor"], dependencies=_auth)
 from app.backlink_catalog.router import create_router as _catalog_router

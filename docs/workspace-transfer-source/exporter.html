@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>GenSEO — công cụ xuất metadata cục bộ</title>
+<style>body{font:16px system-ui;max-width:850px;margin:2rem auto;padding:1rem}label{display:block;margin:1rem 0}button{padding:.7rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>Xuất metadata cục bộ</h1>
+<p>Công cụ cục bộ đáng tin cậy do bạn tải về và kiểm tra; không phải kiểm kê production. Không kết nối mạng, không lưu dữ liệu trình duyệt. Chỉ chọn response JSON workspace đã che bí mật. Không nhập cookie, token, headers, DB hoặc env.</p>
+<p>Trường ngoài danh sách cho phép bị bỏ ngay, không hiển thị. Nội dung metadata tự nhập vẫn có thể chứa bí mật: kiểm tra trước khi tải xuống. Không chuyển credentials, kết nối, lịch, flags hoặc counters.</p>
+<label>Response JSON cục bộ (tối đa 1 MiB)<input id="file" type="file" accept=".json,application/json"></label>
+<p id="status" role="status"></p><div id="rows"></div>
+<label>Nhãn nguồn tự nhập (1–100 ký tự)<input id="label" maxlength="100"></label>
+<button id="download" disabled>Tải metadata của các dòng đã chọn (tối đa 25)</button>
+<details><summary>Metadata của tập được chọn — kiểm tra trước khi xuất</summary><pre id="preview"></pre></details>
+<script>
+// Generated from frontend/src/lib/workspaceTransfer.ts; see regeneration commands in WORKSPACE-TRANSFER.md.
+const exports = {};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.fields = exports.transferText = exports.MAX_TRANSFER_BYTES = void 0;
+exports.validateRow = validateRow;
+exports.parseTransfer = parseTransfer;
+exports.parsePreview = parsePreview;
+exports.parseResult = parseResult;
+exports.boundedJSON = boundedJSON;
+exports.projectSource = projectSource;
+/** Transfer-specific contracts. Never pass dashboard/ORM responses to export. */
+exports.MAX_TRANSFER_BYTES = 131072;
+exports.transferText = {
+    title: "Chuyển cấu hình workspace",
+    notice: "Tệp chứa thông tin kinh doanh riêng tư. Chỉ chọn workspace cần chuyển; kiểm tra và xóa bí mật khỏi nội dung tự nhập trước khi xuất. Đây không phải công cụ phát hiện mọi bí mật. Không chuyển mật khẩu, kết nối Google hay lịch tự động.",
+    error: "Không thể chuyển workspace. Kiểm tra quyền quản trị, MFA, hạn mức và xem trước lại.",
+    success: "Đã nhập workspace ở trạng thái vô hiệu hóa. Nhập lại credentials, kết nối lại Google và kiểm tra trước khi kích hoạt.",
+};
+exports.fields = ["name", "site_url", "platform_type", "wp_api_url", "nextjs_api_url", "news_api_url", "public_url_pattern", "language", "timezone", "niche", "industry", "brand_colors", "site_color", "ga4_property_id", "ga4_measurement_id", "gsc_property", "monthly_target", "news_default_machuyenmuc", "news_default_servicetype"];
+function object(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function exact(v, keys) { if (Object.keys(v).some(k => !keys.includes(k)))
+    throw Error(exports.transferText.error); }
+function validateRow(v) {
+    if (!object(v))
+        throw Error(exports.transferText.error);
+    exact(v, exports.fields);
+    if (typeof v.name !== "string" || !v.name.trim() || v.name.length > 255 || typeof v.site_url !== "string")
+        throw Error(exports.transferText.error);
+    const lengths = { name: 255, site_url: 500, wp_api_url: 500, nextjs_api_url: 500, news_api_url: 500, public_url_pattern: 500, language: 10, timezone: 50, niche: 255, industry: 100, brand_colors: 255, site_color: 20, gsc_property: 500 };
+    for (const [k, value] of Object.entries(v)) {
+        if (value === null && !["name", "site_url", "platform_type", "language", "timezone", "site_color", "monthly_target"].includes(k))
+            continue;
+        if (["monthly_target", "news_default_machuyenmuc", "news_default_servicetype"].includes(k)) {
+            if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 10000)
+                throw Error(exports.transferText.error);
+        }
+        else if (typeof value !== "string" || value.length > (lengths[k] ?? 50))
+            throw Error(exports.transferText.error);
+    }
+    if (v.platform_type !== undefined && !["wordpress", "nextjs", "cms_headless", "matbao_news"].includes(String(v.platform_type)))
+        throw Error(exports.transferText.error);
+    if (v.timezone !== undefined)
+        new Intl.DateTimeFormat("vi", { timeZone: String(v.timezone) });
+    for (const k of ["site_url", "wp_api_url", "nextjs_api_url", "news_api_url", "public_url_pattern", "gsc_property"]) {
+        const value = v[k];
+        if (value == null)
+            continue;
+        if (k === "gsc_property" && /^sc-domain:[A-Za-z0-9.-]{1,253}$/.test(String(value)))
+            continue;
+        const text = String(value).trim();
+        if (/[\s\\]/.test(text))
+            throw Error(exports.transferText.error);
+        const u = new URL(text.includes("://") ? text : `https://${text}`);
+        if (!["https:", "http:"].includes(u.protocol) || u.username || u.password || u.hash)
+            throw Error(exports.transferText.error);
+        if (u.search && (k !== "site_url" || Array.from(u.searchParams).some(([key, val]) => !["lang", "page"].includes(key) || !/^[A-Za-z0-9_-]{1,16}$/.test(val))))
+            throw Error(exports.transferText.error);
+    }
+    for (const k of ["brand_colors", "site_color"])
+        if (v[k] != null && !/^#[0-9a-f]{6}(\s*,\s*#[0-9a-f]{6}){0,15}$/i.test(String(v[k])))
+            throw Error(exports.transferText.error);
+    if (v.ga4_property_id != null && !/^[0-9]{1,30}$/.test(String(v.ga4_property_id)))
+        throw Error(exports.transferText.error);
+    if (v.ga4_measurement_id != null && !/^G-[A-Z0-9]{1,30}$/.test(String(v.ga4_measurement_id)))
+        throw Error(exports.transferText.error);
+}
+function parseTransfer(text) {
+    if (new TextEncoder().encode(text).length > exports.MAX_TRANSFER_BYTES)
+        throw Error(exports.transferText.error);
+    const v = boundedJSON(text, exports.MAX_TRANSFER_BYTES);
+    if (!object(v))
+        throw Error(exports.transferText.error);
+    exact(v, ["format", "version", "source_label", "exported_at", "workspaces"]);
+    if (v.format !== "genseo-workspace-metadata" || v.version !== 1 || typeof v.source_label !== "string" || !v.source_label.length || v.source_label.length > 100 || typeof v.exported_at !== "string" || !Number.isFinite(Date.parse(v.exported_at)) || !Array.isArray(v.workspaces) || !v.workspaces.length || v.workspaces.length > 25)
+        throw Error(exports.transferText.error);
+    v.workspaces.forEach(validateRow);
+    return v;
+}
+function parsePreview(v) {
+    if (!object(v))
+        throw Error(exports.transferText.error);
+    exact(v, ["preview_token", "expires_at", "hash", "workspaces"]);
+    if (typeof v.preview_token !== "string" || v.preview_token.length > 200000 || typeof v.expires_at !== "number" || typeof v.hash !== "string" || !/^[a-f0-9]{64}$/.test(v.hash) || !Array.isArray(v.workspaces) || !v.workspaces.length || v.workspaces.length > 25)
+        throw Error(exports.transferText.error);
+    v.workspaces.forEach(validateRow);
+    return v;
+}
+function parseResult(v) {
+    if (!object(v) || !Array.isArray(v.created) || !v.created.length || v.created.length > 25)
+        throw Error(exports.transferText.error);
+    exact(v, ["created"]);
+    for (const r of v.created) {
+        if (!object(r))
+            throw Error(exports.transferText.error);
+        exact(r, ["id", "name", "site_url", "is_active"]);
+        if (!Number.isInteger(r.id) || Number(r.id) < 1 || r.is_active !== false)
+            throw Error(exports.transferText.error);
+        validateRow({ name: r.name, site_url: r.site_url });
+    }
+    return v;
+}
+/** Scan JSON structure and duplicate keys before JSON.parse; strings stay inert. */
+function boundedJSON(text, limit) {
+    if (new TextEncoder().encode(text).length > limit)
+        throw Error(exports.transferText.error);
+    const stack = [];
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"') {
+            const start = i++;
+            for (; i < text.length; i++) {
+                if (text[i] === "\\")
+                    i++;
+                else if (text[i] === '"')
+                    break;
+            }
+            const token = text.slice(start, i + 1);
+            let j = i + 1;
+            while (/\s/.test(text[j] ?? "") && j < text.length)
+                j++;
+            if (text[j] === ":") {
+                const key = JSON.parse(token);
+                const keys = stack[stack.length - 1];
+                if (!keys || keys.has(key))
+                    throw Error(exports.transferText.error);
+                keys.add(key);
+            }
+        }
+        else if (ch === "{" || ch === "[") {
+            stack.push(ch === "{" ? new Set() : null);
+            if (stack.length > 8)
+                throw Error(exports.transferText.error);
+        }
+        else if (ch === "}" || ch === "]")
+            stack.pop();
+    }
+    return JSON.parse(text);
+}
+function projectSource(text) {
+    const data = boundedJSON(text, 1048576);
+    // Existing GET /api/v1/workspaces/ returns WorkspaceDashboard, never items.
+    if (!object(data) || !Array.isArray(data.workspaces) || data.workspaces.length > 1000)
+        throw Error(exports.transferText.error);
+    return data.workspaces.map(raw => {
+        if (!object(raw))
+            throw Error(exports.transferText.error);
+        const row = {};
+        for (const key of exports.fields)
+            if (Object.hasOwn(raw, key))
+                row[key] = raw[key];
+        validateRow(row);
+        return row;
+    });
+}
+
+let rows=[]; let generation=0; const selected=new Set();
+const byId=id=>document.getElementById(id);
+function update(){ const subset=rows.filter((_,i)=>selected.has(i)); byId('preview').textContent=JSON.stringify(subset,null,2); byId('download').disabled=!subset.length || subset.length>25; }
+byId('file').addEventListener('change',async event=>{
+ const seq=++generation; rows=[]; selected.clear(); byId('rows').replaceChildren(); update(); byId('status').textContent='';
+ const file=event.target.files[0]; event.target.value='';
+ try {
+  if(!file || file.size>1048576) throw Error();
+  const projected=exports.projectSource(await file.text());
+  if(seq!==generation) return; rows=projected;
+  rows.forEach((row,i)=>{ const label=document.createElement('label'); const check=document.createElement('input'); check.type='checkbox'; check.addEventListener('change',()=>{if(check.checked) selected.add(i);else selected.delete(i);update();}); label.append(check,document.createTextNode(row.name+' — '+row.site_url)); byId('rows').append(label); });
+  byId('status').textContent='Chỉ metadata đã được chiếu; chọn rõ tập con cần chuyển.';
+ } catch { if(seq!==generation) return; rows=[]; byId('status').textContent='Tệp không hợp lệ hoặc vượt giới hạn. Không có dữ liệu được xuất.'; }
+});
+byId('download').addEventListener('click',()=>{
+ try {
+  const output={format:'genseo-workspace-metadata',version:1,source_label:byId('label').value.trim(),exported_at:new Date().toISOString(),workspaces:rows.filter((_,i)=>selected.has(i))};
+  const text=JSON.stringify(output,null,2); exports.parseTransfer(text);
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})); const a=document.createElement('a');a.href=url;a.download='workspace-metadata.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ } catch {byId('status').textContent='Kiểm tra nhãn, tập được chọn và giới hạn tệp 128 KiB.';}
+});
+</script></html>

@@ -1,5 +1,7 @@
 "use client";
 
+import WorkspaceTransfer from "@/components/workspaces/WorkspaceTransfer";
+
 import React, { useState, useEffect, useCallback } from "react";
 import {
  Building2,
@@ -237,6 +239,8 @@ export default function WorkspacesPage() {
  <Plus size={16} />Thêm Site
  </button>
  </div>
+
+ <WorkspaceTransfer workspaces={dashboard?.workspaces ?? []} onImported={fetchDashboard} />
 
  {/* Stats */}
  {dashboard && (
