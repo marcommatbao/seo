@@ -20,7 +20,11 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+# Source/archive modes may be private (0700/0600). Public assets must be readable
+# by the non-root runtime user without granting any write permissions.
+RUN find /app/public -type d -exec chmod 755 {} + \
+    && find /app/public -type f -exec chmod 644 {} +
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 USER nextjs
