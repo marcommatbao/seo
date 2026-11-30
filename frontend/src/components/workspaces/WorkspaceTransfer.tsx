@@ -6,12 +6,35 @@ import { MAX_TRANSFER_BYTES, parseTransfer, parsePreview, parseResult, transferR
 type Props = { workspaces: {id:number; name:string}[]; onImported:()=>void };
 export default function WorkspaceTransfer(props: Props) {
  const { user } = useAuth();
+ if (!user || !["admin", "superadmin"].includes(user.role)) return null;
+ return <TransferAccountSelector key={`${user.id}:${user.role}`} {...props} user={user} />;
+}
+function TransferAccountSelector({user, ...props}: Props & {user:User}) {
+ const isSuperadmin = user.role === "superadmin";
  const [locked, setLocked] = useState(false);
  const [account, setAccount] = useState("");
- if (!user || !["admin", "superadmin"].includes(user.role)) return null;
+ const [accounts, setAccounts] = useState<{id:number; name:string}[]>([]);
+ const [accountStatus, setAccountStatus] = useState("Đang tải tài khoản…");
+ useEffect(() => {
+  if (!isSuperadmin) return;
+  const controller = new AbortController();
+  void fetch("/api/v1/admin/accounts", {signal:controller.signal, cache:"no-store", credentials:"include"})
+   .then(async response => {
+    if (!response.ok) throw new Error();
+    const data: unknown = await response.json();
+    if (!data || typeof data !== "object" || !("accounts" in data) || !Array.isArray(data.accounts)) throw new Error();
+    const options: {id:number; name:string}[] = [];
+    for (const row of data.accounts) {
+     if (!row || typeof row !== "object" || !Number.isSafeInteger(row.id) || row.id < 1 || typeof row.name !== "string" || typeof row.status !== "string") throw new Error();
+     if (["active", "trial"].includes(row.status)) options.push({id:row.id,name:row.name});
+    }
+    if (!controller.signal.aborted) {setAccounts(options);setAccountStatus(options.length ? "Chọn tài khoản sẽ sở hữu workspace được nhập." : "Không có tài khoản đang hoạt động hoặc dùng thử.");}
+   }).catch(() => {if (!controller.signal.aborted) setAccountStatus("Không tải được tài khoản. Kiểm tra phiên đăng nhập/2FA tại Console khách rồi tải lại trang.");});
+  return () => controller.abort();
+ }, [isSuperadmin]);
  const identity = `${user.id}:${user.role}:${(user as User & {account_id?:number}).account_id}:${account}`;
  return <div>
-  {user.role === "superadmin" && <label className="block mb-2">ID tài khoản đích/nguồn <input className="bg-gray-800 p-2" disabled={locked} value={account} onChange={e=>setAccount(e.target.value)} inputMode="numeric" /></label>}
+  {user.role === "superadmin" && <div className="mb-3"><label className="block">Tài khoản sở hữu workspace <select className="bg-gray-800 p-2 ml-2" disabled={locked || !accounts.length} value={account} onChange={e=>setAccount(e.target.value)}><option value="">— Chọn tài khoản —</option>{accounts.map(row=><option key={row.id} value={String(row.id)}>{row.name} (ID: {row.id})</option>)}</select></label><p className="text-sm text-gray-400" role="status">{accountStatus}</p><a className="text-sm underline" href="/admin/accounts">Mở Console khách để đối chiếu tài khoản</a></div>}
   <TransferPanel key={identity} {...props} user={user} account={account} onLock={setLocked} />
  </div>;
 }
