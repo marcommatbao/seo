@@ -16,9 +16,12 @@ import CompetitorTab from "./components/CompetitorTab";
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
 
-type Tab = "dashboard" | "backlinks" | "prospects" | "outreach" | "broken_links" | "competitor" | "velocity";
+import CatalogTab from "@/components/backlink-catalog/CatalogTab";
+
+type Tab = "catalog" | "dashboard" | "backlinks" | "prospects" | "outreach" | "broken_links" | "competitor" | "velocity";
 
 const tab_cfg: Record<Tab, { label: string; icon: React.ReactNode; color: string }> = {
+ catalog: { label: "Catalog cơ hội", icon: <FileText size={14} />, color: "emerald" },
  dashboard: { label: "Dashboard", icon: <LayoutDashboard size={14} />, color: "blue" },
  backlinks: { label: "Backlinks", icon: <Link2 size={14} />, color: "emerald" },
  prospects: { label: "Link Prospects", icon: <Search size={14} />, color: "violet" },
@@ -142,7 +145,7 @@ export default function LinkBuildingPage() {
  const t = tab_cfg[key];
  const active = activeTab === key;
  return (
- <button key={key} onClick={() => setActiveTab(key)}
+ <button key={key} aria-pressed={active} onClick={() => setActiveTab(key)}
  className={`px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all whitespace-nowrap ${
  active
  ? `bg-${t.color}-500/15 text-${t.color}-400 border border-${t.color}-500/30 shadow-lg shadow-${t.color}-500/5`
@@ -160,6 +163,7 @@ export default function LinkBuildingPage() {
  </div>
 
  {/* ── TAB CONTENT ── */}
+ {activeTab === "catalog" && <CatalogTab workspaceId={workspaceId} />}
  <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out">
  {activeTab === "dashboard" && (
  <DashboardTab data={dashboard} loading={loading} onRefresh={fetchDashboard} workspaceId={workspaceId} />

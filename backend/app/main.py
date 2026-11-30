@@ -1005,6 +1005,10 @@ app.include_router(keyword_routes.router, prefix="/api/v1/keyword", tags=["Modul
 app.include_router(workspace_routes.router, prefix="/api/v1/workspaces", tags=["Multi-site Workspace"], dependencies=_auth)
 app.include_router(calendar_routes.router, prefix="/api/v1/calendar", tags=["Module 6: Content Calendar"], dependencies=_auth)
 app.include_router(backlink_routes.router, prefix="/api/v1/backlinks", tags=["Module 7: Backlink Monitor"], dependencies=_auth)
+from app.backlink_catalog.router import create_router as _catalog_router
+from app.middleware.auth_middleware import assert_workspace_access as _catalog_workspace_guard
+from app.models.database import get_db as _catalog_db
+app.include_router(_catalog_router(_catalog_db, get_current_user_or_api_key, _catalog_workspace_guard), tags=["Backlink Catalog"])
 app.include_router(rank_tracker_routes.router, prefix="/api/v1/rank-tracker", tags=["Module 8: SERP Rank Tracker"], dependencies=_auth)
 app.include_router(roi_routes.router, prefix="/api/v1/roi", tags=["Module 9: ROI Intelligence"], dependencies=_auth)
 app.include_router(local_seo_routes.router, prefix="/api/v1/local-seo", tags=["Module 10: Local SEO"], dependencies=_auth)
