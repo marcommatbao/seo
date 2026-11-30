@@ -2,15 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  // Allow long-running API calls. The AI Visibility / GEO scan fans out across
-  // 4 AI engines for up to ~15 prompts (the SerpAPI AIO pre-batch alone has a
-  // 90s budget), so 90s here cut slow scans mid-flight → "socket hang up" at
-  // the proxy. 300s gives a full scan room.
-  experimental: {
-    proxyTimeout: 300_000,
-  },
-
-  // Do not 308-redirect trailing-slash mismatches — lets the rewrite handle
+  // Do not 308-redirect trailing-slash mismatches — lets route handlers preserve
   // both /api/v1/foo and /api/v1/foo/ without bouncing through a redirect
   // that the backend would then re-redirect (FastAPI redirect_slashes) to
   // an internal URL the browser cannot reach.
@@ -20,27 +12,7 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
 
-  // ── 1. Cho phép gọi API backend ──────
-  // BACKEND_INTERNAL_URL: dùng cho server-side rewrite (vd http://api:8000 trong Docker)
-  // NEXT_PUBLIC_API_URL: dùng cho browser code — set = public domain để qua Next.js rewrite
-  // Two rewrite rules: preserve trailing slash when present so FastAPI
-  // routes declared as prefix+"/" (canonical: /api/v1/workspaces/) match
-  // without triggering a 307 redirect loop.
-  async rewrites() {
-    const backend =
-      process.env.BACKEND_INTERNAL_URL
-      || process.env.NEXT_PUBLIC_API_URL
-      || "http://localhost:8000";
-    // Proxy any /api/* to backend. Backend exposes both /api/v1/* (modules)
-    // and /api/content/* (legacy paths still used by ContentEngine / brief
-    // / quality-check). No src/app/api folder, so this pattern is safe.
-    return [
-      { source: "/api/:path*/", destination: `${backend}/api/:path*/` },
-      { source: "/api/:path*",  destination: `${backend}/api/:path*`  },
-      // Proxy media files — browser truy cập /media/... qua Next.js → backend nội bộ
-      { source: "/media/:path*", destination: `${backend}/media/:path*` },
-    ];
-  },
+  // API/media forwarding is handled at runtime by Node route handlers.
 
   // ── 2. Security headers ──────────────
   async headers() {
