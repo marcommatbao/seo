@@ -163,3 +163,14 @@ Lượt này chỉ đọc source có giới hạn và cập nhật plan; chưa x
 Đã bổ sung `evidence_contracts.py`/`evidence_parser.py` thuần offline trong `backend/app/backlink_catalog`, không nối route/persistence hoặc legacy lost/won. Kết quả chỉ `present_in_supplied_document` hoặc negative có điều kiện trong complete static document; luôn scope `supplied_html_unverified_origin`, không chứng minh live backlink/index. Test parser **65 pass**, regression catalog riêng tiến trình **110 pass**, py_compile và diff check pass. Chi tiết contract, giới hạn và bằng chứng: [BACKLINK-EVIDENCE-LOG.md](BACKLINK-EVIDENCE-LOG.md).
 
 **Chưa hoàn tất BL3**: secure fetch/SSRF/DNS pinning/robots/terms, jobs/idempotency, persistence evidence/loss policy, UI/report và fullapp/staging verification vẫn pending. Không tự động kiểm backlink, không network/provider/AI, DB/migration, server/deploy hoặc commit/push trong lát cắt này. Các đoạn “chỉ lập kế hoạch/chưa triển khai” phía trên mô tả lượt roadmap ban đầu; actual-status này chỉ cập nhật phần offline vừa thực hiện.
+
+### BL3 authenticated offline API slice — 2026-12-01
+
+Added bounded `POST /api/v1/backlink-catalog/{workspace_id}/evidence/analyze`
+using existing authenticated workspace/admin writer guards and JSON decoder;
+strict typed request/response, no DB dependency or observation persistence.
+Supplied-HTML results remain unverified, freshness/index unknown, never active
+or trusted lost evidence. Contract and current DoS limitations:
+[BACKLINK-EVIDENCE-API.md](BACKLINK-EVIDENCE-API.md). UI, trusted capture/network,
+jobs, persistence, full-app/staging verification and deployment remain pending;
+backend deploy needs main/operator action after the storage blocker is resolved.

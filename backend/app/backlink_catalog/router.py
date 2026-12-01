@@ -149,4 +149,6 @@ def create_router(get_db, get_principal, workspace_guard):
     router.include_router(create_brand_router(get_db, access, writer, body))
     from .draft_router import create_draft_router
     router.include_router(create_draft_router(get_db, access, writer, body))
+    from .evidence_api import create_evidence_router
+    router.include_router(create_evidence_router(writer, body))
     return router
