@@ -130,22 +130,26 @@ def _ws_to_response(ws: Workspace) -> WorkspaceResponse:
 # ══════════════════════════════════════════════════════════════════════
 
 @router.get("/", response_model=WorkspaceDashboard)
-def list_workspaces(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+def list_workspaces(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user), include_inactive: bool = False):
     """Dashboard tổng hợp tất cả workspaces."""
-    # Chỉ lấy các workspace đang active để không tính rác/đã xóa
-    query = db.query(Workspace).filter(Workspace.is_active == True)
+    # Aggregates cover the returned scope. Default remains active-only.
+    if include_inactive and current_user.role not in ("admin", "superadmin"):
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên được xem workspace vô hiệu hóa")
+    query = db.query(Workspace)
+    if not include_inactive:
+        query = query.filter(Workspace.is_active == True)
     # SaaS Phase 1: chỉ website của khách mình (superadmin thấy tất cả).
     # editor/viewer được gán workspace_ids cụ thể thì chỉ thấy các website đó.
     query = account_workspace_filter(query, Workspace, current_user)
     if current_user.role not in ("admin", "superadmin") and current_user.workspace_ids:
         query = query.filter(Workspace.id.in_(current_user.workspace_ids))
-    active_workspaces = query.order_by(Workspace.id).all()
+    workspaces = query.order_by(Workspace.id).all()
     return WorkspaceDashboard(
-        total_workspaces=len(active_workspaces),
-        active_workspaces=len(active_workspaces),
-        total_published_month=sum(w.published_count or 0 for w in active_workspaces),
-        total_pending=sum(w.pending_count or 0 for w in active_workspaces),
-        workspaces=[_ws_to_response(w) for w in active_workspaces],
+        total_workspaces=len(workspaces),
+        active_workspaces=sum(1 for w in workspaces if w.is_active),
+        total_published_month=sum(w.published_count or 0 for w in workspaces),
+        total_pending=sum(w.pending_count or 0 for w in workspaces),
+        workspaces=[_ws_to_response(w) for w in workspaces],
     )
 
 

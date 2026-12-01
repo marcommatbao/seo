@@ -1,8 +1,9 @@
 "use client";
 
+import { useAuth } from "@/hooks/useAuth";
 import WorkspaceTransfer from "@/components/workspaces/WorkspaceTransfer";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
  Building2,
  Plus,
@@ -72,6 +73,11 @@ interface Dashboard {
 }
 
 export default function WorkspacesPage() {
+ const { user, loading: authLoading } = useAuth();
+ const canManageInactive = user?.role === "admin" || user?.role === "superadmin";
+ const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+ const requestSequence = useRef(0);
+ const [loadError, setLoadError] = useState(false);
  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
  const [loading, setLoading] = useState(true);
  const [showModal, setShowModal] = useState(false);
@@ -104,13 +110,17 @@ export default function WorkspacesPage() {
  });
 
  const fetchDashboard = useCallback(async () => {
+ const requestId = ++requestSequence.current;
+ if (authLoading || !user) { setDashboard(null); setLoading(false); return; }
+ setLoadError(false);
  try {
- const res = await fetch(`${API_BASE}/api/v1/workspaces/`);
+ const res = await fetch(`${API_BASE}/api/v1/workspaces/${canManageInactive ? "?include_inactive=true" : ""}`);
+ if (!res.ok) throw new Error("Workspace list unavailable");
  const data = await res.json();
- setDashboard(data);
- } catch (e) { console.error(e); }
- finally { setLoading(false); }
- }, []);
+ if (requestId === requestSequence.current) setDashboard(data);
+ } catch (e) { if (requestId === requestSequence.current) { setDashboard(null); setLoadError(true); } console.error(e); }
+ finally { if (requestId === requestSequence.current) setLoading(false); }
+ }, [authLoading, user, canManageInactive]);
 
  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
 
@@ -214,7 +224,10 @@ export default function WorkspacesPage() {
  });
  };
 
- if (loading) return (
+ const visibleWorkspaces = (dashboard?.workspaces ?? []).filter(w =>
+ canManageInactive ? statusFilter === "all" || (statusFilter === "active" ? w.is_active : !w.is_active) : w.is_active);
+
+ if (loading || authLoading) return (
  <div className="min-h-screen bg-[#111315] flex items-center justify-center">
  <Loader2 className="text-emerald-400 animate-spin" size={32} />
  </div>
@@ -252,9 +265,18 @@ export default function WorkspacesPage() {
  </div>
  )}
 
+ {loadError && <p role="alert">Không tải được danh sách workspace. <button onClick={fetchDashboard} className="underline">Thử lại</button></p>}
+ {canManageInactive && <div className="mb-4">
+ <label>Trạng thái <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as "all" | "active" | "inactive")} className="bg-gray-800 rounded p-2 ml-2">
+ <option value="all">Tất cả</option><option value="active">Đang hoạt động</option><option value="inactive">Vô hiệu hóa</option>
+ </select></label>
+ <p className="text-xs text-gray-500 mt-2">Vô hiệu hóa gồm cả workspace đã lưu trữ/xóa mềm, không chỉ bản nhập. Mở cài đặt hoặc lưu kết nối không kích hoạt workspace.</p>
+ <p className="text-xs text-gray-500">Số liệu phía trên tính toàn bộ danh sách được tải, gồm workspace vô hiệu hóa; bộ lọc chỉ đổi các thẻ bên dưới.</p>
+ </div>}
+ {!loadError && dashboard && visibleWorkspaces.length === 0 && <p role="status">Không có workspace phù hợp.</p>}
  {/* Workspace Cards */}
  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
- {dashboard?.workspaces.filter(w => w.is_active).map(ws => (
+ {visibleWorkspaces.map(ws => (
  <div key={ws.id} className="bg-[#1A1D21] border border-gray-800 rounded-xl p-5 hover:border-violet-500/30 transition-all group">
  <div className="flex items-start justify-between mb-3">
  <div>
@@ -276,6 +298,7 @@ export default function WorkspacesPage() {
  </div>
  </div>
 
+ {!ws.is_active && <span className="text-xs text-gray-400">Vô hiệu hóa</span>}
  {/* Platform + Niche + Plugin */}
  <div className="flex flex-wrap gap-1.5 mb-3">
  {ws.platform_type === "nextjs" ? (
@@ -375,6 +398,7 @@ export default function WorkspacesPage() {
  className="text-gray-500 hover:text-white"><X size={18} /></button>
  </div>
  <div className="p-4 space-y-4">
+ {editingWs && !editingWs.is_active && <p role="status" className="text-sm text-gray-400">Workspace đang vô hiệu hóa. Lưu cấu hình giữ nguyên trạng thái này.</p>}
  {/* Basic */}
  <Section title="Thông tin cơ bản">
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
