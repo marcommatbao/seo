@@ -157,3 +157,9 @@ Không thay thứ tự ổn định Index/AIO hoặc gate bảo mật/release tr
 BA/owner cần chốt người duyệt catalog, ngành/vùng/ngôn ngữ batch đầu (đặc biệt VN), taxonomy eligibility, thời hạn review/evidence và quy tắc comparable loss; DEV/security chốt role matrix, migration/mapping legacy và job/fetch/quota thực tế. Admin/owner quyết định riêng nguồn metric có license, chi phí và provider; không mặc định gói nào được bật. BL4 chỉ xét khi có nhu cầu và approval riêng.
 
 Lượt này chỉ đọc source có giới hạn và cập nhật plan; chưa xác minh inventory/live DB/provider/terms từng website, chưa chạy ứng dụng/test/benchmark, chưa mockup và chưa triển khai. Các kết quả baseline lịch sử trong PLAN không được coi là kiểm chứng lại ngày 2026-11-30.
+
+## Actual status — 2026-12-01, BL3 offline foundation
+
+Đã bổ sung `evidence_contracts.py`/`evidence_parser.py` thuần offline trong `backend/app/backlink_catalog`, không nối route/persistence hoặc legacy lost/won. Kết quả chỉ `present_in_supplied_document` hoặc negative có điều kiện trong complete static document; luôn scope `supplied_html_unverified_origin`, không chứng minh live backlink/index. Test parser **65 pass**, regression catalog riêng tiến trình **110 pass**, py_compile và diff check pass. Chi tiết contract, giới hạn và bằng chứng: [BACKLINK-EVIDENCE-LOG.md](BACKLINK-EVIDENCE-LOG.md).
+
+**Chưa hoàn tất BL3**: secure fetch/SSRF/DNS pinning/robots/terms, jobs/idempotency, persistence evidence/loss policy, UI/report và fullapp/staging verification vẫn pending. Không tự động kiểm backlink, không network/provider/AI, DB/migration, server/deploy hoặc commit/push trong lát cắt này. Các đoạn “chỉ lập kế hoạch/chưa triển khai” phía trên mô tả lượt roadmap ban đầu; actual-status này chỉ cập nhật phần offline vừa thực hiện.
