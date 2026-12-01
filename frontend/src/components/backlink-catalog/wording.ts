@@ -32,3 +32,16 @@ export const wording = {
   applied: 'Đã đọc lại batch đã áp dụng và danh sách catalog.', rolledBack: 'Đã đọc lại batch đã hoàn tác và danh sách catalog.',
   statuses: { ready: 'Đủ checklist metadata', invalid: 'Không hợp lệ', duplicate: 'Trùng', unreviewed: 'Chưa duyệt', excluded: 'Loại trừ' },
 } as const;
+
+// BL2 manual action wording: explicitly records the operator's report.
+export const actionWording = {
+  title: 'Nhật ký thao tác thủ công',
+  labels: { copied: 'Ghi nhận đã sao chép thủ công', opened: 'Ghi nhận đã mở thủ công', manually_submitted: 'Ghi nhận đã gửi thủ công', published_claimed: 'Ghi nhận tuyên bố đã đăng' },
+  note: 'Chỉ ghi lời khai của người thao tác. Ứng dụng không sao chép, mở trang, điền biểu mẫu, gửi hoặc đăng. Đã duyệt không có nghĩa backlink đã hiện diện. Chưa xác minh backlink.',
+  source: 'Căn cứ ghi nhận thao tác', url: 'URL nguồn (bắt buộc khi ghi nhận gửi / đăng)',
+  invalid: 'Căn cứ hoặc URL không hợp lệ. Gửi / đăng cần URL nguồn công khai.',
+  confirm: 'Xác nhận ghi nhật ký', cancel: 'Hủy', recorded: 'Đã nhận phản hồi ghi và đọc lại sự kiện trong lịch sử. Đây là lời khai thủ công, chưa xác minh backlink.',
+  uncertain: 'Kết quả chưa xác nhận. Khóa ghi trong phiên này; không gửi lại. Lịch sử không cung cấp key/digest nên sự kiện tương tự chỉ là ứng viên, không chứng minh yêu cầu đã ghi.',
+  reconcile: 'Đọc trạng thái và lịch sử để đối soát', candidates: 'Sự kiện có thể khớp (không xác nhận thành công): ',
+  confirmNote: 'Ghi nhật ký không thực hiện thao tác bên ngoài và không có thao tác hoàn tác trong UI.',
+} as const;

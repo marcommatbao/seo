@@ -16,7 +16,14 @@ export const parseDrafts = list(parseDraft, 100);
 const token = (v: unknown) => typeof v === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(v) ? v : bad();
 export const parseDecision = object({ expected_sequence: version, version, decision: choice('approved', 'rejected'), source: plain(500), idempotency_key: token });
 export type Decision = ReturnType<typeof parseDecision>;
-// The core runtime does not submit action/observation events yet.
+export const actionNames = ['copied', 'opened', 'manually_submitted', 'published_claimed'] as const;
+const actionShape = object({ expected_sequence: version, version, action: choice(...actionNames), source: plain(500), source_url: v => v === null ? null : siteUrl(v), idempotency_key: token });
+export function parseAction(v: unknown) {
+  const a = actionShape(v);
+  if (['manually_submitted', 'published_claimed'].includes(a.action) && a.source_url === null) return bad();
+  return a;
+}
+export type Action = ReturnType<typeof parseAction>;
 export function parseHistory(v: unknown) {
   if (!Array.isArray(v) || v.length > 100) return bad();
   return v.map(item => {
@@ -26,11 +33,11 @@ export function parseHistory(v: unknown) {
     const keys = ['sequence', 'version', 'actor_id', 'created_at', 'kind', ...(kind === 'revision' ? ['decision'] : ['content_digest', 'entry_digest', 'brand_version', 'entry_id', 'entry_version', 'source', ...(kind === 'decision' ? ['decision'] : kind === 'action' ? ['action', 'source_url'] : ['state', 'source_url', 'method', 'verification'])])];
     if (Object.keys(e).length !== keys.length || Object.keys(e).some(k => !keys.includes(k))) return bad();
     const base = { sequence: version(e.sequence), version: version(e.version), actor_id: brandInteger(1)(e.actor_id), created_at: brandInteger(0)(e.created_at), kind };
-    if (kind === 'revision') return { ...base, detail: choice('draft')(e.decision) };
+    if (kind === 'revision') return { ...base, source: undefined, source_url: undefined, content_digest: undefined, detail: choice('draft')(e.decision) };
     digest(e.content_digest); digest(e.entry_digest); version(e.brand_version); version(e.entry_version); id(e.entry_id); plain(500)(e.source);
     if (kind === 'observation') { choice('operator_claimed')(e.method); choice('unverified')(e.verification); siteUrl(e.source_url); }
-    if (kind === 'action' && e.source_url !== null) siteUrl(e.source_url);
+    if (kind === 'action') parseAction({ expected_sequence: 1, version: e.version, action: e.action, source: e.source, source_url: e.source_url, idempotency_key: 'history_validation' });
     const detail = kind === 'decision' ? choice('approved', 'rejected')(e.decision) : kind === 'action' ? choice('copied', 'opened', 'manually_submitted', 'published_claimed')(e.action) : choice('unknown', 'present', 'absent', 'unverifiable', 'error', 'stale')(e.state);
-    return { ...base, detail: kind === 'observation' ? `${detail} · operator_claimed / unverified` : detail };
+    return { ...base, source: e.source as string, source_url: e.source_url as string | null | undefined, content_digest: e.content_digest as string, detail: kind === 'observation' ? `${detail} · operator_claimed / unverified` : detail };
   });
 }

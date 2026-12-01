@@ -1,6 +1,6 @@
 import { apiFetch } from '../../lib/apiFetch';
 import { brandInteger } from './brand-contracts';
-import { parseDraft, parseDrafts, parseDraftWrite, parseDecision, parseHistory, type Decision } from './content-contracts';
+import { parseDraft, parseDrafts, parseDraftWrite, parseDecision, parseHistory, type Decision, parseAction, type Action } from './content-contracts';
 export class ContentError extends Error { constructor(public status?: number) { super('content_request_unconfirmed'); } }
 export function createContentApi(workspace: number, signal: AbortSignal) {
   brandInteger(1)(workspace);
@@ -16,6 +16,16 @@ export function createContentApi(workspace: number, signal: AbortSignal) {
   const path = (id: string) => { if (!id || id.length > 36) throw new ContentError(); return `/${encodeURIComponent(id)}`; };
   const current = (id: string) => request(path(id), v => { const d = checked(v); if (d.id !== id || d.version !== d.current_version) throw new ContentError(); return d; });
   return { current,
+    async action(id: string, input: Action) {
+      const body = parseAction(input);
+      const [event] = await request(`${path(id)}/actions`, v => parseHistory([v]), 'POST', body);
+      if (event.kind !== 'action' || event.version !== body.version || event.sequence !== body.expected_sequence + 1 || event.detail !== body.action || event.source !== body.source || event.source_url !== body.source_url) throw new ContentError();
+      // Successful POST response alone is insufficient: read current and actual history.
+      const latest = await current(id);
+      const events = await request(`${path(id)}/history?limit=100&offset=${Math.floor((event.sequence - 1) / 100) * 100}`, parseHistory);
+      if (latest.version !== body.version || latest.sequence < event.sequence || !events.some(e => JSON.stringify(e) === JSON.stringify(event)) || event.content_digest !== latest.digest) throw new ContentError();
+      return latest;
+    },
     list: (offset = 0) => request(`?limit=100&offset=${brandInteger(0, 10000)(offset)}`, v => parseDrafts(v).map(checked)),
     revision: (id: string, version: number) => request(`${path(id)}/versions/${brandInteger(1, 2147483647)(version)}`, v => { const d = checked(v); if (d.id !== id || d.version !== version) throw new ContentError(); return d; }),
     history: (id: string, offset = 0) => request(`${path(id)}/history?limit=100&offset=${brandInteger(0, 10000)(offset)}`, parseHistory),
