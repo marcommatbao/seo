@@ -21,7 +21,7 @@ from typing import Optional
 
 import os
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,8 +110,21 @@ class Settings(BaseSettings):
 
     # ── Redis / Celery (v7.0 Infrastructure) ──────────────────────────
     REDIS_URL: str = "redis://localhost:6379/0"
-    CELERY_BROKER_URL: str = "redis://localhost:6379/0"
-    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
+    CELERY_BROKER_URL: str = ""
+    CELERY_RESULT_BACKEND: str = ""
+
+    @model_validator(mode="after")
+    def _resolve_celery_urls(self) -> Settings:
+        # Resolve after all settings sources/defaults have been validated.
+        # Copy the server URL verbatim: credentials, TLS, DB and query are opaque.
+        redis_configured = "REDIS_URL" in self.model_fields_set
+        for field, local_default in (
+            ("CELERY_BROKER_URL", "redis://localhost:6379/0"),
+            ("CELERY_RESULT_BACKEND", "redis://localhost:6379/1"),
+        ):
+            if not getattr(self, field).strip():
+                setattr(self, field, self.REDIS_URL if redis_configured else local_default)
+        return self
 
     # ── Frontend URL & CORS ───────────────────────────────────────────
     # Production: set FRONTEND_URL=https://app.genseo.ai in your .env
