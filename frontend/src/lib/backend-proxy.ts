@@ -78,12 +78,16 @@ export async function proxyBackend(request: Request): Promise<Response> {
       const redirect = new URL(location, target);
       const backendRedirect = redirect.origin === backend.origin &&
         /^\/(api|media)(\/|$)/.test(redirect.pathname);
-      // request.url is the sole frontend-origin authority; never use forwarded headers.
+      // Ingress may give Next an internal request.url. Only explicit server config
+      // may name the public origin; never trust client forwarded headers.
+      const publicUrl = new URL(process.env.FRONTEND_PUBLIC_ORIGIN || incoming.origin);
+      if (!['http:', 'https:'].includes(publicUrl.protocol) || publicUrl.username || publicUrl.password ||
+          publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash) throw new Error('Invalid public origin');
       const settingsRedirect = request.method === 'GET' &&
         incoming.pathname === '/api/v1/gsc-command/oauth/callback' &&
         ['http:', 'https:'].includes(incoming.protocol) &&
         !incoming.username && !incoming.password &&
-        redirect.origin === incoming.origin && redirect.pathname === '/settings/google' &&
+        redirect.origin === publicUrl.origin && redirect.pathname === '/settings/google' &&
         /^(?:https?:\/\/[^/?#]+)?\/settings\/google(?:[?#]|$)/.test(location);
       if (redirect.username || redirect.password || !(backendRedirect || settingsRedirect)) {
         throw new Error('Unsafe redirect');

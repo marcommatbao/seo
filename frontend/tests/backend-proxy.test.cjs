@@ -204,3 +204,26 @@ test('only exact GET OAuth callback may redirect to incoming-origin Google setti
     if (savedBackend === undefined) delete process.env.BACKEND_INTERNAL_URL; else process.env.BACKEND_INTERNAL_URL = savedBackend;
   }
 });
+
+test('explicit public origin supports internal ingress without trusting forwarded hosts', async () => {
+  const savedFetch = global.fetch;
+  const backend = process.env.BACKEND_INTERNAL_URL;
+  const origin = process.env.FRONTEND_PUBLIC_ORIGIN;
+  try {
+    process.env.BACKEND_INTERNAL_URL = 'https://backend.invalid';
+    process.env.FRONTEND_PUBLIC_ORIGIN = 'https://public.invalid';
+    global.fetch = async () => new Response(null, {status:307, headers:{location:'https://public.invalid/settings/google?google=error'}});
+    const request = () => new Request('http://internal-next:3000/api/v1/gsc-command/oauth/callback');
+    let response = await proxyBackend(request());
+    assert.equal(response.status,307);
+    assert.equal(response.headers.get('location'),'/settings/google?google=error');
+    process.env.FRONTEND_PUBLIC_ORIGIN = 'https://public.invalid/unsafe';
+    assert.equal((await proxyBackend(request())).status,502);
+    process.env.FRONTEND_PUBLIC_ORIGIN = 'https://other.invalid';
+    assert.equal((await proxyBackend(request())).status,502);
+  } finally {
+    global.fetch = savedFetch;
+    if (backend === undefined) delete process.env.BACKEND_INTERNAL_URL; else process.env.BACKEND_INTERNAL_URL = backend;
+    if (origin === undefined) delete process.env.FRONTEND_PUBLIC_ORIGIN; else process.env.FRONTEND_PUBLIC_ORIGIN = origin;
+  }
+});
