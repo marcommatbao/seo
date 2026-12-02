@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@/hooks/useAuth";
-import WorkspaceTransfer from "@/components/workspaces/WorkspaceTransfer";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -252,8 +251,6 @@ export default function WorkspacesPage() {
  <Plus size={16} />Thêm Site
  </button>
  </div>
-
- <WorkspaceTransfer workspaces={dashboard?.workspaces ?? []} onImported={fetchDashboard} />
 
  {/* Stats */}
  {dashboard && (
