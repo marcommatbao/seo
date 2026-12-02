@@ -70,9 +70,24 @@ export async function proxyBackend(request: Request): Promise<Response> {
     // Do not expose a backend host via Location or follow redirects with user credentials.
     const location = upstream.headers.get('location');
     if (location) {
+      // URL parsing normalizes controls, backslashes and dot segments. Check the
+      // literal settings path too, so normalization cannot widen this exception.
+      if (/[\u0000-\u0020\u007f\\]/.test(location) || /%(?:0[0-9a-f]|1[0-9a-f]|7f)/i.test(location)) {
+        throw new Error('Unsafe redirect');
+      }
       const redirect = new URL(location, target);
-      if (redirect.origin !== backend.origin || redirect.username || redirect.password ||
-          !/^\/(api|media)(\/|$)/.test(redirect.pathname)) throw new Error('Unsafe redirect');
+      const backendRedirect = redirect.origin === backend.origin &&
+        /^\/(api|media)(\/|$)/.test(redirect.pathname);
+      // request.url is the sole frontend-origin authority; never use forwarded headers.
+      const settingsRedirect = request.method === 'GET' &&
+        incoming.pathname === '/api/v1/gsc-command/oauth/callback' &&
+        ['http:', 'https:'].includes(incoming.protocol) &&
+        !incoming.username && !incoming.password &&
+        redirect.origin === incoming.origin && redirect.pathname === '/settings/google' &&
+        /^(?:https?:\/\/[^/?#]+)?\/settings\/google(?:[?#]|$)/.test(location);
+      if (redirect.username || redirect.password || !(backendRedirect || settingsRedirect)) {
+        throw new Error('Unsafe redirect');
+      }
       responseHeaders.set('location', redirect.pathname + redirect.search + redirect.hash);
     }
     responseHeaders.delete('set-cookie');

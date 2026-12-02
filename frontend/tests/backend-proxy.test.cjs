@@ -142,3 +142,65 @@ test('total deadline aborts upstream without exposing errors', async () => {
     if (savedBackend === undefined) delete process.env.BACKEND_INTERNAL_URL; else process.env.BACKEND_INTERNAL_URL = savedBackend;
   }
 });
+
+test('only exact GET OAuth callback may redirect to incoming-origin Google settings', async () => {
+  const savedFetch = global.fetch;
+  const savedBackend = process.env.BACKEND_INTERNAL_URL;
+  process.env.BACKEND_INTERNAL_URL = 'http://backend.invalid';
+  const origin = 'https://frontend.invalid:8443';
+  const callback = '/api/v1/gsc-command/oauth/callback';
+  let location = origin + '/settings/google?google=error&reason=invalid_state&state=a%2Bb#result';
+  let calls = 0;
+  global.fetch = async (url, init) => {
+    calls++;
+    assert.equal(new URL(url).origin, 'http://backend.invalid');
+    assert.equal(init.redirect, 'manual');
+    assert.equal(init.headers.get('x-forwarded-host'), null);
+    return new Response(null, { status: 307, headers: { location, 'set-cookie': 'binding=; Max-Age=0; HttpOnly; Path=/' } });
+  };
+  const call = (path = callback, method = 'GET', requestOrigin = origin) => proxyBackend(new Request(requestOrigin + path, {
+    method, headers: { 'x-forwarded-host': 'attacker.invalid', 'x-forwarded-proto': 'https' },
+  }));
+  try {
+    const allowed = await call(callback + '?state=fixture&error=access_denied');
+    assert.equal(allowed.status, 307);
+    assert.equal(allowed.headers.get('location'), '/settings/google?google=error&reason=invalid_state&state=a%2Bb#result');
+    assert.deepEqual(allowed.headers.getSetCookie(), ['binding=; Max-Age=0; HttpOnly; Path=/']);
+    assert.equal(calls, 1); // No redirect follow or OAuth-provider request.
+    for (const path of ['/api/other', '/media/file', callback + '/', callback + '/extra',
+      '/api/v1/google/oauth/callback', '/api/v1/gsc-command/oauth/%63allback', '/api/other?next=' + callback]) {
+      assert.equal((await call(path)).status, 502, path);
+    }
+    for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+      assert.equal((await call(callback, method)).status, 502, method);
+    }
+    for (location of [
+      origin + '/settings/google/', origin + '/settings/google-more', origin + '/settings',
+      origin + '/settings/other', origin + '/other?next=/settings/google',
+      'https://attacker.invalid/settings/google', 'https://frontend.invalid/settings/google',
+      'http://frontend.invalid:8443/settings/google', 'https://frontend.invalid.attacker.invalid:8443/settings/google',
+      'https://user:pass@frontend.invalid:8443/settings/google', '//attacker.invalid/settings/google',
+      'javascript:/settings/google', 'data:text/plain,/settings/google', 'ftp://frontend.invalid:8443/settings/google',
+      origin + '/settings/%67oogle', origin + '/settings%2fgoogle', origin + '/settings/google%2f',
+      origin + '/other/../settings/google', origin + '/other/%2e%2e/settings/google',
+      origin + '/settings\\google', origin + '/settings/google?state=%0d%0aLocation:evil',
+      origin + '/settings/go\togle', origin + '/settings/google?state=\u007f',
+      'https://accounts.google.com/o/oauth2/auth?redirect_uri=' + origin + '/settings/google',
+      '/settings/google',
+    ]) {
+      assert.equal((await call()).status, 502, JSON.stringify(location));
+    }
+    location = origin + '/settings/google';
+    assert.equal((await call(callback, 'GET', 'http://internal-next:3000')).status, 502);
+    location = 'https://attacker.invalid/settings/google';
+    assert.equal((await call()).status, 502); // Forwarded host cannot grant an origin.
+    for (location of ['http://backend.invalid/api/slash/?x=1#part', '/media/file?x=1#part']) {
+      const response = await call('/api/other');
+      assert.equal(response.status, 307);
+      assert.equal(response.headers.get('location'), location.replace('http://backend.invalid', ''));
+    }
+  } finally {
+    global.fetch = savedFetch;
+    if (savedBackend === undefined) delete process.env.BACKEND_INTERNAL_URL; else process.env.BACKEND_INTERNAL_URL = savedBackend;
+  }
+});
