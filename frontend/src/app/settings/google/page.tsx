@@ -6,9 +6,12 @@
  * Mỗi website chọn kết nối + property GSC + property GA4.
  * Mockup: factory/genseo-saas/mockup/screens/set-google.html + ws-settings.html. Câu chữ nháp — BA duyệt.
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link2, Loader2, AlertTriangle, CheckCircle2, RefreshCw, Unplug } from "lucide-react";
 import { toast } from "sonner";
+
+import { useAuth } from "@/hooks/useAuth";
+import { loadGoogleWorkspaces, type Website } from "@/lib/googleSettingsWorkspaces";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 const getToken = () => (typeof window !== "undefined" ? localStorage.getItem("access_token") : null);
@@ -23,14 +26,6 @@ interface Connection {
   has_gsc: boolean;
   has_ga4: boolean;
   websites: string[];
-}
-interface Website {
-  id: number;
-  name: string;
-  site_url: string;
-  gsc_property?: string | null;
-  ga4_property_id?: string | null;
-  google_connection_id?: number | null;
 }
 interface GscSite { site_url: string; permission: string }
 interface Ga4Prop { property_id: string; display_name: string; account: string }
@@ -53,32 +48,11 @@ function errText(d: unknown): string {
 }
 
 export default function GoogleConnectionsPage() {
-  const [conns, setConns] = useState<Connection[]>([]);
-  const [sites, setSites] = useState<Website[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [c, w] = await Promise.all([
-        fetch(`${API}/api/v1/google/connections`, { headers: authHeaders() }),
-        fetch(`${API}/api/v1/workspaces/`, { headers: authHeaders() }),
-      ]);
-      if (!c.ok || !w.ok) throw new Error("Không tải được dữ liệu kết nối");
-      setConns((await c.json()).connections || []);
-      setSites((await w.json()).workspaces || []);
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Không tải được dữ liệu");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  const { user, loading } = useAuth();
+  const callbackShown = useRef(false);
   useEffect(() => {
-    load();
+    if (callbackShown.current || loading || !user) return;
+    callbackShown.current = true;
     const q = new URLSearchParams(window.location.search);
     if (q.get("google") === "connected") {
       toast.success(q.get("missing") === "ga4"
@@ -87,6 +61,51 @@ export default function GoogleConnectionsPage() {
     } else if (q.get("google") === "error") {
       toast.error(REASON_TEXT[q.get("reason") || ""] || "Không kết nối được Google");
     }
+  }, [loading, user]);
+  if (loading) return <p role="status">Đang xác thực…</p>;
+  if (!user) return <p>Vui lòng đăng nhập để quản lý kết nối Google.</p>;
+  return <AuthenticatedGoogleSettings key={`${user.id}:${user.role}`} role={user.role} />;
+}
+
+function AuthenticatedGoogleSettings({ role }: { role: string }) {
+  const [conns, setConns] = useState<Connection[]>([]);
+  const [sites, setSites] = useState<Website[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+
+  const load = useCallback(async () => {
+    if (!mounted.current) return;
+    controller.current?.abort();
+    const current = new AbortController();
+    controller.current = current;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [c, websites] = await Promise.all([
+        fetch(`${API}/api/v1/google/connections`, { headers: authHeaders(), signal: current.signal, cache: "no-store" }),
+        loadGoogleWorkspaces(API, role, authHeaders(), current.signal),
+      ]);
+      if (!c.ok) throw new Error("Không tải được dữ liệu kết nối");
+      const data = await c.json();
+      current.signal.throwIfAborted();
+      if (!Array.isArray(data?.connections)) throw new Error("Dữ liệu kết nối không hợp lệ");
+      setConns(data.connections);
+      setSites(websites);
+    } catch (e) {
+      if (current.signal.aborted) return;
+      setLoadError(e instanceof Error ? e.message : "Không tải được dữ liệu");
+    } finally {
+      if (!current.signal.aborted) setLoading(false);
+    }
+  }, [role]);
+
+  useEffect(() => {
+    mounted.current = true;
+    void load();
+    return () => { mounted.current = false; controller.current?.abort(); };
   }, [load]);
 
   const connect = async (workspaceId?: number) => {
@@ -147,7 +166,7 @@ export default function GoogleConnectionsPage() {
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-center gap-3">
             <AlertTriangle size={18} className="text-red-400 shrink-0" />
             <p className="text-sm text-red-300 flex-1">{loadError}</p>
-            <button onClick={load} className="text-xs px-3 py-1.5 rounded-lg border border-gray-700 hover:bg-gray-800">Thử lại</button>
+            <button onClick={() => void load()} className="text-xs px-3 py-1.5 rounded-lg border border-gray-700 hover:bg-gray-800">Thử lại</button>
           </div>
         )}
 
@@ -194,6 +213,7 @@ export default function GoogleConnectionsPage() {
             )}
 
             <h2 className="text-sm font-semibold text-white mt-8 mb-3">Website dùng kết nối nào</h2>
+            <p className="text-xs text-gray-500 mb-3">Gán kết nối Google chỉ đọc không kích hoạt website và không cấp quyền xuất bản bài viết.</p>
             <div className="bg-[#1A1D21] border border-gray-800 rounded-2xl divide-y divide-gray-800">
               {sites.length === 0 && <p className="p-4 text-xs text-gray-500">Chưa có website nào.</p>}
               {sites.map((w) => <WebsiteBinding key={w.id} site={w} conns={conns.filter((c) => c.status === "active")} onSaved={load} />)}
@@ -216,20 +236,22 @@ function WebsiteBinding({ site, conns, onSaved }: { site: Website; conns: Connec
 
   useEffect(() => {
     if (!connId) { setGscList(null); setGa4List(null); return; }
-    let cancelled = false;
+    const request = new AbortController();
     setLoadingProps(true);
     (async () => {
       const conn = conns.find((c) => c.id === connId);
       const [g, a] = await Promise.all([
-        fetch(`${API}/api/v1/google/connections/${connId}/gsc-sites`, { headers: authHeaders() }),
-        conn?.has_ga4 ? fetch(`${API}/api/v1/google/connections/${connId}/ga4-properties`, { headers: authHeaders() }) : Promise.resolve(null),
+        fetch(`${API}/api/v1/google/connections/${connId}/gsc-sites`, { headers: authHeaders(), signal: request.signal }),
+        conn?.has_ga4 ? fetch(`${API}/api/v1/google/connections/${connId}/ga4-properties`, { headers: authHeaders(), signal: request.signal }) : Promise.resolve(null),
       ]);
-      if (cancelled) return;
-      setGscList(g.ok ? (await g.json()).sites || [] : []);
-      setGa4List(a && a.ok ? (await a.json()).properties || [] : null);
+      const gscSites = g.ok ? (await g.json()).sites || [] : [];
+      const ga4Properties = a && a.ok ? (await a.json()).properties || [] : null;
+      if (request.signal.aborted) return;
+      setGscList(gscSites);
+      setGa4List(ga4Properties);
       setLoadingProps(false);
-    })().catch(() => { if (!cancelled) { setGscList([]); setLoadingProps(false); } });
-    return () => { cancelled = true; };
+    })().catch(() => { if (!request.signal.aborted) { setGscList([]); setLoadingProps(false); } });
+    return () => { request.abort(); };
   }, [connId, conns]);
 
   const save = async () => {
@@ -253,7 +275,7 @@ function WebsiteBinding({ site, conns, onSaved }: { site: Website; conns: Connec
   const sel = "bg-[#111315] border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-teal-500 min-w-[160px] flex-1";
   return (
     <div className="p-4">
-      <p className="text-sm text-white font-semibold">{site.name} <span className="text-[11px] text-gray-500 font-normal">{site.site_url}</span></p>
+      <p className="text-sm text-white font-semibold">{site.name} {site.is_active === false && <span className="text-[11px] text-amber-400 font-normal">Chưa kích hoạt</span>} <span className="text-[11px] text-gray-500 font-normal">{site.site_url}</span></p>
       <div className="mt-2 flex flex-wrap gap-2 items-center">
         <select className={sel} value={connId} onChange={(e) => { setConnId(e.target.value ? Number(e.target.value) : ""); setGsc(""); setGa4(""); }}>
           <option value="">— Chưa chọn kết nối —</option>
