@@ -1,0 +1,20 @@
+// Vietnamese BL3 copy, centralized for business review.
+export const evidenceWording = {
+ title: 'Phân tích tài liệu HTML', unknown: 'Chưa biết',
+ unavailable: 'Chưa thể phân tích HTML. Catalog cần workspace đang hoạt động có trong danh sách được cấp quyền. Hãy hoàn tất thiết lập workspace rồi quay lại.',
+ readonly: 'Chỉ admin và superadmin được gửi HTML để phân tích. Máy chủ quyết định quyền truy cập.',
+ scope: 'Chỉ phân tích tài liệu bạn cung cấp, không truy cập URL, không xác minh trang hiện tại, không xác định link đã mất hay trạng thái index. Kết quả không được lưu.',
+ warning: 'HTML sẽ được tải lên ứng dụng này và có thể chứa dữ liệu riêng tư. Không tải trang chứa secret, thông tin đăng nhập hoặc dữ liệu nhạy cảm. Ứng dụng không bảo đảm phát hiện hay loại bỏ hết dữ liệu nhạy cảm.',
+ consent: 'Tôi đã kiểm tra tài liệu và đồng ý gửi HTML đến ứng dụng để phân tích.',
+ submit: 'Phân tích HTML', cancel: 'Hủy thao tác', loading: 'Đang đọc hoặc phân tích; chưa có kết quả.', empty: 'Chưa có kết quả. Chọn tệp HTML UTF-8 và nhập thông tin lần thu thập.',
+ file: 'Tệp HTML UTF-8 (tối đa 1.000.000 byte và 512.000 ký tự)',
+ invalid: 'Thông tin chưa hợp lệ. Kiểm tra URL HTTP(S), thời gian ISO có múi giờ, HTTP status 100–599 và giới hạn tệp UTF-8.',
+ malformed: 'Phản hồi không đúng contract phân tích. Chưa thể hiển thị kết quả; hãy thử lại.',
+ network: 'Chưa nhận được kết quả. Kiểm tra kết nối và thử lại.',
+ emptyAnchor: 'Anchor rỗng', noRel: 'Không có token rel', parser: 'Quy tắc phân tích',
+ partial: 'Danh sách khớp đã được giới hạn; kết quả chỉ hiển thị tối đa 20 link.',
+ no: 'Không', yes: 'Có',
+ labels: { source_url: 'URL nguồn', final_url: 'URL cuối', target_url: 'URL đích', captured_at: 'Thời gian thu thập ISO có múi giờ (để trống nếu chưa biết)', method: 'Phương thức thu thập', http_status: 'HTTP status (để trống nếu chưa biết)', content_type: 'Content-Type (để trống nếu chưa biết)', body_complete: 'Body đầy đủ', truncated: 'Bị cắt ngắn', browser_rendered: 'Đã render bằng trình duyệt', js_required: 'Cần JavaScript', login_required: 'Cần đăng nhập', challenge: 'Có challenge' },
+ states: { error: 'Không phân tích được tài liệu', unverifiable: 'Tài liệu chưa đủ điều kiện để kết luận', unknown: 'Chưa biết có link trong tài liệu', present_in_supplied_document: 'Có link trong tài liệu cung cấp', absent_in_complete_static_document: 'Không thấy link trong tài liệu tĩnh được khai báo đầy đủ' },
+ statuses: { 400: 'Yêu cầu không hợp lệ. Kiểm tra thông tin đã nhập.', 401: 'Phiên đăng nhập không còn hợp lệ. Đăng nhập lại để tiếp tục.', 403: 'Bạn không có quyền phân tích HTML trong workspace này.', 404: 'Không tìm thấy workspace hoặc API phân tích.', 413: 'Yêu cầu vượt giới hạn dung lượng. Chọn tệp HTML nhỏ hơn.', 422: 'Dữ liệu không đúng contract. Kiểm tra các trường và tệp UTF-8.', 502: 'API phân tích chưa khả dụng. Hãy thử lại sau.' },
+} as const;

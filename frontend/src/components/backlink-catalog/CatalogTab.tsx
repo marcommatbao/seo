@@ -9,6 +9,8 @@ import { canSelect, Generation, MAX_BYTES, newApplyRequest, parseImport } from '
 import { wording as w } from './wording';
 import styles from './catalog.module.css';
 import RuntimeWorkflow from './RuntimeWorkflow';
+import EvidencePanel from './EvidencePanel';
+import { evidenceWording } from './evidence-wording';
 
 function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -42,10 +44,12 @@ function Evidence({ record }: { record: CatalogRecord }) {
 export default function CatalogTab({ workspaceId }: { workspaceId: number }) {
   const { user, loading } = useAuth();
   const loaded = useWorkspaceStore(s => s.loaded);
+  const activeWorkspaceId = useWorkspaceStore(s => s.activeWorkspaceId);
   const workspaces = useWorkspaceStore(s => s.availableWorkspaces);
   const workspace = workspaces.find(s => s.id === workspaceId);
   if (loading || !loaded) return <p role="status">{w.loading}</p>;
-  if (!user || !workspace || !['viewer', 'editor', 'admin', 'superadmin'].includes(user.role)) return <p role="status">{w.forbidden}</p>;
+  if (!workspace || !activeWorkspaceId) return <p role="status">{evidenceWording.unavailable}</p>;
+  if (!user || !['viewer', 'editor', 'admin', 'superadmin'].includes(user.role)) return <p role="status">{w.forbidden}</p>;
   // Keyed remount prevents even a single render of the previous tenant's draft.
   return <CatalogSession key={`${workspaceId}:${user.id}:${user.role}`} workspaceId={workspaceId} workspaceName={workspace.name} writer={['admin', 'superadmin'].includes(user.role)} />;
 }
@@ -192,6 +196,7 @@ function CatalogSession({ workspaceId, workspaceName, writer }: { workspaceId: n
   const visible = entries?.entries.filter(({ entry: e }) => `${e.name} ${e.platform_id}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && (filter === 'all' || (filter === 'approved' ? e.provenance.dataset_rights.status === 'approved' && e.terms_review.status === 'approved' : e.provenance.dataset_rights.status !== 'approved' || e.terms_review.status !== 'approved')));
   return <section className={styles.root} aria-label={w.title} aria-busy={busy}>
     <header><h2>{w.title}</h2><p>{workspaceName} · Workspace #{workspaceId}</p><p>{w.private}</p><p>{w.note}</p></header>
+    <EvidencePanel workspaceId={workspaceId} writer={writer} />
     <RuntimeWorkflow workspaceId={workspaceId} writer={writer} entries={entries?.entries ?? []} />
     <nav aria-label="Catalog"><button aria-pressed={tab === 'list'} onClick={() => setTab('list')}>{w.list}</button>{writer && <button aria-pressed={tab === 'import'} onClick={() => setTab('import')}>{w.import}</button>}</nav>
     <p role="status" aria-live="polite">{busy ? w.loading : message}</p>
