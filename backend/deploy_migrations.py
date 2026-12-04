@@ -234,5 +234,93 @@ def startup_evidence_009():
             engine.dispose()
 
 
+CATALOG_005007_LOCK_ID = 78128005007
+
+
+def check_catalog_005007(connection, schema='public', *, existing_only=False):
+    """Check model columns/PKs/FKs and unique/index keys, not all DDL semantics.
+
+    External FK stubs in 007 are resolved by its metadata, never created here.
+    No defaults, seeds, check expressions or ORM immutability are changed/proven.
+    """
+    from sqlalchemy import ForeignKeyConstraint, UniqueConstraint, inspect
+    inspector = inspect(connection)
+    existing = set(inspector.get_table_names(schema=schema))
+    for module in modules():
+        tables = module.TABLES if hasattr(module, 'TABLES') else module.metadata.sorted_tables
+        for table in tables:
+            if table.name not in existing:
+                if existing_only:
+                    continue
+                raise ValueError('Catalog schema mismatch')
+            actual = {c['name']: c for c in inspector.get_columns(table.name, schema=schema)}
+            for column in table.columns:
+                found = actual.get(column.name)
+                if (found is None or found['nullable'] != column.nullable
+                        or found['type']._type_affinity != column.type._type_affinity
+                        or (getattr(column.type, 'length', None) is not None
+                            and getattr(found['type'], 'length', None) != column.type.length)):
+                    raise ValueError('Catalog schema mismatch')
+            if inspector.get_pk_constraint(table.name, schema=schema)['constrained_columns'] != [c.name for c in table.primary_key]:
+                raise ValueError('Catalog schema mismatch')
+            indexes = inspector.get_indexes(table.name, schema=schema)
+            uniques = inspector.get_unique_constraints(table.name, schema=schema)
+            for index in table.indexes:
+                if not any(i['column_names'] == [c.name for c in index.columns]
+                           and bool(i.get('unique')) == bool(index.unique) for i in indexes):
+                    raise ValueError('Catalog schema mismatch')
+            for constraint in table.constraints:
+                if isinstance(constraint, UniqueConstraint):
+                    if not any(u['column_names'] == [c.name for c in constraint.columns] for u in uniques):
+                        raise ValueError('Catalog schema mismatch')
+                if isinstance(constraint, ForeignKeyConstraint):
+                    elements = list(constraint.elements)
+                    if not any(f['constrained_columns'] == [e.parent.name for e in elements]
+                               and f['referred_table'] == elements[0].column.table.name
+                               and f.get('referred_schema') in (None, schema)
+                               and f['referred_columns'] == [e.column.name for e in elements]
+                               and f.get('options', {}).get('ondelete') == constraint.ondelete
+                               for f in inspector.get_foreign_keys(table.name, schema=schema)):
+                        raise ValueError('Catalog schema mismatch')
+
+
+def startup_catalog_005007():
+    """Only 005–007, explicit injected PostgreSQL URL, bounded atomic startup."""
+    engine = None
+    try:
+        from sqlalchemy import create_engine, inspect, text
+        from sqlalchemy.engine import make_url
+        url = os.environ.get('DATABASE_URL')
+        if not url or make_url(url).get_backend_name() != 'postgresql':
+            raise ValueError()
+        engine = create_engine(url, echo=False, hide_parameters=True)
+        if engine.dialect.name != 'postgresql':
+            raise ValueError()
+        with engine.begin() as connection:
+            connection.execute(text("SET LOCAL lock_timeout = '5s'"))
+            connection.execute(text("SET LOCAL statement_timeout = '30s'"))
+            connection.execute(text('SELECT pg_advisory_xact_lock(:lock_id)'),
+                               {'lock_id': CATALOG_005007_LOCK_ID})
+            inspector = inspect(connection)
+            if (inspector.default_schema_name != 'public'
+                    or 'workspaces' not in inspector.get_table_names(schema='public')
+                    or connection.execute(text(
+                        "SELECT to_regclass('workspaces') = to_regclass('public.workspaces')"
+                    )).scalar_one() is not True):
+                raise ValueError()
+            connection.execute(text('SET LOCAL search_path = public'))
+            check_catalog_005007(connection, existing_only=True)
+            run_migrations(connection)
+            check_catalog_005007(connection)
+    except Exception:
+        raise ValueError('Catalog startup migration failed; details suppressed.') from None
+    finally:
+        if engine is not None:
+            try:
+                engine.dispose()
+            except Exception:
+                raise ValueError('Catalog startup migration failed; details suppressed.') from None
+
+
 if __name__ == '__main__':
     main()

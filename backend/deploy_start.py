@@ -26,13 +26,28 @@ def evidence_migration_enabled():
     return value == 'true'
 
 
+def catalog_migration_enabled():
+    value = os.environ.get('APPLY_BACKLINK_CATALOG_MIGRATION', 'false')
+    if value not in ('true', 'false'):
+        raise ValueError('APPLY_BACKLINK_CATALOG_MIGRATION must be true or false')
+    return value == 'true'
+
+
 def main():
     try:
         args = command()
+        catalog_enabled = catalog_migration_enabled()
         enabled = publication_migration_enabled()
         evidence_enabled = evidence_migration_enabled()
     except ValueError as error:
         raise SystemExit(str(error)) from None
+    if catalog_enabled:
+        try:
+            from deploy_migrations import startup_catalog_005007
+            startup_catalog_005007()
+        except Exception:
+            raise SystemExit('Catalog startup migration failed; details suppressed.') from None
+        print('catalog005007 schema verified', flush=True)
     if enabled:
         try:
             from deploy_migrations import startup_publication_008
