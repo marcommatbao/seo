@@ -12,7 +12,7 @@
  * globally by `fetchPatch.tsx`.
  */
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number; kind?: "network" | "decode" | "http" };
 
 export async function apiFetch<T = any>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
   try {
@@ -25,11 +25,15 @@ export async function apiFetch<T = any>(url: string, init?: RequestInit): Promis
       } catch {
         /* body not JSON / empty */
       }
-      return { ok: false, error: msg, status: res.status };
+      return { ok: false, error: msg, status: res.status, kind: "http" };
     }
-    const data = await res.json();
-    return { ok: true, data };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+    try {
+      const data = await res.json();
+      return { ok: true, data };
+    } catch {
+      return { ok: false, error: "Invalid JSON response", status: res.status, kind: "decode" };
+    }
+  } catch {
+    return { ok: false, error: "Network error", kind: "network" };
   }
 }

@@ -1,7 +1,11 @@
 // Vietnamese BL3 copy, centralized for business review.
 export const evidenceWording = {
+ reportDownload: 'Tải báo cáo JSON',
+ reportNote: 'Tệp tải về chứa ID workspace, URL đã bỏ query và fragment, cùng nội dung anchor có thể riêng tư. Hãy kiểm tra trước khi chia sẻ. Không chứa HTML gốc; thời gian xuất không phải thời gian thu thập. Báo cáo không xác minh trang hiện tại hay trạng thái index.',
+ reportError: 'Chưa tạo được báo cáo JSON. Hãy phân tích lại tài liệu và thử tải lại.',
  title: 'Phân tích tài liệu HTML', unknown: 'Chưa biết',
- unavailable: 'Chưa thể phân tích HTML. Catalog cần workspace đang hoạt động có trong danh sách được cấp quyền. Hãy hoàn tất thiết lập workspace rồi quay lại.',
+ workspaceTitle: 'Chọn website để phân tích HTML', workspaceLabel: 'Website được cấp quyền', workspaceChoose: 'Chọn website', workspaceLoading: 'Đang tải danh sách website.', workspaceEmpty: 'Không có website nào trong phạm vi được cấp quyền.', workspaceScope: 'Lựa chọn này chỉ dùng để phân tích HTML, bao gồm website chưa kích hoạt. Không thay đổi website đang chọn cho các chức năng khác.', active: 'Đang hoạt động', inactive: 'Chưa kích hoạt', retry: 'Thử lại',
+ unavailable: 'Các chức năng catalog cần website đang hoạt động có trong danh sách được cấp quyền. Bạn vẫn có thể chọn website ở phần phân tích HTML phía trên.',
  readonly: 'Chỉ admin và superadmin được gửi HTML để phân tích. Máy chủ quyết định quyền truy cập.',
  scope: 'Chỉ phân tích tài liệu bạn cung cấp, không truy cập URL, không xác minh trang hiện tại, không xác định link đã mất hay trạng thái index. Kết quả không được lưu.',
  warning: 'HTML sẽ được tải lên ứng dụng này và có thể chứa dữ liệu riêng tư. Không tải trang chứa secret, thông tin đăng nhập hoặc dữ liệu nhạy cảm. Ứng dụng không bảo đảm phát hiện hay loại bỏ hết dữ liệu nhạy cảm.',

@@ -109,7 +109,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
                       activeWorkspaceName: chosen.name,
                       activeWorkspaceDomain: domainOf(chosen.site_url, chosen.name),
                     }
-                  : {}),
+                  : { activeWorkspaceId: null, activeWorkspaceName: null, activeWorkspaceDomain: null }),
+                activeWorkspaceStatus: "unknown",
               });
               return;
             }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
  Anchor, Search, Mail, BarChart3, Gauge, ShieldAlert, Users,
  Globe, Clock, FileText, Copy, Send, Sparkles, Loader2, Link2, Plus, 
@@ -17,6 +17,9 @@ import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
 
 import CatalogTab from "@/components/backlink-catalog/CatalogTab";
+
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import { DashboardRequest, operationalWorkspaceId } from "@/lib/linkBuildingStability";
 
 type Tab = "catalog" | "dashboard" | "backlinks" | "prospects" | "outreach" | "broken_links" | "competitor" | "velocity";
 
@@ -35,50 +38,35 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export default function LinkBuildingPage() {
  const [activeTab, setActiveTab] = useState<Tab>("dashboard");
- const [dashboard, setDashboard] = useState<any>(null);
- const [loading, setLoading] = useState(true);
- const [workspaceId, setWorkspaceId] = useState(1);
- const [workspaces, setWorkspaces] = useState<any[]>([]);
+ const [dashboardState, setDashboardState] = useState<{ id: number; data: any; failed: boolean; loading: boolean } | null>(null);
+ const request = useRef(new DashboardRequest());
+ const activeId = useWorkspaceStore(s => s.activeWorkspaceId);
+ const workspaces = useWorkspaceStore(s => s.availableWorkspaces);
+ const loaded = useWorkspaceStore(s => s.loaded);
+ const setWorkspaceId = useWorkspaceStore(s => s.setWorkspace);
+ const workspaceId = operationalWorkspaceId(workspaces, activeId, loaded);
+ const currentDashboard = dashboardState?.id === workspaceId ? dashboardState : null;
+ const dashboard = currentDashboard?.data ?? null;
+ const loading = currentDashboard?.loading ?? workspaceId !== null;
+ const dashboardError = currentDashboard?.failed ?? false;
  
  // Schedule Modal
  const [showSchedule, setShowSchedule] = useState(false);
  const [scheduleCfg, setScheduleCfg] = useState({ weekly_enabled: true, daily_vip: true });
  const [savingSchedule, setSavingSchedule] = useState(false);
 
- useEffect(() => {
- fetch(`${API}/api/v1/workspaces`)
- .then(r => r.json())
- .then(data => {
- const list = data.workspaces || [];
- setWorkspaces(list);
- if (list.length > 0) setWorkspaceId(list[0].id);
- })
- .catch(e => console.error(e));
- }, []);
-
  const fetchDashboard = useCallback(async () => {
- if (!workspaceId) return;
- setLoading(true);
- try {
- const res = await fetch(`${API}/api/v1/link-building/analytics?workspace_id=${workspaceId}`);
- if (res.ok) {
- const data = await res.json();
- setDashboard(data);
- }
- } catch (e) {
- console.error(e);
- } finally {
- setLoading(false);
- }
- // workspaceId MUST be a dep — an empty array here freezes fetchDashboard's
- // closure on the initial workspaceId (1) forever, so the KPI bar silently
- // keeps showing workspace 1's stats even after WorkspaceSwitcher changes
- // workspaceId to the real selected site (the other tabs on this page take
- // workspaceId as a prop instead, so only this top KPI bar was affected).
+ if (workspaceId === null || useWorkspaceStore.getState().activeWorkspaceId !== workspaceId) return;
+ const id = workspaceId;
+ await request.current.load(`${API}/api/v1/link-building/analytics?workspace_id=${id}`, (data, failed) => {
+ setDashboardState({ id, data, failed, loading: data === null && !failed });
+ });
  }, [workspaceId]);
 
  useEffect(() => {
- if (workspaceId) fetchDashboard();
+ const pending = request.current;
+ if (workspaceId !== null) void fetchDashboard();
+ return () => pending.cancel();
  }, [fetchDashboard, workspaceId]);
 
  return (
@@ -98,15 +86,17 @@ export default function LinkBuildingPage() {
  </p>
  </div>
  <div className="flex gap-2 overflow-x-auto pb-1 shrink min-w-0">
- <button onClick={() => setShowSchedule(true)} className="flex items-center gap-2 bg-[#1A1D21] border border-gray-700 text-sm text-gray-300 px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors shrink-0 whitespace-nowrap">
+ <button disabled={workspaceId === null} onClick={() => setShowSchedule(true)} className="flex items-center gap-2 bg-[#1A1D21] border border-gray-700 text-sm text-gray-300 px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors shrink-0 whitespace-nowrap">
  <Settings size={16} className="text-gray-400" />
  Cấu hình quét
  </button>
  <div className="shrink-0">
- <WorkspaceSwitcher value={workspaceId} onChange={setWorkspaceId} />
+ <WorkspaceSwitcher value={workspaceId ?? 0} onChange={setWorkspaceId} />
  </div>
  </div>
  </div>
+
+ {dashboardError && <div role="alert" className="mb-4 text-red-400">Không tải được thống kê website. <button onClick={fetchDashboard}>Thử lại</button></div>}
 
  {/* ── KPI BAR (always visible) ── */}
  {dashboard && dashboard.overview && (
@@ -163,10 +153,11 @@ export default function LinkBuildingPage() {
  </div>
 
  {/* ── TAB CONTENT ── */}
- {activeTab === "catalog" && <CatalogTab workspaceId={workspaceId} />}
- <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out">
+ {activeTab !== "catalog" && loaded && workspaceId === null && <p role="status">Chọn một website đang hoạt động để sử dụng các chức năng này.</p>}
+ {activeTab === "catalog" && <CatalogTab workspaceId={workspaceId ?? 0} />}
+ {workspaceId !== null && <div key={workspaceId} className="animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out">
  {activeTab === "dashboard" && (
- <DashboardTab data={dashboard} loading={loading} onRefresh={fetchDashboard} workspaceId={workspaceId} />
+ !dashboardError && <DashboardTab data={dashboard} loading={loading} onRefresh={fetchDashboard} workspaceId={workspaceId} />
  )}
  {activeTab === "backlinks" && (
  <BacklinksTab workspaceId={workspaceId} onLinkChange={fetchDashboard} />
@@ -176,9 +167,9 @@ export default function LinkBuildingPage() {
  {activeTab === "broken_links" && <BrokenLinksTab workspaceId={workspaceId} onFixChange={fetchDashboard} />}
  {activeTab === "competitor" && <CompetitorTab workspaceId={workspaceId} />}
  {activeTab === "velocity" && <VelocityTab workspaceId={workspaceId}/>}
- </div>
+ </div>}
 
- {showSchedule && (
+ {showSchedule && workspaceId !== null && (
  <ScheduleModal 
  workspaceId={workspaceId} 
  cfg={scheduleCfg} 
