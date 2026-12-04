@@ -1004,6 +1004,12 @@ app.include_router(copilot_routes.router, prefix="/api/v1/copilot", tags=["Modul
 app.include_router(keyword_routes.router, prefix="/api/v1/keyword", tags=["Module 5: Keyword Intelligence"], dependencies=_auth)
 app.include_router(workspace_routes.router, prefix="/api/v1/workspaces", tags=["Multi-site Workspace"], dependencies=_auth)
 
+from app.workspace_inspection.router import build_router as _inspection_router
+from app.middleware.auth_middleware import get_current_active_user as _inspection_principal, assert_workspace_access as _inspection_guard
+from app.models.database import get_db as _inspection_db
+app.include_router(_inspection_router(_inspection_db, _inspection_principal, _inspection_guard),
+                   prefix="/api/v1/workspace-inspection", tags=["Workspace inspection"])
+
 from app.workspace_transfer.router import build_router as _transfer_router
 from app.middleware.auth_middleware import require_admin as _transfer_admin, require_mfa_if_admin as _transfer_mfa
 from app.models.database import get_db as _transfer_db

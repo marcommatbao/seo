@@ -15,6 +15,7 @@
  *                          supporting modules + quick actions in a right rail.
  */
 
+import { InactiveWorkspaceInspection } from "@/components/dashboard/InactiveWorkspaceInspection";
 import { Suspense, useEffect } from "react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { useWorkspaceUrlSync } from "@/hooks/useWorkspaceUrlSync";
@@ -54,7 +55,6 @@ function DashboardInner() {
   const availableWorkspaces = useWorkspaceStore((s) => s.availableWorkspaces);
 
   useWorkspaceUrlSync();
-  const { data, loading, refreshing, error, reload } = useOverview();
 
   useEffect(() => {
     if (!loaded) loadWorkspaces();
@@ -69,11 +69,22 @@ function DashboardInner() {
     return (
       <div className="ds min-h-screen px-5 pb-10" style={{ background: "var(--ds-bg)" }}>
         <div className="max-w-[1500px] mx-auto pt-5">
-          {loadError ? <WorkspaceReconnectState onRetry={retry} /> : <NoWorkspaceState />}
+          {loadError ? <WorkspaceReconnectState onRetry={retry} /> : <><NoWorkspaceState /><InactiveWorkspaceInspection /></>}
         </div>
       </div>
     );
   }
+
+  // Never mount the operational overview for a missing, stale or inactive ID.
+  if (!loaded || !activeWorkspaceId || !availableWorkspaces.some(w => w.id === activeWorkspaceId)) {
+    return <LoadingLayout />;
+  }
+  return <ActiveDashboard key={activeWorkspaceId} />;
+}
+
+function ActiveDashboard() {
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const { data, loading, refreshing, error, reload } = useOverview();
 
   const av = data?.data_availability;
   const anyData =
