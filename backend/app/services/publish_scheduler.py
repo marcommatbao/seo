@@ -54,6 +54,13 @@ async def _run_due_publishes() -> None:
         logger.info("Publish scheduler: %d article(s) due", len(due))
 
         for article in due:
+            from app.services.publication_permission import publication_check, PublicationHeld, HOLD_REASON
+            try:
+                publication_check(db, article.workspace_id)()
+            except PublicationHeld:
+                article.error_message = HOLD_REASON
+                db.commit()
+                continue
             try:
                 # Atomic claim against the CURRENT row, not the snapshot above:
                 # publishing earlier articles takes a while, and meanwhile an
@@ -74,13 +81,16 @@ async def _run_due_publishes() -> None:
             try:
                 from app.api.routes.articles import _direct_publish
                 with workspace_job(article.workspace_id, "publish"):
-                    await _direct_publish(
+                    outcome = await _direct_publish(
                         str(article.id),
                         article.workspace_id,
                         category_id=None,
                         hienthi=None,
                     )
-                logger.info("Publish scheduler: published article %s", article.id)
+                if isinstance(outcome, dict) and outcome.get("held"):
+                    logger.info("Publish scheduler: held article %s", article.id)
+                else:
+                    logger.info("Publish scheduler: completed attempt for article %s", article.id)
             except Exception as exc:
                 from app.services.tenant_jobs import log_job_error
                 log_job_error(logger, f"publish article {article.id}", article.workspace_id, exc)

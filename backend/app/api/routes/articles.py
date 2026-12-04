@@ -6,6 +6,7 @@ Save Draft, Schedule, List Drafts, Delete — full article lifecycle.
 
 from __future__ import annotations
 
+from app.services.publication_permission import PublicationHeld, HOLD_REASON, publication_check
 import asyncio
 import json
 import logging
@@ -1298,6 +1299,8 @@ async def publish_now(
                 400, f"Không thể publish article ở trạng thái '{article.status}'"
             )
 
+        publication_check(db, workspace_id)()
+
         # Validate publish credentials per platform
         workspace = db.query(Workspace).filter(
             Workspace.id == workspace_id, Workspace.is_active == True,
@@ -1365,26 +1368,25 @@ async def _direct_publish(article_id: str, workspace_id: int, category_id: Optio
 
     db = SessionLocal()
     try:
-        article = db.query(Article).filter(Article.id == article_id).first()
+        article = db.query(Article).filter(Article.id == article_id, Article.workspace_id == workspace_id).first()
         if not article:
             return
+
+        check = publication_check(db, workspace_id)
+        check()
 
         from app.models.workspace import Workspace
         workspace = db.query(Workspace).filter(
             Workspace.id == workspace_id,
-            Workspace.is_active == True,  # noqa: E712
         ).first()
         if not workspace:
-            article.status = "failed"
-            article.error_message = "Workspace không tồn tại hoặc đã bị tắt"
-            db.commit()
-            return
+            raise PublicationHeld()
 
         # ── matbao.net News (Tin tức) path — separate CMS, not WordPress ──
         platform = getattr(workspace, "platform_type", "wordpress") or "wordpress"
         if platform == "matbao_news":
             from app.services.news_publisher_service import publish_article_to_news
-            news_res = await publish_article_to_news(article, workspace, category_id, hienthi)
+            news_res = await publish_article_to_news(article, workspace, category_id, hienthi, publication_check=check)
             if news_res.get("success"):
                 article.status = "published"
                 article.news_post_id = news_res.get("post_id") or article.news_post_id
@@ -1399,7 +1401,7 @@ async def _direct_publish(article_id: str, workspace_id: int, category_id: Optio
 
         if platform == "cms_headless":
             from app.services.cms_headless_service import publish_article_to_cms
-            cms_res = await publish_article_to_cms(article, workspace)
+            cms_res = await publish_article_to_cms(article, workspace, publication_check=check)
             if cms_res.get("success"):
                 article.status = "published"
                 article.cms_post_id = cms_res.get("post_id") or article.cms_post_id
@@ -1580,6 +1582,7 @@ async def _direct_publish(article_id: str, workspace_id: int, category_id: Optio
             images=[],
             override_featured_media_id=override_featured_media_id,
             schema_meta=_schema_meta,
+            publication_check=check,
         )
 
         if result.success:
@@ -1602,10 +1605,18 @@ async def _direct_publish(article_id: str, workspace_id: int, category_id: Optio
         if result.success:
             from app.services.content_loop import link_published_article
             link_published_article(db, article)
+    except PublicationHeld:
+        db.rollback()
+        article = db.query(Article).filter(Article.id == article_id, Article.workspace_id == workspace_id).first()
+        if article and article.status in ("publishing", "scheduled"):
+            article.status = "scheduled" if article.scheduled_at else "draft"
+            article.error_message = HOLD_REASON
+            db.commit()
+        return {"held": True, "reason": HOLD_REASON}
     except Exception as e:
         logger.error("❌ _direct_publish exception: %s", e, exc_info=True)
         try:
-            article = db.query(Article).filter(Article.id == article_id).first()
+            article = db.query(Article).filter(Article.id == article_id, Article.workspace_id == workspace_id).first()
             if article and article.status == "publishing":
                 article.status = "failed"
                 article.error_message = str(e)[:500]
@@ -1637,6 +1648,7 @@ async def retry_publish(
         if article.status != "failed":
             raise HTTPException(400, "Chỉ retry được article ở trạng thái failed")
 
+        publication_check(db, workspace_id)()
         article.status = "publishing"
         article.error_message = None
         # In current schema, retry_count might not exist. If not, fallback:
@@ -1709,6 +1721,7 @@ async def bulk_action(
                     if article.status not in ("draft", "failed"):
                         results["skipped"].append({"id": aid, "reason": f"Status '{article.status}' không publish được"})
                         continue
+                    publication_check(db, workspace_id)()
                     article.status = "publishing"
                     
                     # Bypass Celery and use direct publish

@@ -7,6 +7,9 @@ Handles retry, index submission, and Telegram notifications.
 """
 
 from __future__ import annotations
+from app.services.publication_permission import (
+    PublicationHeld, HOLD_REASON, publication_check, require_publication_check,
+)
 
 import base64
 import json
@@ -58,6 +61,7 @@ async def publish_post_to_wordpress(
     tags: Optional[list[int]] = None,
     scheduled_date: Optional[datetime] = None,
     status: str = "publish",
+    publication_check=None,
 ) -> dict:
     """
     Publish a new post to WordPress via REST API.
@@ -66,6 +70,7 @@ async def publish_post_to_wordpress(
         {"success": True, "post_id": int, "post_url": str}
         or {"success": False, "error": str}
     """
+    require_publication_check(publication_check)
     api_base = f"{site_url.rstrip('/')}/wp-json/wp/v2"
     creds = base64.b64encode(f"{username}:{app_password}".encode()).decode()
     headers = {
@@ -114,6 +119,7 @@ async def publish_post_to_wordpress(
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
+            require_publication_check(publication_check)
             resp = await client.post(
                 f"{api_base}/posts",
                 json=body,
@@ -133,6 +139,8 @@ async def publish_post_to_wordpress(
                 return {"success": False, "error": f"HTTP {resp.status_code}: {error_text}"}
     except httpx.ConnectError:
         return {"success": False, "error": "Không thể kết nối WordPress"}
+    except PublicationHeld:
+        raise
     except Exception as e:
         logger.error("Publish failed: %s", e)
         return {"success": False, "error": str(e)}
@@ -155,11 +163,22 @@ async def process_publish_queue(db_session) -> dict:
 
     now = datetime.now(timezone.utc)
 
+    # Record a controlled hold without claiming/draining due entries. Exclude
+    # held workspaces BEFORE the batch limit so they cannot starve allowed sites.
+    from sqlalchemy import select
+    allowed = select(Workspace.id).where(Workspace.is_active.is_(True), Workspace.publishing_enabled.is_(True))
+    held = db_session.query(CalendarEntry).filter(
+        CalendarEntry.status == "approved", CalendarEntry.scheduled_date <= now,
+        CalendarEntry.content_html.isnot(None), ~CalendarEntry.workspace_id.in_(allowed),
+    ).update({CalendarEntry.error_message: HOLD_REASON}, synchronize_session=False)
+    db_session.commit()
+
     # Get entries ready to publish
     entries = (
         db_session.query(CalendarEntry)
         .filter(
             CalendarEntry.status == "approved",
+            CalendarEntry.workspace_id.in_(allowed),
             CalendarEntry.scheduled_date <= now,
             CalendarEntry.content_html.isnot(None),
         )
@@ -168,9 +187,17 @@ async def process_publish_queue(db_session) -> dict:
         .all()
     )
 
-    stats = {"processed": 0, "published": 0, "failed": 0}
+    stats = {"processed": 0, "published": 0, "failed": 0, "held": held}
 
     for entry in entries:
+        check = publication_check(db_session, entry.workspace_id)
+        try:
+            check()
+        except PublicationHeld:
+            entry.error_message = HOLD_REASON
+            db_session.commit()
+            stats["held"] = stats.get("held", 0) + 1
+            continue
         stats["processed"] += 1
         entry.status = "publishing"
         db_session.commit()
@@ -219,97 +246,109 @@ async def process_publish_queue(db_session) -> dict:
                 stats["failed"] += 1
                 continue
 
-        # Dispatch publish based on platform
-        if platform == "nextjs":
-            from app.services.nextjs_publisher_service import publish_post_to_nextjs
-            # Build slug from title if not available
-            slug = getattr(entry, "slug", None) or _slugify(entry.title)
-            result = await publish_post_to_nextjs(
-                api_url=ws.nextjs_api_url,
-                api_key=ws.nextjs_api_key,
-                title=entry.title,
-                content_html=entry.content_html or "",
-                slug=slug,
-                meta_title=entry.meta_title,
-                meta_description=entry.meta_description,
-                focus_keyword=entry.focus_keyword,
-                featured_image_url=getattr(entry, "featured_image_url", None),
-                status="publish",
-                # Next.js has no SEO plugin → send full schema; the site must
-                # render it as <script type="application/ld+json"> itself.
-                schema_json=getattr(entry, "schema_jsonld", None),
-                # Stable cross-system id (prefer the linked article UUID).
-                external_id=str(getattr(entry, "article_id", None) or entry.id),
-            )
-        elif platform == "cms_headless":
-            from app.services.cms_headless_service import publish_to_cms
-            _cat = getattr(ws, "cms_default_category_id", None)
-            _kw = getattr(entry, "focus_keyword", "") or ""
-            result = await publish_to_cms(
-                ws.nextjs_api_url,
-                getattr(ws, "cms_username", "") or "",
-                getattr(ws, "cms_password", "") or "",
-                title=entry.title or "",
-                content_html=entry.content_html or "",
-                meta_title=entry.meta_title,
-                meta_description=entry.meta_description,
-                tags=[t.strip() for t in _kw.split(",") if t.strip()],
-                category_ids=[_cat] if _cat else [],
-                cover_image=getattr(entry, "featured_image_url", None),
-                slug=getattr(entry, "slug", None) or _slugify(entry.title),
-                site_url=getattr(ws, "site_url", "") or "",
-            )
-        elif platform == "matbao_news":
-            from app.services.news_publisher_service import (
-                upsert_news, _resolve_image_base64, DEFAULT_NEWS_API_URL,
-            )
-            kw = getattr(entry, "focus_keyword", "") or ""
-            news_payload: dict = {
-                "id": 0,  # scheduled entries publish fresh (create)
-                "tieude": entry.title or "",
-                "tongquat": entry.meta_description or "",
-                "noidung": entry.content_html or "",
-                "metadesc": entry.meta_description or "",
-                "metakeyword": kw,
-                "tag": kw,
-                "hienthi": True,
-            }
-            if getattr(ws, "news_default_machuyenmuc", None):
-                news_payload["machuyenmuc"] = int(ws.news_default_machuyenmuc)
-            if getattr(ws, "news_default_servicetype", None):
-                news_payload["servicetype"] = int(ws.news_default_servicetype)
-            fimg = getattr(entry, "featured_image_url", None)
-            if fimg:
-                b64 = await _resolve_image_base64([{"url": fimg, "is_featured": True}])
-                if b64:
-                    news_payload["hinhanh"] = b64
-                    news_payload["tenhinhanh"] = (entry.title or "tin-tuc")[:120]
-            nr = await upsert_news(
-                (getattr(ws, "news_api_url", None) or DEFAULT_NEWS_API_URL),
-                ws.news_api_key, news_payload,
-            )
-            if nr.get("success"):
-                _d = nr.get("data") or {}
-                result = {"success": True, "post_id": _d.get("id"), "post_url": _d.get("link", "")}
+        try:
+            # Dispatch publish based on platform
+            if platform == "nextjs":
+                from app.services.nextjs_publisher_service import publish_post_to_nextjs
+                # Build slug from title if not available
+                slug = getattr(entry, "slug", None) or _slugify(entry.title)
+                result = await publish_post_to_nextjs(
+                    api_url=ws.nextjs_api_url,
+                    api_key=ws.nextjs_api_key,
+                    title=entry.title,
+                    content_html=entry.content_html or "",
+                    slug=slug,
+                    meta_title=entry.meta_title,
+                    meta_description=entry.meta_description,
+                    focus_keyword=entry.focus_keyword,
+                    featured_image_url=getattr(entry, "featured_image_url", None),
+                    status="publish",
+                    # Next.js has no SEO plugin → send full schema; the site must
+                    # render it as <script type="application/ld+json"> itself.
+                    schema_json=getattr(entry, "schema_jsonld", None),
+                    # Stable cross-system id (prefer the linked article UUID).
+                    external_id=str(getattr(entry, "article_id", None) or entry.id),
+                    publication_check=check,
+                )
+            elif platform == "cms_headless":
+                from app.services.cms_headless_service import publish_to_cms
+                _cat = getattr(ws, "cms_default_category_id", None)
+                _kw = getattr(entry, "focus_keyword", "") or ""
+                result = await publish_to_cms(
+                    ws.nextjs_api_url,
+                    getattr(ws, "cms_username", "") or "",
+                    getattr(ws, "cms_password", "") or "",
+                    title=entry.title or "",
+                    content_html=entry.content_html or "",
+                    meta_title=entry.meta_title,
+                    meta_description=entry.meta_description,
+                    tags=[t.strip() for t in _kw.split(",") if t.strip()],
+                    category_ids=[_cat] if _cat else [],
+                    cover_image=getattr(entry, "featured_image_url", None),
+                    slug=getattr(entry, "slug", None) or _slugify(entry.title),
+                    site_url=getattr(ws, "site_url", "") or "",
+                    publication_check=check,
+                )
+            elif platform == "matbao_news":
+                from app.services.news_publisher_service import (
+                    upsert_news, _resolve_image_base64, DEFAULT_NEWS_API_URL,
+                )
+                kw = getattr(entry, "focus_keyword", "") or ""
+                news_payload: dict = {
+                    "id": 0,  # scheduled entries publish fresh (create)
+                    "tieude": entry.title or "",
+                    "tongquat": entry.meta_description or "",
+                    "noidung": entry.content_html or "",
+                    "metadesc": entry.meta_description or "",
+                    "metakeyword": kw,
+                    "tag": kw,
+                    "hienthi": True,
+                }
+                if getattr(ws, "news_default_machuyenmuc", None):
+                    news_payload["machuyenmuc"] = int(ws.news_default_machuyenmuc)
+                if getattr(ws, "news_default_servicetype", None):
+                    news_payload["servicetype"] = int(ws.news_default_servicetype)
+                fimg = getattr(entry, "featured_image_url", None)
+                if fimg:
+                    b64 = await _resolve_image_base64([{"url": fimg, "is_featured": True}])
+                    if b64:
+                        news_payload["hinhanh"] = b64
+                        news_payload["tenhinhanh"] = (entry.title or "tin-tuc")[:120]
+                nr = await upsert_news(
+                    (getattr(ws, "news_api_url", None) or DEFAULT_NEWS_API_URL),
+                    ws.news_api_key, news_payload,
+                    publication_check=check,
+                )
+                if nr.get("success"):
+                    _d = nr.get("data") or {}
+                    result = {"success": True, "post_id": _d.get("id"), "post_url": _d.get("link", "")}
+                else:
+                    result = {"success": False, "error": nr.get("error")}
             else:
-                result = {"success": False, "error": nr.get("error")}
-        else:
-            result = await publish_post_to_wordpress(
-                site_url=ws.wp_base_url,
-                username=ws.wp_username,
-                app_password=ws.wp_app_password,
-                seo_plugin=ws.seo_plugin or "rankmath",
-                title=entry.title,
-                content_html=entry.content_html or "",
-                meta_title=entry.meta_title,
-                meta_description=entry.meta_description,
-                focus_keyword=entry.focus_keyword,
-                schema_jsonld=entry.schema_jsonld,
-                featured_media_id=entry.featured_image_wp_id,
-                status="publish",
-            )
+                result = await publish_post_to_wordpress(
+                    site_url=ws.wp_base_url,
+                    username=ws.wp_username,
+                    app_password=ws.wp_app_password,
+                    seo_plugin=ws.seo_plugin or "rankmath",
+                    title=entry.title,
+                    content_html=entry.content_html or "",
+                    meta_title=entry.meta_title,
+                    meta_description=entry.meta_description,
+                    focus_keyword=entry.focus_keyword,
+                    schema_jsonld=entry.schema_jsonld,
+                    featured_media_id=entry.featured_image_wp_id,
+                    status="publish",
+                    publication_check=check,
+                )
 
-        # Log
+            # Log
+        except PublicationHeld:
+            entry.status = "approved"
+            entry.error_message = HOLD_REASON
+            db_session.commit()
+            stats["held"] = stats.get("held", 0) + 1
+            continue
+
         log = PublishLog(
             entry_id=entry.id,
             workspace_id=ws.id,

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { PlugZap, SearchCheck, Shield, RefreshCw, AlertTriangle } from "lucide-react";
 import { useModuleNav } from "./nav";
 import { isRouteHidden } from "@/lib/hidden-modules";
@@ -115,8 +117,9 @@ export function WorkspaceReconnectState({ onRetry }: { onRetry: () => void }) {
 export function NoWorkspaceState() {
   return (
     <div className="ds-card p-8 text-center">
-      <h2 className="text-lg font-semibold text-[var(--ds-t1)]">Chưa có website nào</h2>
-      <p className="text-sm text-[var(--ds-t3)] mt-1.5">Thêm một website/property trong mục Workspaces để bắt đầu.</p>
+      <h2 className="text-lg font-semibold text-[var(--ds-t1)]">Chưa có website đang hoạt động</h2>
+      <p className="text-sm text-[var(--ds-t3)] mt-1.5">Mở Workspaces để xem website và trạng thái quản lý.</p>
+      <Link href="/workspaces" className="ds-focus inline-block mt-4 underline">Mở Workspaces</Link>
     </div>
   );
 }

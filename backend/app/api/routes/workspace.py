@@ -35,6 +35,7 @@ class _AccountScope:
 
 
 from app.schemas.workspace import (
+    PublishingPermissionRequest,
     WorkspaceCreate,
     WorkspaceDashboard,
     WorkspaceResponse,
@@ -119,6 +120,7 @@ def _ws_to_response(ws: Workspace) -> WorkspaceResponse:
         pending_count=ws.pending_count or 0,
         avg_seo_score=ws.avg_seo_score or 0,
         is_active=ws.is_active,
+        publishing_enabled=ws.publishing_enabled,
         geo_scan_enabled=getattr(ws, "geo_scan_enabled", False) or False,
         created_at=ws.created_at,
         updated_at=ws.updated_at,
@@ -190,7 +192,7 @@ def create_workspace(
     existing = (
         account_workspace_filter(db.query(Workspace), Workspace, _AccountScope(target_account))
         .filter(Workspace.site_url == site_url)
-        .first()
+        .with_for_update().populate_existing().first()
     )
     
     if existing:
@@ -214,6 +216,7 @@ def create_workspace(
             existing.nano_banana_api_key = data.nano_banana_api_key
             existing.nano_banana_project_id = data.nano_banana_project_id
             existing.monthly_target = data.monthly_target
+            existing.publishing_enabled = False
             existing.is_active = True
             db.commit()
             db.refresh(existing)
@@ -261,7 +264,7 @@ def create_workspace(
 def update_workspace(data: WorkspaceUpdate, workspace_id: int = Depends(require_workspace_access), db: Session = Depends(get_db)):
     # require_workspace_access: admin chỉ sửa được website CỦA KHÁCH MÌNH (trước đây sửa được mọi website)
     """Cập nhật workspace (partial update)."""
-    ws = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    ws = db.query(Workspace).filter(Workspace.id == workspace_id).with_for_update().populate_existing().first()
     if not ws:
         raise HTTPException(status_code=404, detail="Workspace không tồn tại")
 
@@ -269,7 +272,9 @@ def update_workspace(data: WorkspaceUpdate, workspace_id: int = Depends(require_
     for key, value in update_data.items():
         if key in URL_FIELDS and value:
             value = _normalize_url_field(value)
-        setattr(ws, key, value)
+        update_data[key] = value
+    from app.services.publication_permission import apply_workspace_changes
+    apply_workspace_changes(ws, update_data)
 
     from sqlalchemy.exc import IntegrityError
     try:
@@ -282,15 +287,28 @@ def update_workspace(data: WorkspaceUpdate, workspace_id: int = Depends(require_
     return _ws_to_response(ws)
 
 
+@router.post("/{workspace_id}/publishing-permission", response_model=WorkspaceResponse,
+             dependencies=[Depends(require_admin), Depends(require_mfa_if_admin)])
+@audit_action("SET_WORKSPACE_PUBLISHING_PERMISSION", "workspace",
+              get_entity_id=lambda r, **kw: str(kw.get("workspace_id", "")))
+def set_workspace_publishing_permission(data: PublishingPermissionRequest,
+        workspace_id: int = Depends(require_workspace_access), db: Session = Depends(get_db),
+        current_user: User = Depends(get_current_active_user)):
+    from app.services.publication_permission import assert_publication_admin_mfa, set_publication_permission
+    assert_publication_admin_mfa(current_user)
+    return _ws_to_response(set_publication_permission(db, workspace_id, data))
+
+
 @router.delete("/{workspace_id}", dependencies=[Depends(require_admin), Depends(require_mfa_if_admin)])
 @audit_action("DELETE_WORKSPACE", "workspace",
               get_entity_id=lambda r, **kw: str(kw.get("workspace_id", "")))
 def delete_workspace(workspace_id: int = Depends(require_workspace_access), db: Session = Depends(get_db)):
     # require_workspace_access: admin chỉ xoá được website CỦA KHÁCH MÌNH (trước đây xoá được mọi website)
     """Soft delete workspace (set is_active=False)."""
-    ws = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    ws = db.query(Workspace).filter(Workspace.id == workspace_id).with_for_update().populate_existing().first()
     if not ws:
         raise HTTPException(status_code=404, detail="Workspace không tồn tại")
+    ws.publishing_enabled = False
     ws.is_active = False
     db.commit()
     return {"success": True, "message": f"Workspace '{ws.name}' đã bị vô hiệu hóa"}

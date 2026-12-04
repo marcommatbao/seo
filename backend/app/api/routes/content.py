@@ -7,6 +7,7 @@ Endpoints for E-E-A-T Content Generation + Content Decay Detection
 
 from __future__ import annotations
 
+from app.services.publication_permission import PublicationHeld, HOLD_REASON, publication_check
 import logging
 from typing import Optional
 
@@ -352,6 +353,9 @@ async def upload_to_wordpress(
         if not workspace:
             raise HTTPException(404, "Workspace không tồn tại hoặc đã bị xóa")
 
+        check = publication_check(db, request.workspace_id)
+        check()
+
         platform_type = getattr(workspace, "platform_type", "wordpress") or "wordpress"
 
         # ── matbao.net News path ──
@@ -394,6 +398,7 @@ async def upload_to_wordpress(
             images=request.images,
             machuyenmuc=machuyenmuc,
             servicetype=servicetype,
+            publication_check=check,
         )
         if not news_result.get("success"):
             raise HTTPException(502, detail=news_result.get("error", "Publish News thất bại."))
@@ -422,6 +427,7 @@ async def upload_to_wordpress(
         focus_keyword=request.focus_keyword,
         schema_json=request.schema_json,
         images=request.images,
+        publication_check=check,
     )
 
     if not result.success:

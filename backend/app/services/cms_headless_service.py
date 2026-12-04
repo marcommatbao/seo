@@ -37,6 +37,7 @@ GenSeo change.
 """
 
 from __future__ import annotations
+from app.services.publication_permission import PublicationHeld, require_publication_check
 
 import logging
 from typing import Optional
@@ -226,6 +227,7 @@ async def publish_to_cms(
     slug: Optional[str] = None,
     existing_id: Optional[str] = None,
     site_url: str = "",
+    publication_check=None,
 ) -> dict:
     """
     Create-or-update a row on the CMS and flip it live.
@@ -235,6 +237,7 @@ async def publish_to_cms(
 
     Returns {"success": bool, "post_id": str, "post_url": str, "error": str}.
     """
+    require_publication_check(publication_check)
     if _base_url_problem(base_url):
         return {"success": False, "error": _base_url_problem(base_url)}
     if not username or not password:
@@ -273,6 +276,7 @@ async def publish_to_cms(
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             if existing_id:
+                require_publication_check(publication_check)
                 res = await client.patch(
                     _endpoint(base_url, f"admin/articles/{existing_id}"),
                     json=payload, headers=headers,
@@ -281,11 +285,13 @@ async def publish_to_cms(
                     # Row deleted on the CMS side — fall back to creating a new one
                     # rather than failing the publish outright.
                     existing_id = None
+                    require_publication_check(publication_check)
                     res = await client.post(
                         _endpoint(base_url, "admin/articles"),
                         json=payload, headers=headers,
                     )
             else:
+                require_publication_check(publication_check)
                 res = await client.post(
                     _endpoint(base_url, "admin/articles"),
                     json=payload, headers=headers,
@@ -302,6 +308,7 @@ async def publish_to_cms(
                 return {"success": False, "error": "CMS không trả về id bài viết."}
 
             # Creating leaves the row in DRAFT — a separate call flips it live.
+            require_publication_check(publication_check)
             pub = await client.patch(
                 _endpoint(base_url, f"admin/articles/{post_id}/publish"),
                 json={}, headers=headers,
@@ -312,6 +319,8 @@ async def publish_to_cms(
                     "error": f"Đã lưu bài lên CMS nhưng không đăng được: {_error_text(pub)}",
                 }
             published = pub.json() or {}
+    except PublicationHeld:
+        raise
     except Exception as e:
         logger.error("CMS publish failed (%s): %s", base_url, e)
         return {"success": False, "error": f"Lỗi khi đăng lên CMS: {e}"}
@@ -322,8 +331,9 @@ async def publish_to_cms(
     return {"success": True, "post_id": str(post_id), "post_url": post_url, "error": None}
 
 
-async def publish_article_to_cms(article, workspace) -> dict:
+async def publish_article_to_cms(article, workspace, *, publication_check=None) -> dict:
     """Publish (or re-publish) a GenSeo Article to the workspace's headless CMS."""
+    require_publication_check(publication_check)
     default_cat = getattr(workspace, "cms_default_category_id", None)
     return await publish_to_cms(
         (getattr(workspace, "nextjs_api_url", "") or "").strip(),
@@ -338,6 +348,7 @@ async def publish_article_to_cms(article, workspace) -> dict:
         cover_image=_first_image_url(article),
         existing_id=getattr(article, "cms_post_id", None),
         site_url=getattr(workspace, "site_url", "") or "",
+        publication_check=publication_check,
     )
 
 

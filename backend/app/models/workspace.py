@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import false, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from app.models.database import Base
 import app.models.account  # noqa: F401  — đăng ký bảng accounts/plans cho khoá ngoại account_id
 from app.core.encrypted_types import EncryptedString  # encrypts secrets at rest
@@ -23,6 +23,8 @@ class Workspace(Base):
     # theo dõi cùng một tên miền, và khách B thêm URL khách A từng xoá không
     # còn "hồi sinh" workspace của A.
     __table_args__ = (UniqueConstraint("account_id", "site_url", name="ux_workspaces_account_site"),)
+
+    publishing_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     # Khách sở hữu website. NULL chỉ tồn tại trước backfill (main.py gán account 1).

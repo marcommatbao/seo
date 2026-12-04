@@ -12,11 +12,26 @@ def command(port=None):
             '--host', '0.0.0.0', '--port', str(int(value))]
 
 
+def publication_migration_enabled():
+    value = os.environ.get('APPLY_WORKSPACE_PUBLICATION_MIGRATION', 'false')
+    if value not in ('true', 'false'):
+        raise ValueError('APPLY_WORKSPACE_PUBLICATION_MIGRATION must be true or false')
+    return value == 'true'
+
+
 def main():
     try:
         args = command()
+        enabled = publication_migration_enabled()
     except ValueError as error:
         raise SystemExit(str(error)) from None
+    if enabled:
+        try:
+            from deploy_migrations import startup_publication_008
+            startup_publication_008()
+        except Exception:
+            raise SystemExit('Publication startup migration failed; details suppressed.') from None
+        print('publication008 schema verified', flush=True)
     os.execv(sys.executable, args)
 
 

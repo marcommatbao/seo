@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StrictBool
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -71,6 +71,7 @@ class WorkspaceCreate(BaseModel):
 
 class WorkspaceUpdate(BaseModel):
     """Cập nhật Workspace (partial update)."""
+    model_config = ConfigDict(extra="forbid")
     name: Optional[str] = None
     site_url: Optional[str] = None
     platform_type: Optional[str] = None
@@ -115,6 +116,14 @@ class WorkspaceUpdate(BaseModel):
 # ══════════════════════════════════════════════════════════════════════
 #  Response Models
 # ══════════════════════════════════════════════════════════════════════
+
+class PublishingPermissionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: StrictBool
+    expected_enabled: StrictBool
+    confirmed_site_url: str = Field(min_length=1, max_length=500)
+    confirmation: str = Field(min_length=1, max_length=32)
+
 
 class WorkspaceResponse(BaseModel):
     """Response cho 1 workspace."""
@@ -188,6 +197,7 @@ class WorkspaceResponse(BaseModel):
     geo_scan_enabled: bool = False
 
     # Meta
+    publishing_enabled: bool = False
     is_active: bool = True
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

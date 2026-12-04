@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, type User } from "@/hooks/useAuth";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -15,10 +15,12 @@ import {
  Loader2,
  X,
  Send,
- Trash2,
  ExternalLink,
  Wifi,
 } from "lucide-react";
+
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import { publishingText as copy, publicationLabel, supportsPublicationGuard, canChangeWorkspace, canSubmitAction, matchesAction, confirmationPhrase, performWorkspaceAction, readWorkspace, type WorkspaceAction, type PublicationWorkspace } from "@/lib/workspacePublishing";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -54,6 +56,7 @@ interface Workspace {
  pending_count: number;
  avg_seo_score: number;
  is_active: boolean;
+ publishing_enabled?: boolean | null;
  anomaly_click_drop_threshold: number | null;
  anomaly_position_drop_threshold: number | null;
  anomaly_ctr_drop_threshold: number | null;
@@ -73,6 +76,10 @@ interface Dashboard {
 
 export default function WorkspacesPage() {
  const { user, loading: authLoading } = useAuth();
+ return <WorkspaceManagement key={`${user?.id ?? ""}:${user?.role ?? ""}:${authLoading}`} user={user} authLoading={authLoading} />;
+}
+
+function WorkspaceManagement({ user, authLoading }: { user: User | null; authLoading: boolean }) {
  const canManageInactive = user?.role === "admin" || user?.role === "superadmin";
  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
  const requestSequence = useRef(0);
@@ -83,6 +90,31 @@ export default function WorkspacesPage() {
  const [editingWs, setEditingWs] = useState<Workspace | null>(null);
  const [testingId, setTestingId] = useState<number | null>(null);
  const [testResult, setTestResult] = useState<any>(null);
+
+ const [action, setAction] = useState<WorkspaceAction | null>(null);
+ const [siteConfirmation, setSiteConfirmation] = useState("");
+ const [phrase, setPhrase] = useState("");
+ const [actionPhase, setActionPhase] = useState<"ready" | "pending" | "unknown" | "observed">("ready");
+ const [actionMessage, setActionMessage] = useState("");
+ const [observed, setObserved] = useState<PublicationWorkspace | null>(null);
+ const actionBusy = useRef(false);
+ const actionController = useRef<AbortController | null>(null);
+ const dialogRef = useRef<HTMLDialogElement | null>(null);
+ const identity = `${user?.id ?? ""}:${user?.role ?? ""}`;
+ const currentIdentity = useRef(identity);
+ useEffect(() => { currentIdentity.current = identity; }, [identity]);
+ useEffect(() => {
+  const sequence = requestSequence;
+  return () => { actionController.current?.abort(); sequence.current++; };
+ }, []);
+ useEffect(() => {
+  if (action && !dialogRef.current?.open) dialogRef.current?.showModal();
+ }, [action]);
+ const openAction = (ws: Workspace, kind: WorkspaceAction["kind"]) => {
+  if (actionBusy.current || actionPhase === "unknown") return;
+  setAction({workspace: {...ws}, kind, enabled: kind === "activation" ? !ws.is_active : ws.publishing_enabled === false});
+  setSiteConfirmation(""); setPhrase(""); setActionMessage(""); setObserved(null); setActionPhase("ready");
+ };
 
  // Form state
  const [form, setForm] = useState({
@@ -166,10 +198,30 @@ export default function WorkspacesPage() {
  finally { setTestingId(null); }
  };
 
- const handleDelete = async (wsId: number) => {
- if (!confirm("Bạn có chắc muốn vô hiệu hóa workspace này?")) return;
- await fetch(`${API_BASE}/api/v1/workspaces/${wsId}`, { method: "DELETE" });
- fetchDashboard();
+ const refreshConfirmed = async () => {
+ await useWorkspaceStore.getState().loadWorkspaces();
+ await fetchDashboard();
+ };
+ const submitAction = async (reconcile = false) => {
+ if (!action || !canSubmitAction(actionPhase, actionBusy.current, reconcile)) return;
+ if (!canChangeWorkspace(user?.role, action)) return;
+ actionBusy.current = true;
+ const owner = identity;
+ const controller = new AbortController(); actionController.current = controller;
+ setActionPhase("pending");
+ try {
+  const ws = reconcile ? await readWorkspace(action, controller.signal) : await performWorkspaceAction(user?.role, action, siteConfirmation, phrase, controller.signal, async () => {
+   if (currentIdentity.current === owner && !controller.signal.aborted) await refreshConfirmed();
+  });
+  if (controller.signal.aborted || currentIdentity.current !== owner) return;
+  if (reconcile && matchesAction(ws, action)) await refreshConfirmed();
+  if (controller.signal.aborted || currentIdentity.current !== owner) return;
+  setObserved(ws); setActionPhase("observed"); setActionMessage(copy.observed);
+ } catch {
+  if (!controller.signal.aborted && currentIdentity.current === owner) {
+   setActionPhase("unknown"); setActionMessage(copy.unknownMutation);
+  }
+ } finally { if (currentIdentity.current === owner) actionBusy.current = false; }
  };
 
  const openEdit = (ws: Workspace) => {
@@ -246,7 +298,7 @@ export default function WorkspacesPage() {
  </h1>
  <p className="text-gray-500 mt-2 text-sm">Quản lý tất cả WordPress sites từ một nơi</p>
  </div>
- <button onClick={() => { resetForm(); setEditingWs(null); setShowModal(true); }}
+ <button disabled={actionPhase === "pending" || actionPhase === "unknown"} onClick={() => { resetForm(); setEditingWs(null); setShowModal(true); }}
  className="bg-violet-500 hover:bg-violet-400 text-white font-bold py-2.5 px-5 rounded-lg flex items-center gap-2 text-sm transition-all active:scale-95">
  <Plus size={16} />Thêm Site
  </button>
@@ -284,18 +336,20 @@ export default function WorkspacesPage() {
  </a>
  </div>
  <div className="flex gap-1">
- <button onClick={() => openEdit(ws)} title="Cài đặt"
+ <button disabled={actionPhase === "pending" || actionPhase === "unknown"} onClick={() => openEdit(ws)} title="Cài đặt"
  className="p-1.5 rounded-lg text-gray-500 hover:text-violet-400 hover:bg-violet-500/10 transition-all">
  <Settings size={14} />
  </button>
- <button onClick={() => handleDelete(ws.id)} title="Vô hiệu hóa"
- className="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-all">
- <Trash2 size={14} />
- </button>
+
  </div>
  </div>
 
- {!ws.is_active && <span className="text-xs text-gray-400">Vô hiệu hóa</span>}
+ <p className="text-xs text-gray-400">{ws.is_active ? copy.active : copy.inactive} · {publicationLabel(ws)}</p>
+ {canManageInactive && <div className="flex flex-wrap gap-2 my-3 text-xs">
+ <button className="ds-focus border border-gray-700 rounded px-2 py-2 disabled:opacity-50" disabled={actionPhase === "pending" || actionPhase === "unknown" || !supportsPublicationGuard(ws)} onClick={() => openAction(ws, "activation")}>{ws.is_active ? copy.deactivate : copy.activate}</button>
+ <button className="ds-focus border border-gray-700 rounded px-2 py-2 disabled:opacity-50" disabled={actionPhase === "pending" || actionPhase === "unknown" || !ws.is_active || !supportsPublicationGuard(ws)} onClick={() => openAction(ws, "publication")}>{ws.publishing_enabled === true ? copy.hold : copy.allow}</button>
+ {!supportsPublicationGuard(ws) && <p>{copy.prerequisite}</p>}
+ </div>}
  {/* Platform + Niche + Plugin */}
  <div className="flex flex-wrap gap-1.5 mb-3">
  {ws.platform_type === "nextjs" ? (
@@ -353,7 +407,7 @@ export default function WorkspacesPage() {
  <span className={`flex items-center gap-1 ${ws.telegram_configured ? "text-cyan-400" : "text-gray-600"}`}>
  <Send size={10} />{ws.telegram_configured ? "TG ✓" : "TG ✗"}
  </span>
- <button onClick={() => handleTest(ws.id)} disabled={testingId === ws.id}
+ <button onClick={() => handleTest(ws.id)} disabled={testingId === ws.id || actionPhase === "pending" || actionPhase === "unknown"}
  className="ml-auto text-gray-500 hover:text-emerald-400 flex items-center gap-1 transition-all">
  {testingId === ws.id ? <Loader2 size={10} className="animate-spin" /> : <Wifi size={10} />}
  Test
@@ -385,6 +439,24 @@ export default function WorkspacesPage() {
  ))}
  </div>
 
+ {action && <dialog ref={dialogRef} aria-labelledby="workspace-action-title" onCancel={e => { if (actionPhase === "pending" || actionPhase === "unknown") e.preventDefault(); else setAction(null); }} className="m-auto bg-[#1A1D21] text-gray-300 border border-gray-700 rounded-xl p-5 w-[calc(100%-2rem)] max-w-lg backdrop:bg-black/70">
+ <h2 id="workspace-action-title" className="text-white font-bold">{copy.title}</h2>
+ <p className="mt-2 break-words">{action.workspace.name} · #{action.workspace.id}<br />{action.workspace.site_url}</p>
+ <p className="my-3">{action.kind === "activation" ? copy.activationNotice : copy.publicationNotice}</p>
+ <p>{action.kind === "activation" ? `${action.workspace.is_active ? copy.active : copy.inactive} → ${action.enabled ? copy.active : copy.inactive}` : `${publicationLabel(action.workspace)} → ${action.enabled ? copy.allowed : copy.locked}`}</p>
+ {actionPhase === "ready" && <div className="space-y-3 my-3">
+ <label className="block">{copy.site}<input autoFocus className="block w-full bg-gray-900 border border-gray-600 rounded p-2" value={siteConfirmation} onChange={e => setSiteConfirmation(e.target.value)} /></label>
+ {action.kind === "publication" && <label className="block">{copy.phrase}: <code>{confirmationPhrase(action)}</code><input className="block w-full bg-gray-900 border border-gray-600 rounded p-2" value={phrase} onChange={e => setPhrase(e.target.value)} /></label>}
+ </div>}
+ <p role="status" className="my-3">{actionMessage}</p>
+ {observed && <p>{observed.is_active ? copy.active : copy.inactive} · {publicationLabel(observed)}</p>}
+ <div className="flex flex-wrap gap-3 mt-4">
+ {actionPhase === "ready" && <button className="ds-focus rounded bg-violet-600 px-4 py-2 disabled:opacity-50" disabled={!canChangeWorkspace(user?.role, action) || siteConfirmation !== action.workspace.site_url || phrase !== confirmationPhrase(action)} onClick={() => submitAction()}>{copy.confirm}</button>}
+ {actionPhase === "unknown" && <button className="ds-focus border rounded px-4 py-2" onClick={() => submitAction(true)}>{copy.read}</button>}
+ {actionPhase === "pending" && <Loader2 aria-label="Đang xác minh" className="animate-spin" />}
+ <button className="ds-focus border rounded px-4 py-2 disabled:opacity-50" disabled={actionPhase === "pending" || actionPhase === "unknown"} onClick={() => setAction(null)}>{copy.close}</button>
+ </div>
+ </dialog>}
  {/* Modal */}
  {showModal && (
  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -668,7 +740,7 @@ export default function WorkspacesPage() {
  <div className="flex justify-end gap-2 p-4 border-t border-gray-800">
  <button onClick={() => { setShowModal(false); setEditingWs(null); }}
  className="px-4 py-2 text-sm text-gray-400 hover:text-white transition-all">Hủy</button>
- <button onClick={handleSave}
+ <button disabled={actionPhase === "pending" || actionPhase === "unknown"} onClick={handleSave}
  className="bg-violet-500 hover:bg-violet-400 text-white font-bold py-2 px-5 rounded-lg text-sm transition-all active:scale-95">
  {editingWs ? "Cập nhật" : "Tạo mới"}
  </button>

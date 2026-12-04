@@ -11,6 +11,7 @@ Auth: X-API-Key header.
 """
 
 from __future__ import annotations
+from app.services.publication_permission import PublicationHeld, require_publication_check
 
 import logging
 from typing import Optional
@@ -42,6 +43,7 @@ async def publish_post_to_nextjs(
     author: Optional[str] = None,
     schema_json: Optional[str] = None,
     external_id: Optional[str] = None,
+    publication_check=None,
 ) -> dict:
     """
     Publish bài viết lên Next.js site qua API contract chuẩn.
@@ -65,6 +67,7 @@ async def publish_post_to_nextjs(
         {"success": True, "post_id": int, "post_url": str, "published_at": str}
         {"success": False, "error": str}
     """
+    require_publication_check(publication_check)
     endpoint = f"{api_url.rstrip('/')}/api/genseo/publish"
     headers = {
         "X-API-Key": api_key,
@@ -97,6 +100,7 @@ async def publish_post_to_nextjs(
 
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            require_publication_check(publication_check)
             resp = await client.post(endpoint, json=body, headers=headers)
 
         if resp.status_code == 401:
@@ -119,6 +123,8 @@ async def publish_post_to_nextjs(
         return {"success": False, "error": f"Không thể kết nối tới {api_url}"}
     except httpx.TimeoutException:
         return {"success": False, "error": f"Timeout khi kết nối tới {api_url}"}
+    except PublicationHeld:
+        raise
     except Exception as e:
         logger.error("Next.js publish failed: %s", e)
         return {"success": False, "error": str(e)}

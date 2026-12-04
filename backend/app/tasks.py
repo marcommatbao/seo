@@ -7,6 +7,7 @@ Each task wraps a service call with retry + error handling.
 
 from __future__ import annotations
 
+from app.services.publication_permission import PublicationHeld, HOLD_REASON, publication_check
 import logging
 
 logger = logging.getLogger(__name__)
@@ -144,7 +145,13 @@ def publish_scheduled_article(self, article_id: str):
     logger.info("📤 Task: publish_scheduled_article article_id=%s", article_id)
 
     db = SessionLocal()
+    claimed_by_this_attempt = False
     try:
+        scope = db.query(Article.workspace_id).filter(Article.id == article_id).first()
+        if not scope:
+            return
+        check = publication_check(db, scope[0])
+        check()
         # Atomic claim: only a message for an article that is STILL scheduled
         # and due may publish it, and only one consumer wins. A cancelled
         # (status → draft) or rescheduled (scheduled_at moved later) article
@@ -161,19 +168,16 @@ def publish_scheduled_article(self, article_id: str):
         if claimed != 1:
             logger.info("Article %s not due/scheduled or already claimed — skipping", article_id)
             return
+        claimed_by_this_attempt = True
         article = db.query(Article).filter(Article.id == article_id).first()
         if not article:
             return
 
         workspace = db.query(Workspace).filter(
             Workspace.id == article.workspace_id,
-            Workspace.is_active == True,  # noqa: E712
         ).first()
         if not workspace:
-            article.status = "failed"
-            article.error_message = "Workspace không tồn tại hoặc đã bị tắt"
-            db.commit()
-            return
+            raise PublicationHeld()
 
         # Route by platform. This task drove the WordPress publisher
         # unconditionally, so every non-WordPress workspace failed here with
@@ -195,7 +199,7 @@ def publish_scheduled_article(self, article_id: str):
 
             from app.services.news_publisher_service import publish_article_to_news
 
-            news_res = _run_async(publish_article_to_news(article, workspace))
+            news_res = _run_async(publish_article_to_news(article, workspace, publication_check=check))
             if news_res.get("success"):
                 article.status = "published"
                 article.news_post_id = news_res.get("post_id") or article.news_post_id
@@ -222,7 +226,7 @@ def publish_scheduled_article(self, article_id: str):
 
             from app.services.cms_headless_service import publish_article_to_cms
 
-            cms_res = _run_async(publish_article_to_cms(article, workspace))
+            cms_res = _run_async(publish_article_to_cms(article, workspace, publication_check=check))
             if cms_res.get("success"):
                 article.status = "published"
                 article.cms_post_id = cms_res.get("post_id") or article.cms_post_id
@@ -310,6 +314,7 @@ def publish_scheduled_article(self, article_id: str):
                 schema_json="",
                 images=images,
                 schema_meta=_schema_meta,
+                publication_check=check,
             )
         )
 
@@ -339,6 +344,14 @@ def publish_scheduled_article(self, article_id: str):
             logger.error("❌ Publish failed for %s: %s", article_id, result.error)
             raise Exception(result.error)  # Trigger Celery retry
 
+    except PublicationHeld:
+        db.rollback()
+        article = db.query(Article).filter(Article.id == article_id).first()
+        if article and (article.status == "scheduled" or (claimed_by_this_attempt and article.status == "publishing")):
+            article.status = "scheduled" if article.scheduled_at else "draft"
+            article.error_message = HOLD_REASON
+            db.commit()
+        return {"held": True, "reason": HOLD_REASON}
     except Exception as e:
         try:
             article = db.query(Article).filter(Article.id == article_id).first()

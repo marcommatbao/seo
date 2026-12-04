@@ -25,6 +25,7 @@ workspace's news_api_key is empty and publish returns a clear, honest error.
 """
 
 from __future__ import annotations
+from app.services.publication_permission import PublicationHeld, require_publication_check
 
 import base64
 import logging
@@ -110,7 +111,7 @@ async def _resolve_image_base64(images: list[dict]) -> Optional[str]:
 
 # ── low-level upsert call ─────────────────────────────────────────────
 
-async def upsert_news(api_url: str, api_key: str, payload: dict) -> dict:
+async def upsert_news(api_url: str, api_key: str, payload: dict, *, publication_check=None) -> dict:
     """
     POST {api_url} — single endpoint for both create and update:
       id == 0  → server creates a new article
@@ -119,10 +120,12 @@ async def upsert_news(api_url: str, api_key: str, payload: dict) -> dict:
     Confirmed via live OPTIONS/method probing: only POST on the base URL
     is accepted; /upsert and /{id} only allow GET (read-only).
     """
+    require_publication_check(publication_check)
     headers = {"X-Api-Key": api_key, "Content-Type": "application/json"}
     endpoint = api_url.rstrip("/")
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            require_publication_check(publication_check)
             resp = await client.post(endpoint, json=payload, headers=headers)
         result = _parse_wrapper(resp)
         if not result.get("success"):
@@ -132,6 +135,8 @@ async def upsert_news(api_url: str, api_key: str, payload: dict) -> dict:
         return {"success": False, "error": f"Không thể kết nối tới {api_url}"}
     except httpx.TimeoutException:
         return {"success": False, "error": f"Timeout khi gọi News API ({api_url})"}
+    except PublicationHeld:
+        raise
     except Exception as e:
         logger.error("News upsert failed: %s", e)
         return {"success": False, "error": str(e)}
@@ -235,6 +240,7 @@ async def publish_content_to_news(
     servicetype: Optional[int] = None,
     existing_id: int = 0,
     hienthi: bool = True,
+    publication_check=None,
 ) -> dict:
     """
     Publish raw content from Content Engine to matbao.net News.
@@ -242,6 +248,7 @@ async def publish_content_to_news(
 
     Returns: {"success": bool, "post_id": int|None, "post_url": str, "error": str}
     """
+    require_publication_check(publication_check)
     if not api_key:
         return {
             "success": False,
@@ -271,7 +278,7 @@ async def publish_content_to_news(
             payload["hinhanh"] = b64
             payload["tenhinhanh"] = (title or "tin-tuc")[:120]
 
-    result = await upsert_news(api_url, api_key, payload)
+    result = await upsert_news(api_url, api_key, payload, publication_check=publication_check)
     if not result.get("success"):
         return {"success": False, "error": result.get("error", "Upsert News thất bại.")}
 
@@ -289,7 +296,7 @@ async def publish_content_to_news(
 # machuyenmuc reference (matbao.net): 1=Tin công ty, 2=Tin công nghệ, 3=Thông báo
 # servicetype reference: 1=Tên miền chung … 12=Mắt Bão Workspace (see API doc)
 
-async def publish_article_to_news(article, workspace, category_id: Optional[int] = None, hienthi: Optional[bool] = None) -> dict:
+async def publish_article_to_news(article, workspace, category_id: Optional[int] = None, hienthi: Optional[bool] = None, *, publication_check=None) -> dict:
     """
     Map a GenSeo Article → News upsert payload and publish it.
 
@@ -309,6 +316,7 @@ async def publish_article_to_news(article, workspace, category_id: Optional[int]
 
     Returns: {"success": bool, "post_id": int, "post_url": str, "error": str}
     """
+    require_publication_check(publication_check)
     import json as _json
 
     api_url = (getattr(workspace, "news_api_url", "") or DEFAULT_NEWS_API_URL).strip()
@@ -353,7 +361,7 @@ async def publish_article_to_news(article, workspace, category_id: Optional[int]
             payload["hinhanh"] = b64
             payload["tenhinhanh"] = (article.title or "tin-tuc")[:120]
 
-    result = await upsert_news(api_url, api_key, payload)
+    result = await upsert_news(api_url, api_key, payload, publication_check=publication_check)
     if not result.get("success"):
         return {"success": False, "error": result.get("error", "Upsert News thất bại.")}
 

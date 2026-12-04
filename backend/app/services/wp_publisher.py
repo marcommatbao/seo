@@ -6,6 +6,7 @@ Supports Rank Math & Yoast SEO meta injection.
 Full image upload pipeline: upload → inject → publish.
 """
 
+from app.services.publication_permission import PublicationHeld, require_publication_check
 import asyncio
 import base64
 import json
@@ -239,6 +240,7 @@ async def publish_to_wordpress(
     images: list[dict] | None = None,
     override_featured_media_id: int = 0,
     schema_meta: dict | None = None,
+    publication_check=None,
 ) -> WPPublishResult:
     """
     Full publish pipeline:
@@ -248,6 +250,7 @@ async def publish_to_wordpress(
     4. Set featured image
     5. Inject SEO meta
     """
+    require_publication_check(publication_check)
     if not _is_public_http_url(site_url):
         return WPPublishResult(
             success=False,
@@ -312,6 +315,8 @@ async def publish_to_wordpress(
             )
             # Sleep 1.5s to avoid triggering LiteSpeed anti-bot RC=35 on consecutive curl requests
             await asyncio.sleep(1.5)
+        except PublicationHeld:
+            raise
         except Exception as e:
             logger.error("Failed to upload image %s: %s", img.get("file_name"), e)
             # Continue with other images
@@ -400,6 +405,7 @@ async def publish_to_wordpress(
         ]
 
         def run_curl_publish():
+            require_publication_check(publication_check)
             return subprocess.run(
                 cmd,
                 capture_output=True,
@@ -474,6 +480,8 @@ async def publish_to_wordpress(
             schema_meta_sync=schema_meta_sync,
         )
 
+    except PublicationHeld:
+        raise
     except Exception as e:
         logger.error("WordPress publish exception: %s", e, exc_info=True)  # TODO: verify no sensitive data in response body
         return WPPublishResult(
