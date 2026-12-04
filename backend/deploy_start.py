@@ -19,10 +19,18 @@ def publication_migration_enabled():
     return value == 'true'
 
 
+def evidence_migration_enabled():
+    value = os.environ.get('APPLY_BACKLINK_EVIDENCE_MIGRATION', 'false')
+    if value not in ('true', 'false'):
+        raise ValueError('APPLY_BACKLINK_EVIDENCE_MIGRATION must be true or false')
+    return value == 'true'
+
+
 def main():
     try:
         args = command()
         enabled = publication_migration_enabled()
+        evidence_enabled = evidence_migration_enabled()
     except ValueError as error:
         raise SystemExit(str(error)) from None
     if enabled:
@@ -32,6 +40,13 @@ def main():
         except Exception:
             raise SystemExit('Publication startup migration failed; details suppressed.') from None
         print('publication008 schema verified', flush=True)
+    if evidence_enabled:
+        try:
+            from deploy_migrations import startup_evidence_009
+            startup_evidence_009()
+        except Exception:
+            raise SystemExit('Evidence startup migration failed; details suppressed.') from None
+        print('evidence009 schema verified', flush=True)
     os.execv(sys.executable, args)
 
 

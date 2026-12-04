@@ -146,5 +146,93 @@ def startup_publication_008():
         engine.dispose()
 
 
+EVIDENCE_009_LOCK_ID = 78128009009
+
+
+def check_evidence_009(connection):
+    """Scoped structural verification, not a proof of arbitrary DDL equivalence."""
+    from sqlalchemy import inspect, text
+    from app.backlink_catalog.fetch_models import TABLES
+    inspector = inspect(connection)
+    for table in TABLES:
+        actual = {c['name']: c for c in inspector.get_columns(table.name, schema='public')}
+        for column in table.columns:
+            found = actual.get(column.name)
+            if (found is None or found['nullable'] != column.nullable
+                    or found['type']._type_affinity != column.type._type_affinity):
+                raise ValueError('Evidence schema mismatch')
+        pk = inspector.get_pk_constraint(table.name, schema='public')['constrained_columns']
+        if pk != [c.name for c in table.primary_key]:
+            raise ValueError('Evidence schema mismatch')
+        indexes = inspector.get_indexes(table.name, schema='public')
+        uniques = inspector.get_unique_constraints(table.name, schema='public')
+        for index in table.indexes:
+            if not any(i['column_names'] == [c.name for c in index.columns] for i in indexes):
+                raise ValueError('Evidence schema mismatch')
+        from sqlalchemy import UniqueConstraint, ForeignKeyConstraint
+        for constraint in table.constraints:
+            if isinstance(constraint, UniqueConstraint):
+                if not any(u['column_names'] == [c.name for c in constraint.columns] for u in uniques):
+                    raise ValueError('Evidence schema mismatch')
+            if isinstance(constraint, ForeignKeyConstraint):
+                elements = list(constraint.elements)
+                if not any(f['constrained_columns'] == [e.parent.name for e in elements]
+                           and f['referred_table'] == elements[0].column.table.name
+                           and f.get('referred_schema') in (None, 'public')
+                           and f['referred_columns'] == [e.column.name for e in elements]
+                           and f.get('options', {}).get('ondelete') == 'RESTRICT'
+                           for f in inspector.get_foreign_keys(table.name, schema='public')):
+                    raise ValueError('Evidence schema mismatch')
+    if connection.execute(text("""SELECT EXISTS (
+        SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+        JOIN pg_namespace n ON n.oid=c.relnamespace
+        JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace pn ON pn.oid=p.pronamespace
+        WHERE n.nspname='public' AND c.relname='bl_fetch_captures'
+          AND t.tgname='bl_fetch_capture_immutable' AND NOT t.tgisinternal
+          AND t.tgenabled='O' AND t.tgtype=27 AND pn.nspname='public'
+          AND p.proname='bl_fetch_capture_immutable'
+          AND p.prosrc LIKE '%RAISE EXCEPTION ''immutable_evidence_capture''%'
+    )""")).scalar_one() is not True:
+        raise ValueError('Evidence schema mismatch')
+
+
+def startup_evidence_009():
+    """Only 009, injected DSN, bounded transaction; never imports app models/config."""
+    engine = None
+    try:
+        from sqlalchemy import create_engine, inspect, text
+        from sqlalchemy.engine import make_url
+        url = os.environ.get('DATABASE_URL')
+        if not url or make_url(url).get_backend_name() != 'postgresql':
+            raise ValueError()
+        engine = create_engine(url, echo=False, hide_parameters=True)
+        if engine.dialect.name != 'postgresql':
+            raise ValueError()
+        with engine.begin() as connection:
+            connection.execute(text("SET LOCAL lock_timeout = '5s'"))
+            connection.execute(text("SET LOCAL statement_timeout = '30s'"))
+            connection.execute(text('SELECT pg_advisory_xact_lock(:lock_id)'),
+                               {'lock_id': EVIDENCE_009_LOCK_ID})
+            inspector = inspect(connection)
+            if (inspector.default_schema_name != 'public'
+                    or 'workspaces' not in inspector.get_table_names(schema='public')
+                    or connection.execute(text(
+                        "SELECT to_regclass('workspaces') = to_regclass('public.workspaces')"
+                    )).scalar_one() is not True):
+                raise ValueError()
+            connection.execute(text('SET LOCAL search_path = public'))
+            spec = importlib.util.spec_from_file_location('startup_evidence_009',
+                Path(__file__).parent / 'migrations' / '009_backlink_evidence_jobs.py')
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.run_migration(connection)
+            check_evidence_009(connection)
+    except Exception:
+        raise ValueError('Evidence startup migration failed; details suppressed.') from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+
+
 if __name__ == '__main__':
     main()

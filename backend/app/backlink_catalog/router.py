@@ -151,4 +151,6 @@ def create_router(get_db, get_principal, workspace_guard):
     router.include_router(create_draft_router(get_db, access, writer, body))
     from .evidence_api import create_evidence_router
     router.include_router(create_evidence_router(writer, body))
+    from .fetch_router import create_fetch_router
+    router.include_router(create_fetch_router(get_db, access, writer, body))
     return router

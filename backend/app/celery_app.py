@@ -193,6 +193,9 @@ def create_celery_app():
             },
         }
 
+    # Explicit evidence jobs only; no Beat entry or automatic site scan.
+    from app.backlink_catalog.fetch_worker import register_tasks
+    register_tasks(app)
     return app
 
 

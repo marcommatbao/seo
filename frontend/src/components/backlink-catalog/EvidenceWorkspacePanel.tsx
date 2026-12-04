@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import EvidencePanel from './EvidencePanel';
+import FetchJobsPanel from './FetchJobsPanel';
 import { evidenceErrorMessage } from './evidence-api';
 import { evidenceWriter, loadEvidenceWorkspaces, selectedEvidenceWorkspace, type EvidenceWorkspace } from './evidence-workspaces';
 import { Generation } from './state';
@@ -35,6 +36,7 @@ export default function EvidenceWorkspacePanel({userId,role}:{userId:number;role
     {rows.map(row=><option key={row.id} value={String(row.id)}>{row.name} · {displayUrl(row.site_url)} · {row.is_active?w.active:w.inactive}</option>)}
    </select></label>
    {selected && <EvidencePanel key={`${selected.id}:${userId}:${role}`} workspaceId={selected.id} writer={evidenceWriter(role)} />}
+   {selected && <FetchJobsPanel key={`fetch:${selected.id}:${userId}:${role}`} workspaceId={selected.id} role={role} />}
   </>}
  </section>;
 }
