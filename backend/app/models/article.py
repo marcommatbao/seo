@@ -139,6 +139,7 @@ class Article(Base):
         """Full serialization including content + images (for edit/detail)."""
         d = self.to_dict()
         d["content_html"] = self.content_html
+        d["images_json"] = self.images_json
         d["focus_keyword"] = self.focus_keyword
         d["schema_json"] = self.schema_json
         d["target_audience"] = self.target_audience

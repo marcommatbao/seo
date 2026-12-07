@@ -139,22 +139,9 @@ async def save_draft(request: SaveDraftRequest, current_user: User = Depends(get
             if article.workspace_id != request.workspace_id:
                 raise HTTPException(403, "Article không thuộc workspace này")
 
-            # Update fields
-            article.title = request.title
-            article.primary_keyword = request.primary_keyword
-            article.content_html = request.content_html
-            article.meta_title = request.meta_title
-            article.meta_description = request.meta_description
-            article.focus_keyword = request.focus_keyword
-            article.schema_json = request.schema_json
-            article.eeat_score = request.eeat_score
-            article.originality_score = request.originality_score
-            article.readability_score = request.readability_score
-            article.word_count = request.word_count
-            article.images_json = request.images_json
-            article.search_intent = request.search_intent
-            article.target_audience = request.target_audience
-            article.tone = request.tone
+            # Omitted metadata must survive content-only/featured-image updates.
+            for field in request.model_fields_set - {"article_id", "workspace_id", "planner_item_id"}:
+                setattr(article, field, getattr(request, field))
             article.updated_at = datetime.now(timezone.utc)
 
             db.commit()

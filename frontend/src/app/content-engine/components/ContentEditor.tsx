@@ -19,6 +19,7 @@ import { Highlight } from "@tiptap/extension-highlight";
 import { CharacterCount } from "@tiptap/extension-character-count";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { toast } from "sonner";
+import { DraftSaveQueue, persistDraftContent } from "@/lib/draftSave";
 import SEOSidebar from "./SEOSidebar";
 import styles from "../ContentEngine.module.css";
 
@@ -35,11 +36,12 @@ interface Props {
  targetWordCount?: number;
  briefData?: any; // Full brief for auto-write
  onSave?: (json: any) => void;
+ onRegisterSave?: (save: () => Promise<void>) => void;
  onFeaturedImageChange?: (url: string) => void;
  // Creates the real Article record (POST /save-draft) when articleId is
  // still the "new-draft" placeholder — must be called before the
  // PATCH-content autosave endpoint can persist anything.
- onEnsureDraft?: () => Promise<string | null>;
+ onEnsureDraft?: (html?: string) => Promise<string | null>;
 }
 
 const UNSAVED_ARTICLE_IDS = new Set(["new-draft", "", "undefined", "null"]);
@@ -115,6 +117,7 @@ export default function ContentEditor({
  targetWordCount = 1500,
  briefData,
  onSave,
+ onRegisterSave,
  onFeaturedImageChange,
  onEnsureDraft,
 }: Props) {
@@ -153,6 +156,9 @@ export default function ContentEditor({
  const saveTimerRef = useRef<ReturnType<
  typeof setTimeout
  > | null>(null);
+
+ const saveQueue = useMemo(() => new DraftSaveQueue(), [workspaceId]);
+ const ensuredId = useRef<string | null>(null);
 
  // ── TipTap editor ─────────────────
  const editor = useEditor({
@@ -206,12 +212,14 @@ export default function ContentEditor({
  immediatelyRender: false,
 
  onUpdate: ({ editor }) => {
+ saveQueue.edited();
+ setLastSavedAt(null);
  // Auto-save debounce
  if (saveTimerRef.current) {
  clearTimeout(saveTimerRef.current);
  }
  saveTimerRef.current = setTimeout(
- () => handleAutoSave(editor.getJSON()),
+ () => handleAutoSave(editor.getJSON(), editor.getHTML()),
  2000
  );
  },
@@ -231,25 +239,32 @@ export default function ContentEditor({
  });
 
  // Cleanup
- useEffect(() => () => {
+ useEffect(() => {
+ saveQueue.activate();
+ return () => {
  if (saveTimerRef.current)
  clearTimeout(saveTimerRef.current);
- }, []);
+ saveQueue.dispose();
+ };
+ }, [saveQueue]);
 
  // Load existing featured image from article DB
  useEffect(() => {
- if (!articleId) return;
+ if (!articleId || UNSAVED_ARTICLE_IDS.has(articleId)) return;
+ let current = true;
  fetch(`${API}/api/v1/articles/article/${articleId}`)
    .then(r => r.json())
    .then(data => {
+     if (!current) return;
      try {
-       const imgs: any[] = JSON.parse(data.images_json || "[]");
+       const imgs: any[] = JSON.parse(data.article?.images_json || "[]");
        const featured = imgs.find(i => i.type === "featured");
        if (featured?.url) { setFeaturedImageUrl(featured.url); setFeaturedImageInput(featured.url); }
      } catch { /* images_json malformed — skip featured image */ }
    })
    .catch(() => {});
- }, [articleId]);
+ return () => { current = false; };
+ }, [articleId, workspaceId]);
 
  // ── Word count ─────────────────────
  const wordCount = editor
@@ -264,72 +279,69 @@ export default function ContentEditor({
  // Returns whether the save actually persisted — callers must not report
  // success on a no-op (see UNSAVED_ARTICLE_IDS below).
  const handleAutoSave = useCallback(
- async (json: any): Promise<boolean> => {
+ async (json: any, html: string): Promise<boolean> => {
  try {
- // No real Article row yet — the content PATCH 200s but silently
- // no-ops against a placeholder id, so create the row first.
- if (!articleId || UNSAVED_ARTICLE_IDS.has(articleId)) {
-   const newId = await onEnsureDraft?.();
-   if (!newId) { setAutoSaveError(true); return false; }
-   setLastSavedAt(new Date());
-   setAutoSaveError(false);
-   onSave?.(json);
-   return true;
- }
-
- const res = await fetch(
- `${API}/api/v1/articles/${articleId}`
- + `/content?workspace_id=${workspaceId}`,
- {
- method: "PATCH",
- headers: {
- "Content-Type": "application/json"
- },
- body: JSON.stringify({
- content_json: json,
- }),
- }
- );
- const data = await res.json().catch(() => ({}));
- if (!res.ok || data.success === false) {
-   setAutoSaveError(true);
-   return false;
- }
+ const current = await saveQueue.save(async () => {
+   let id = ensuredId.current || articleId;
+   if (!id || UNSAVED_ARTICLE_IDS.has(id)) {
+     id = await onEnsureDraft?.(html) || "";
+     if (!id) throw new Error("Draft creation unconfirmed");
+     ensuredId.current = id;
+   }
+   await persistDraftContent(id, workspaceId, json, html, API);
+ });
+ if (!current) return false;
  setLastSavedAt(new Date());
  setAutoSaveError(false);
  onSave?.(json);
  return true;
  } catch {
+ if (!saveQueue.isActive()) return false;
  setAutoSaveError(true);
  return false;
  }
  },
- [articleId, workspaceId, onSave, onEnsureDraft]
+ [articleId, workspaceId, onSave, onEnsureDraft, saveQueue]
  );
 
  const handleManualSave = async () => {
  if (!editor) return;
+ const current = saveQueue.checkpoint();
  setSaving(true);
  try {
- const ok = await handleAutoSave(editor.getJSON());
+ const ok = await handleAutoSave(editor.getJSON(), editor.getHTML());
+ if (!saveQueue.isActive()) return;
  // Also persist featured image to save-draft endpoint
  if (ok && featuredImageUrl && articleId && !UNSAVED_ARTICLE_IDS.has(articleId)) {
    const imagesJson = JSON.stringify([{ type: "featured", url: featuredImageUrl, alt: primaryKeyword || "thumbnail" }]);
-   await fetch(`${API}/api/v1/articles/save-draft`, {
+   const imageResponse = await fetch(`${API}/api/v1/articles/save-draft`, {
+     signal: AbortSignal.timeout(30000),
      method: "POST",
      headers: { "Content-Type": "application/json" },
      body: JSON.stringify({ article_id: articleId, workspace_id: parseInt(workspaceId || "0"), images_json: imagesJson }),
-   }).catch(() => {});
+   });
+   const imageResult = await imageResponse.json();
+   if (!saveQueue.isActive()) return;
+   if (!imageResponse.ok || imageResult.success !== true) {
+     setAutoSaveError(true);
+     toast.error("Chưa lưu được ảnh đại diện. Hãy thử lại.");
+     return;
+   }
  }
+ if (!current()) return;
  if (ok) {
    toast.success("✅ Đã lưu");
  } else {
    toast.error("❌ Lưu thất bại — thử lại");
  }
+ } catch {
+ if (saveQueue.isActive()) { setAutoSaveError(true); toast.error("Lưu thất bại — thử lại"); }
  } finally {
- setSaving(false);
+ if (saveQueue.isActive()) setSaving(false);
  }
  };
+
+ useEffect(() => { onRegisterSave?.(handleManualSave); });
 
  // ── AI Inline Action (SSE) ─────────
  const handleAIAction = async (

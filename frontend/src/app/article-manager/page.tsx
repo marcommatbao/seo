@@ -1,5 +1,5 @@
 "use client";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import ArticleToolbar from "./components/ArticleToolbar";
 import ArticleTable from "./components/ArticleTable";
 import UploadArticleModal from "./components/UploadArticleModal";
@@ -9,36 +9,31 @@ import { useArticleManager } from "./useArticleManager";
 import React, { Suspense, useState, useEffect } from "react";
 import styles from "./ArticleManager.module.css";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
-import { requestJson } from "@/lib/moduleRequests";
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import { articleSource } from "@/lib/remotePosts";
 import { ArticlePolicyRiskPanel } from "@/components/knowledge/ArticlePolicyRiskPanel";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 type Tab = "tool" | "wp-posts" | "health";
 
 function ArticleManagerContent() {
- const router = useRouter();
  const searchParams = useSearchParams();
 
  const [activeTab, setActiveTab] = useState<Tab>("tool");
  const [showUploadModal, setShowUploadModal] = useState(false);
 
- // Dynamic workspace
- const [workspaces, setWorkspaces] = useState<any[]>([]);
- const [wsId, setWsId] = useState("");
+ const workspaces = useWorkspaceStore(s => s.availableWorkspaces);
+ const activeId = useWorkspaceStore(s => s.activeWorkspaceId);
+ const setWorkspace = useWorkspaceStore(s => s.setWorkspace);
+ const loaded = useWorkspaceStore(s => s.loaded);
+ const loadError = useWorkspaceStore(s => s.loadError);
  const preferredWorkspace = searchParams.get("workspace_id") || "";
  useEffect(() => {
- const controller = new AbortController();
- requestJson<{ workspaces: { id: number }[] }>(`${API}/api/v1/workspaces`, { signal: controller.signal }, value => Array.isArray(value.workspaces))
- .then(data => {
- if (controller.signal.aborted) return;
- const list = data.workspaces;
- setWorkspaces(list);
- setWsId(current => list.some(w => String(w.id) === current) ? current :
- list.some(w => String(w.id) === preferredWorkspace) ? preferredWorkspace : String(list[0]?.id ?? ""));
- }).catch(() => {});
- return () => controller.abort();
- }, [preferredWorkspace]);
+   if (loaded && !loadError && workspaces.some(w => String(w.id) === preferredWorkspace))
+     setWorkspace(Number(preferredWorkspace));
+ }, [loaded, loadError, workspaces, preferredWorkspace, setWorkspace]);
+ const activeWorkspace = !loadError && loaded ? workspaces.find(w => w.id === activeId) : undefined;
+ const wsId = activeWorkspace ? String(activeWorkspace.id) : "";
 
  const {
  articles, loading, error,
@@ -48,18 +43,9 @@ function ArticleManagerContent() {
  handleReset, refresh,
  } = useArticleManager({ workspaceId: wsId });
 
- const activePlatform =
-   (workspaces.find((w: any) => String(w.id) === String(wsId))?.platform_type as string) || "wordpress";
- const isNews = activePlatform === "matbao_news";
- const isCms = activePlatform === "cms_headless";
- const publishTargetLabel =
-   isNews ? " lên matbao.net News"
-   : isCms ? " lên CMS của site"
-   : " lên WordPress";
- const postsTabLabel =
-   isNews ? "📰 Bài trên News"
-   : isCms ? "📰 Bài trên site"
-   : "🌐 WP Posts";
+ const activePlatform = activeWorkspace?.platform_type;
+ const source = articleSource(activePlatform);
+ const postsTabLabel = `📰 Bài viết từ ${source?.label ?? "CMS"}`;
 
  return (
  <div className={styles.root}>
@@ -71,8 +57,7 @@ function ArticleManagerContent() {
  <span role="img" aria-label="clipboard">📋</span> Article Manager
  </h1>
  <p className={styles.pageSubtitle}>
- Quản lý, lên lịch và publish
- {publishTargetLabel}
+ Quản lý bài viết{source ? ` từ ${source.label}` : " theo website"}
  </p>
  </div>
  <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
@@ -88,7 +73,7 @@ function ArticleManagerContent() {
  )}
 
  {/* Workspace selector */}
- <WorkspaceSwitcher value={Number(wsId)} onChange={(id) => setWsId(String(id))} />
+ <WorkspaceSwitcher value={Number(wsId)} onChange={setWorkspace} />
  {activeTab === "tool" && (
  <button
  className={styles.refreshBtn}
@@ -102,6 +87,7 @@ function ArticleManagerContent() {
  </div>
  </div>
 
+ {loadError && <div role="alert" className={styles.errorBanner}>Không thể tải danh sách website. Vui lòng tải lại trang hoặc đăng nhập lại.</div>}
  {/* Tab navigation */}
  <div style={{
  display: "flex", gap: "4px", marginBottom: "16px",
@@ -150,7 +136,7 @@ function ArticleManagerContent() {
  <ArticlePolicyRiskPanel workspaceId={wsId} />
  <ArticleTable
  key={wsId}
- articles={articles as any}
+ articles={articles}
  workspaceId={wsId}
  onRefresh={refresh}
  loading={loading}
@@ -160,7 +146,7 @@ function ArticleManagerContent() {
 
  {/* Tab: WP Posts / News posts */}
  {activeTab === "wp-posts" && (
- <WPPostsTab workspaceId={wsId} platform={activePlatform} />
+ <WPPostsTab key={`${wsId}:${activePlatform ?? "unknown"}`} workspaceId={wsId} platform={activePlatform} />
  )}
 
  {/* Tab: Health */}

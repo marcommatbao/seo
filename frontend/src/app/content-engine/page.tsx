@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import BriefGenerator from './components/BriefGenerator';
 import ContentEditor from './components/ContentEditor';
@@ -99,6 +99,7 @@ function ContentEngineContent() {
  const [view, setView] = useState<"generator" | "editor">(idFromUrl ? "editor" : "generator");
  const [loadingEditor, setLoadingEditor] = useState<boolean>(!!idFromUrl);
  const [briefData, setBriefData] = useState<any>(null);
+ const editorSave = useRef<(() => Promise<void>) | null>(null);
  const [saving, setSaving] = useState(false);
  const [publishing, setPublishing] = useState(false);
  const [publishFailed, setPublishFailed] = useState<{ error: string; articleId: string } | null>(null);
@@ -124,6 +125,21 @@ function ContentEngineContent() {
  // (store/?workspace=) so context carries over from the dashboard.
  const [wsId, setWsId] = useState(wsIdParam || String(getUrlWorkspaceId()));
 
+ const context = useMemo(() => ({}), [wsId, idFromUrl]);
+ const contextRef = useRef(context);
+ contextRef.current = context;
+ const [editorContext, setEditorContext] = useState(context);
+ const previousContext = useRef(context);
+ useEffect(() => {
+   if (previousContext.current === context) return;
+   previousContext.current = context;
+   editorSave.current = null; setSaving(false); setLoadingEditor(!!idFromUrl);
+   setArticleId(null); setBriefData(null); setFetchedHtml(null);
+   setFeaturedImageUrl(""); setPlannerItemId(null);
+   setView(idFromUrl ? "editor" : "generator");
+   setEditorContext(context);
+ }, [context, idFromUrl]);
+
  // Keep this page's site in sync with the global workspace store + URL.
  useWorkspaceContextSync(workspaces, Number(wsId), (id) => setWsId(String(id)));
 
@@ -146,11 +162,13 @@ function ContentEngineContent() {
 
  // Load existing article if ?id= present
  useEffect(() => {
+ let current = true;
  if (idFromUrl) {
  setLoadingEditor(true);
  fetch(`${API}/api/v1/articles/${idFromUrl}/preview?workspace_id=${wsId}`)
- .then(res => res.json())
+ .then(res => { if (!res.ok) throw new Error("Article load failed"); return res.json(); })
  .then(data => {
+ if (!current) return;
  if (data && data.article_id) {
  setFetchedHtml(data.html_content || "");
  const brief = data.brief_data || {
@@ -175,13 +193,14 @@ function ContentEngineContent() {
     setArticleId(data.article_id);
     setView("generator");
  } else {
-    handleWriteClick(brief);
+    handleWriteClick({ ...brief, article_id: data.article_id });
  }
  }
  })
  .catch(err => console.error("Error loading article:", err))
- .finally(() => setLoadingEditor(false));
+ .finally(() => { if (current) setLoadingEditor(false); });
  }
+ return () => { current = false; };
  }, [idFromUrl, wsId]);
 
  const handleWriteClick = (brief: any) => {
@@ -200,16 +219,18 @@ function ContentEngineContent() {
  const initialHtml = useMemo(() => fetchedHtml ?? briefToHtml(briefData), [briefData, fetchedHtml]);
 
  // ── Save Draft ──────────────────────
- const handleSaveDraft = async () => {
+ const handleSaveDraft = async (htmlOverride?: string) => {
+ const saveContext = context;
  setSaving(true);
  let savedId = articleId;
  try {
  // Get editor HTML from DOM
  const editorEl = document.querySelector('.tiptap.ProseMirror');
- const html = editorEl?.innerHTML || "";
+ const html = htmlOverride ?? editorEl?.innerHTML ?? "";
  const wordCount = (editorEl?.textContent || "").split(/\s+/).filter(Boolean).length;
 
  const res = await fetch(`${API}/api/v1/articles/save-draft`, {
+ signal: AbortSignal.timeout(30000),
  method: "POST",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({
@@ -232,21 +253,27 @@ function ContentEngineContent() {
 
  if (!res.ok) throw new Error(`HTTP ${res.status}`);
  const data = await res.json();
+ if (contextRef.current !== saveContext) return null;
+ if (data.success !== true || typeof data.article_id !== "string") throw new Error("Draft save unconfirmed");
  if (data.article_id) {
  setArticleId(data.article_id);
  savedId = data.article_id;
  }
 
+ // Editor autosave owns acknowledgment for its captured revision.
+ if (htmlOverride !== undefined) return savedId;
  // Dynamic import toast to avoid SSR issues
  const { toast } = await import("sonner");
+ if (contextRef.current !== saveContext) return null;
  toast.success(`✅ Đã lưu nháp${data.is_new ? " (mới)" : ""}`);
  return savedId;
  } catch (e: any) {
+ if (contextRef.current !== saveContext) return null;
  const { toast } = await import("sonner");
  toast.error(`❌ Lỗi lưu: ${e.message}`);
  return null;
  } finally {
- setSaving(false);
+ if (contextRef.current === saveContext) setSaving(false);
  }
  };
 
@@ -518,7 +545,7 @@ function ContentEngineContent() {
  {savingPlanner ? "⏳..." : "📋 Lưu vào Planner"}
  </button>
  <button
- onClick={handleSaveDraft}
+ onClick={() => editorSave.current?.()}
  disabled={saving}
  style={{
  background: saving ? "#2a2a2a" : "#1c1c1c",
@@ -711,8 +738,8 @@ function ContentEngineContent() {
    </div>
  )}
 
- <ContentEditor
- key={briefData?.primary_keyword || articleId || "editor"}
+ {editorContext === context && <ContentEditor
+ key={`${wsId}:${idFromUrl || briefData?.primary_keyword || "editor"}`}
  articleId={articleId || briefData?.article_id || "new-draft"}
  workspaceId={wsId}
  initialContent={initialHtml}
@@ -721,8 +748,9 @@ function ContentEngineContent() {
  targetWordCount={briefData?.target_word_count || 1500}
  briefData={briefData}
  onFeaturedImageChange={setFeaturedImageUrl}
+ onRegisterSave={save => { editorSave.current = save; }}
  onEnsureDraft={handleSaveDraft}
- />
+ />}
  </div>
  )
  )}

@@ -1,47 +1,17 @@
 "use client";
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-// Headless-CMS ids are Mongo ObjectId strings, WordPress and News ids are
-// numbers — every id here stays opaque and is only ever compared or echoed back.
-type PostId = string | number;
-
-interface WPPost {
-  id: PostId;
-  title: string;
-  slug: string;
-  link: string;
-  date: string;
-  modified: string;
-  categories: string[];
-  category_ids?: PostId[];
-  tags: string[];
-  featured_image: string | null;
-  word_count: number;
-  excerpt: string;
-  seo_score: number | null;
-  focus_keyword: string;
-  meta_title: string;
-  meta_description: string;
-}
-
-interface Category {
-  id: PostId;
-  name: string;
-  count: number;
-}
+import { RequestChannel } from "@/lib/moduleRequests";
+import { articleSource, readRemote, parseRemotePosts, parseRemoteCategories, remoteReadError,
+  type RemotePost as WPPost, type RemoteCategory as Category, type PostId } from "@/lib/remotePosts";
 
 type SortKey = "date" | "modified" | "word_count" | "seo_score" | "title";
 type SortDir = "asc" | "desc";
 
 interface Props {
   workspaceId: string;
-  /**
-   * "matbao_news"  → News API
-   * "cms_headless" → headless CMS API (sites that left WordPress, e.g. matbao.in)
-   * otherwise      → WordPress
-   */
   platform?: string;
 }
 
@@ -84,13 +54,16 @@ function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
 }
 
 export default function WPPostsTab({ workspaceId, platform }: Props) {
-  const isNews = platform === "matbao_news";
-  const isCms = platform === "cms_headless";
-  const postsPath = isNews ? "news-posts" : isCms ? "cms-posts" : "wp-posts";
-  const catsPath = isNews ? "news-categories" : isCms ? "cms-categories" : "wp-categories";
+  const source = articleSource(platform);
+  const postsRequest = useRef(new RequestChannel());
+  const categoriesRequest = useRef(new RequestChannel());
+  useLayoutEffect(() => {
+    const postsChannel = postsRequest.current, categoriesChannel = categoriesRequest.current;
+    return () => { postsChannel.cancel(); categoriesChannel.cancel(); };
+  }, [workspaceId, platform]);
   const [posts, setPosts] = useState<WPPost[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   // Filters
@@ -111,42 +84,47 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
   const fetchPosts = useCallback(async (p: number, q: string, catId: PostId | null) => {
-    if (!workspaceId) return;
-    setLoading(true);
+    const request = postsRequest.current.begin();
+    setPosts([]); setTotal(0); setTotalPages(1);
     setError("");
-    try {
-      const params = new URLSearchParams({ page: String(p), per_page: String(PER_PAGE) });
-      if (q) params.set("search", q);
-      if (catId) params.set("category_id", String(catId));
-      const res = await fetch(`${API}/api/v1/workspaces/${workspaceId}/${postsPath}?${params}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Lỗi khi tải bài viết");
-      setPosts(data.posts || []);
-      setTotal(data.total || 0);
-      setTotalPages(data.total_pages || 1);
-      setPageInput(String(p));
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
+    if (!workspaceId || !articleSource(platform)) {
+      setError(!workspaceId ? "Chọn website để xem bài viết." : remoteReadError(null, platform));
+      setLoading(false); return;
     }
-  }, [workspaceId, postsPath]);
+    setLoading(true);
+    try {
+      const data = parseRemotePosts(await readRemote(API, workspaceId, platform, 'posts', request.signal, p, q, catId), platform!);
+      if (!request.current()) return;
+      setPosts(data.posts); setTotal(data.total); setTotalPages(data.total_pages); setPageInput(String(p));
+    } catch (error: unknown) {
+      if (request.current()) setError(remoteReadError(error, platform));
+    } finally {
+      if (request.current()) setLoading(false);
+    }
+  }, [workspaceId, platform]);
 
   const fetchCategories = useCallback(async () => {
-    if (!workspaceId) return;
+    const request = categoriesRequest.current.begin();
+    setCategories([]);
+    if (!workspaceId || !articleSource(platform)) return;
     try {
-      const res = await fetch(`${API}/api/v1/workspaces/${workspaceId}/${catsPath}`);
-      const data = await res.json();
-      if (res.ok) setCategories(data.categories || []);
-    } catch { /* non-fatal */ }
-  }, [workspaceId, catsPath]);
+      const data = parseRemoteCategories(await readRemote(API, workspaceId, platform, 'categories', request.signal));
+      if (request.current()) setCategories(data);
+    } catch (error: unknown) {
+      if (request.current()) setError(remoteReadError(error, platform));
+    }
+  }, [workspaceId, platform]);
 
   useEffect(() => {
-    setPage(1); setAppliedSearch(""); setSearchInput("");
-    setCategoryId(null); setCategoryName("");
-    fetchCategories();
-    fetchPosts(1, "", null);
-  }, [workspaceId]);
+    // The keyed parent resets filters on workspace/platform changes. Schedule the
+    // initial reads so a superseded mount cannot start transport after cleanup.
+    let active = true;
+    queueMicrotask(() => {
+      if (active) { void fetchCategories(); void fetchPosts(1, "", null); }
+    });
+    const postsChannel = postsRequest.current, categoriesChannel = categoriesRequest.current;
+    return () => { active = false; postsChannel.cancel(); categoriesChannel.cancel(); };
+  }, [fetchCategories, fetchPosts]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,10 +161,10 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
   // Client-side sort within current page
   const sortedPosts = useMemo(() => {
     const sorted = [...posts].sort((a, b) => {
-      let av: any, bv: any;
+      let av: string | number = "", bv: string | number = "";
       if (sortKey === "date") { av = a.date; bv = b.date; }
       else if (sortKey === "modified") { av = a.modified; bv = b.modified; }
-      else if (sortKey === "word_count") { av = a.word_count || 0; bv = b.word_count || 0; }
+      else if (sortKey === "word_count") { av = a.word_count ?? -1; bv = b.word_count ?? -1; }
       else if (sortKey === "seo_score") { av = a.seo_score ?? -1; bv = b.seo_score ?? -1; }
       else if (sortKey === "title") { av = a.title.toLowerCase(); bv = b.title.toLowerCase(); }
       if (av < bv) return sortDir === "desc" ? 1 : -1;
@@ -201,7 +179,8 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
     if (!posts.length) return null;
     const withKw = posts.filter(p => p.focus_keyword).length;
     const withScore = posts.filter(p => p.seo_score !== null).length;
-    const avgWords = Math.round(posts.reduce((s, p) => s + (p.word_count || 0), 0) / posts.length);
+    const knownWords = posts.filter(p => p.word_count !== null);
+    const avgWords = knownWords.length ? Math.round(knownWords.reduce((s, p) => s + p.word_count!, 0) / knownWords.length) : null;
     const avgScore = withScore > 0
       ? Math.round(posts.filter(p => p.seo_score !== null).reduce((s, p) => s + (p.seo_score || 0), 0) / withScore)
       : null;
@@ -227,12 +206,12 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `${isNews ? "news" : "wp"}-posts-p${page}.csv`; a.click();
+    a.href = url; a.download = `${source?.label ?? "cms"}-posts-p${page}.csv`; a.click();
     URL.revokeObjectURL(url);
   };
 
   const formatDate = (iso: string) => {
-    if (!iso) return "—";
+    if (!iso || !Number.isFinite(Date.parse(iso))) return "—";
     return new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
   };
 
@@ -241,7 +220,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
 
   // Top categories as pills (max 8, sorted by count)
   const topCategories = useMemo(() =>
-    [...categories].sort((a, b) => b.count - a.count).slice(0, 8),
+    [...categories].sort((a, b) => (b.count ?? -1) - (a.count ?? -1)).slice(0, 8),
     [categories]
   );
 
@@ -255,8 +234,8 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
         }}>
           {[
             { label: "Tổng bài", value: total.toLocaleString(), color: "#60a5fa" },
-            { label: "Trung bình từ", value: stats.avgWords.toLocaleString(), color: "#a78bfa" },
-            { label: "Có từ khóa", value: `${stats.withKw}/${posts.length}`, color: "#34d399" },
+            { label: "Trung bình từ", value: stats.avgWords?.toLocaleString() ?? "—", color: "#a78bfa" },
+            { label: "Có từ khóa", value: platform === "wordpress" ? `${stats.withKw}/${posts.length}` : "—", color: "#34d399" },
             stats.avgScore !== null
               ? { label: "SEO avg", value: String(stats.avgScore), color: scoreColor(stats.avgScore) }
               : { label: "SEO score", value: "Chưa có", color: "#475569" },
@@ -289,7 +268,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
               style={pillStyle(categoryId === c.id)}
             >
               {c.name}
-              <span style={{ marginLeft: 4, opacity: 0.6, fontSize: "10px" }}>{c.count}</span>
+              <span style={{ marginLeft: 4, opacity: 0.6, fontSize: "10px" }}>{c.count ?? "—"}</span>
             </button>
           ))}
         </div>
@@ -335,7 +314,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
         >
           <option value="">Tất cả danh mục</option>
           {categories.map(c => (
-            <option key={c.id} value={c.id}>{c.name} ({c.count})</option>
+            <option key={c.id} value={c.id}>{c.name} ({c.count ?? "—"})</option>
           ))}
         </select>
 
@@ -387,9 +366,9 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
             background: "#1e293b", color: "#94a3b8", borderRadius: "20px",
             padding: "4px 12px", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px",
           }}>
-            "{appliedSearch}"
+            “{appliedSearch}”
             <button
-              onClick={() => { setSearchInput(""); setAppliedSearch(""); fetchPosts(1, "", categoryId); }}
+              onClick={() => { setPage(1); setSearchInput(""); setAppliedSearch(""); fetchPosts(1, "", categoryId); }}
               style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer", padding: 0, fontSize: "13px" }}
             >
               ×
@@ -399,7 +378,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
       </div>
 
       {error && (
-        <div style={{
+        <div role="alert" style={{
           background: "#450a0a", border: "1px solid #7f1d1d", borderRadius: "8px",
           color: "#fca5a5", padding: "10px 14px", marginBottom: "12px", fontSize: "13px",
         }}>
@@ -440,7 +419,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
                 </td>
               </tr>
             )}
-            {!loading && sortedPosts.length === 0 && (
+            {!loading && !error && sortedPosts.length === 0 && (
               <tr>
                 <td colSpan={7} style={{ textAlign: "center", padding: "48px", color: "#475569" }}>
                   Không tìm thấy bài viết nào
@@ -462,7 +441,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
                 </td>
                 <td style={tdStyle}>
                   <a
-                    href={post.link}
+                    href={post.link || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{ color: "#93c5fd", textDecoration: "none", fontWeight: 500, lineHeight: "1.4" }}
@@ -509,7 +488,7 @@ export default function WPPostsTab({ workspaceId, platform }: Props) {
                   }
                 </td>
                 <td style={{ ...tdStyle, textAlign: "right", color: "#94a3b8", fontVariantNumeric: "tabular-nums" }}>
-                  {post.word_count > 0 ? post.word_count.toLocaleString() : "—"}
+                  {post.word_count !== null ? post.word_count.toLocaleString() : "—"}
                 </td>
                 <td style={{ ...tdStyle, color: "#94a3b8", whiteSpace: "nowrap" }}>
                   {formatDate(post.date)}
