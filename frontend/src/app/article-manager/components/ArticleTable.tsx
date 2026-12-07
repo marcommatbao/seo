@@ -1,10 +1,11 @@
 "use client";
 import React, {
- useState, useCallback, useRef
+ useState, useCallback, useRef, useEffect
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import styles from "../ArticleManager.module.css";
+import { REQUEST_ERROR, MUTATION_ERROR } from "@/lib/moduleRequests";
 import { sanitizeHtml } from "@/lib/sanitize";
 
 const API = process.env.NEXT_PUBLIC_API_URL
@@ -67,6 +68,10 @@ export default function ArticleTable({
  articles, workspaceId, onRefresh, loading,
 }: Props) {
  const router = useRouter();
+
+ const alive = useRef(true);
+ useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+ const refreshCurrent = () => { if (alive.current) onRefresh(); };
 
  // Bulk selection
  const [selected, setSelected] =
@@ -153,12 +158,14 @@ export default function ArticleTable({
  { method: "DELETE" }
  );
  if (!res.ok) throw new Error(
- await res.text()
+ MUTATION_ERROR
  );
+ if (!alive.current) return;
  toast.success("Đã xoá article");
- onRefresh();
- } catch (err: any) {
- toast.error(`Xoá thất bại: ${err.message}`);
+ refreshCurrent();
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setRowState(article.id, null);
  }
@@ -174,16 +181,16 @@ export default function ArticleTable({
  + `?workspace_id=${workspaceId}`,
  { method: "POST" }
  );
- const data = await res.json();
- if (!res.ok) throw new Error(
- data.detail || "Publish thất bại"
- );
+ await res.json();
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  toast.success("Đang publish lên WordPress...");
  // Poll status sau 3s
- setTimeout(onRefresh, 3000);
- setTimeout(onRefresh, 8000);
- } catch (err: any) {
- toast.error(`Lỗi: ${err.message}`);
+ setTimeout(refreshCurrent, 3000);
+ setTimeout(refreshCurrent, 8000);
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setRowState(article.id, null);
  }
@@ -198,15 +205,15 @@ export default function ArticleTable({
  { method: "POST" }
  );
  const data = await res.json();
- if (!res.ok) throw new Error(
- data.detail || "Retry thất bại"
- );
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  toast.success(
  `Đang thử lại... (lần ${data.retry_count})`
  );
- setTimeout(onRefresh, 5000);
- } catch (err: any) {
- toast.error(`Retry lỗi: ${err.message}`);
+ setTimeout(refreshCurrent, 5000);
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setRowState(article.id, null);
  }
@@ -223,12 +230,14 @@ export default function ArticleTable({
  { method: "DELETE" }
  );
  if (!res.ok) throw new Error(
- await res.text()
+ MUTATION_ERROR
  );
+ if (!alive.current) return;
  toast.success("Đã huỷ lịch publish");
- onRefresh();
- } catch (err: any) {
- toast.error(`Huỷ lịch lỗi: ${err.message}`);
+ refreshCurrent();
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setRowState(article.id, null);
  }
@@ -244,13 +253,15 @@ export default function ArticleTable({
  + `?workspace_id=${workspaceId}`
  );
  const data = await res.json();
+ if (!alive.current) return;
  if (!res.ok) throw new Error(
- data.detail
+ MUTATION_ERROR
  );
  setPreviewHtml(data.html_content);
- } catch (err: any) {
+ } catch {
+ if (!alive.current) return;
  toast.error(
- `Không tải được preview: ${err.message}`
+ REQUEST_ERROR
  );
  setPreviewArticle(null);
  } finally {
@@ -294,23 +305,26 @@ export default function ArticleTable({
  }
  );
  const data = await res.json();
+ if (!alive.current) return;
  if (!res.ok) throw new Error(
- data.detail
+ MUTATION_ERROR
  );
 
  const s = data.results.success.length;
  const k = data.results.skipped.length;
  const e = data.results.errors.length;
 
+ if (!alive.current) return;
  toast.success(
  `✅ ${s} thành công`
  + (k > 0 ? ` · ⏭️ ${k} bỏ qua` : "")
  + (e > 0 ? ` · ❌ ${e} lỗi` : "")
  );
  setSelected(new Set());
- onRefresh();
- } catch (err: any) {
- toast.error(`Bulk action lỗi: ${err.message}`);
+ refreshCurrent();
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setBulkLoading(false);
  }
@@ -344,14 +358,17 @@ export default function ArticleTable({
  );
  
  const data = await res.json();
- if (!res.ok) throw new Error(data.detail || "Lên lịch thông minh thất bại");
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  
+ if (!alive.current) return;
  toast.success(data.message || `Đã lên lịch thành công`);
  setSelected(new Set());
  setSmartScheduleOpen(false);
- onRefresh();
- } catch (err: any) {
- toast.error(err.message);
+ refreshCurrent();
+ } catch {
+ if (!alive.current) return;
+ toast.error(MUTATION_ERROR);
  } finally {
  setBulkLoading(false);
  }
@@ -553,7 +570,7 @@ export default function ArticleTable({
  onClose={() => setScheduleTarget(null)}
  onScheduled={() => {
  setScheduleTarget(null);
- onRefresh();
+ refreshCurrent();
  }}
  />
  )}
@@ -1035,6 +1052,8 @@ function ScheduleModal({
  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
  })();
 
+ const alive = useRef(true);
+ useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
  const handleSubmit = async () => {
  setError("");
  if (!dateTime) {
@@ -1064,18 +1083,18 @@ function ScheduleModal({
  }),
  }
  );
- const data = await res.json();
- if (!res.ok) throw new Error(
- data.detail || "Schedule thất bại"
- );
+ await res.json();
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  toast.success(
  `⏰ Đã lên lịch: ${
  selected.toLocaleString("vi-VN")
  }`
  );
  onScheduled();
- } catch (err: any) {
- setError(err.message);
+ } catch {
+ if (!alive.current) return;
+ setError(MUTATION_ERROR);
  } finally {
  setSubmitting(false);
  }

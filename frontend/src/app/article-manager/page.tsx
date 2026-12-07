@@ -9,6 +9,7 @@ import { useArticleManager } from "./useArticleManager";
 import React, { Suspense, useState, useEffect } from "react";
 import styles from "./ArticleManager.module.css";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { requestJson } from "@/lib/moduleRequests";
 import { ArticlePolicyRiskPanel } from "@/components/knowledge/ArticlePolicyRiskPanel";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -24,22 +25,20 @@ function ArticleManagerContent() {
 
  // Dynamic workspace
  const [workspaces, setWorkspaces] = useState<any[]>([]);
- const [wsId, setWsId] = useState(
- searchParams.get("workspace_id") || "1"
- );
-
+ const [wsId, setWsId] = useState("");
+ const preferredWorkspace = searchParams.get("workspace_id") || "";
  useEffect(() => {
- fetch(`${API}/api/v1/workspaces`)
- .then(r => r.json())
+ const controller = new AbortController();
+ requestJson<{ workspaces: { id: number }[] }>(`${API}/api/v1/workspaces`, { signal: controller.signal }, value => Array.isArray(value.workspaces))
  .then(data => {
- const list = data.workspaces || data || [];
+ if (controller.signal.aborted) return;
+ const list = data.workspaces;
  setWorkspaces(list);
- if (list.length > 0 && wsId === "1") {
- setWsId(String(list[0].id));
- }
- })
- .catch(() => {});
- }, []);
+ setWsId(current => list.some(w => String(w.id) === current) ? current :
+ list.some(w => String(w.id) === preferredWorkspace) ? preferredWorkspace : String(list[0]?.id ?? ""));
+ }).catch(() => {});
+ return () => controller.abort();
+ }, [preferredWorkspace]);
 
  const {
  articles, loading, error,
@@ -133,23 +132,24 @@ function ArticleManagerContent() {
  {activeTab === "tool" && (
  <>
  {error && (
- <div className={styles.errorBanner}>
+ <div role="alert" className={styles.errorBanner}>
  ⚠️ {error}
  <button onClick={() => refresh()} className={styles.errorRetryBtn}>
  Thử lại
  </button>
  </div>
  )}
- <ArticleToolbar
+ {!loading && !error && <ArticleToolbar
  filters={filters}
  onChange={handleFilterChange}
  onReset={handleReset}
  counts={counts}
  totalShowing={totalShowing}
  totalAll={totalAll}
- />
+ />}
  <ArticlePolicyRiskPanel workspaceId={wsId} />
  <ArticleTable
+ key={wsId}
  articles={articles as any}
  workspaceId={wsId}
  onRefresh={refresh}
@@ -169,8 +169,9 @@ function ArticleManagerContent() {
  )}
 
  {/* Upload & AI Optimize Modal */}
- {showUploadModal && (
+ {showUploadModal && wsId && (
  <UploadArticleModal
+ key={wsId}
  workspaceId={wsId}
  onClose={() => setShowUploadModal(false)}
  onDraftCreated={() => { refresh(); setShowUploadModal(false); }}

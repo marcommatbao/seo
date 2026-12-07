@@ -27,6 +27,8 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
+from fastapi import HTTPException
+from app.services.publication_permission import publication_check
 
 from app.models.database import SessionLocal
 from app.models.workspace import Workspace
@@ -1098,7 +1100,6 @@ class InternalLinkDiscovery:
         if verified_target != opp.target_url:
             logger.info("🔀 Apply target %s → %s", opp.target_url, verified_target)
             opp.target_url = verified_target
-            db.commit()
 
         # ── Step 1: re-fetch the source article, by slug ──
         slug = opp.source_slug or extract_slug(opp.source_url)
@@ -1110,7 +1111,9 @@ class InternalLinkDiscovery:
             return _fail(f"❌ Không đọc được bài nguồn trên CMS: {res.get('error')}")
 
         article = res["article"]
-        article_id = opp.cms_post_id or article.get("_id")
+        article_id = article.get("_id")
+        if opp.cms_post_id and opp.cms_post_id != article_id:
+            raise HTTPException(409, "cms_source_changed")
         html_content = article.get("content") or ""
         if not html_content:
             return _fail("❌ Nội dung bài nguồn rỗng — dừng để tránh ghi đè bài bằng nội dung trống")
@@ -1143,7 +1146,8 @@ class InternalLinkDiscovery:
 
         # ── Step 4: write ──
         upd = await update_cms_article_content(
-            cms_base, ws.cms_username, ws.cms_password, article_id, new_content
+            cms_base, ws.cms_username, ws.cms_password, article_id, new_content,
+            db=db, workspace_id=opp.workspace_id, source_slug=slug, expected_content=html_content
         )
         if not upd.get("success"):
             return _fail(f"❌ Lỗi cập nhật CMS: {upd.get('error')}")
@@ -1160,7 +1164,7 @@ class InternalLinkDiscovery:
         logger.info("✅ CMS link applied: %s → %s (%s)", opp.source_url, opp.target_url, article_id)
         return {"success": True, "id": opp.id, "apply_note": note, "status": "applied"}
 
-    async def approve_and_apply(self, opp_id: int) -> dict:
+    async def approve_and_apply(self, opp_id: int, *, workspace_id=None) -> dict:
         """
         1-click: Approve the opportunity AND insert the link into WordPress.
         Performs anti-spam checks before insertion.
@@ -1176,12 +1180,18 @@ class InternalLinkDiscovery:
             if not opp:
                 return {"success": False, "error": "Opportunity not found"}
 
+            if workspace_id is None or opp.workspace_id != workspace_id:
+                raise HTTPException(404, "Opportunity not found")
+
             if opp.status == "applied":
                 return {"success": False, "error": "Đã áp dụng rồi", "apply_note": opp.apply_note}
 
             ws = db.query(Workspace).filter(Workspace.id == opp.workspace_id).first()
             if not ws:
                 return {"success": False, "error": "Workspace not found"}
+
+            check = publication_check(db, opp.workspace_id)
+            check()
 
             # A site served by the headless CMS takes a different write path:
             # inserting into WordPress would change nothing a reader can see.
@@ -1225,7 +1235,6 @@ class InternalLinkDiscovery:
             if verified_target != opp.target_url:
                 logger.info("🔀 Apply target %s → %s", opp.target_url, verified_target)
                 opp.target_url = verified_target
-                db.commit()
 
             # ── Step 1: Get the WordPress post ──
             post_id = opp.wp_post_id
@@ -1306,6 +1315,13 @@ class InternalLinkDiscovery:
             # ── Step 5: Update WordPress post ──
             async with httpx.AsyncClient(timeout=30) as client:
                 await asyncio.sleep(WP_RATE_LIMIT)  # Rate limit
+                current = await client.get(
+                    f"{wp_base}/wp-json/wp/v2/posts/{post_id}",
+                    params={"context": "edit", "_fields": "id,content"}, auth=auth,
+                )
+                if current.status_code != 200 or current.json().get("id") != post_id or (current.json().get("content") or {}).get("raw") != html_content:
+                    raise HTTPException(409, "cms_source_changed")
+                check()
                 put_resp = await client.post(
                     f"{wp_base}/wp-json/wp/v2/posts/{post_id}",
                     json={"content": new_content},
@@ -1320,6 +1336,13 @@ class InternalLinkDiscovery:
                     db.commit()
                     return {"success": False, "error": note, "apply_note": note}
 
+                saved = await client.get(
+                    f"{wp_base}/wp-json/wp/v2/posts/{post_id}",
+                    params={"context": "edit", "_fields": "id,content"}, auth=auth,
+                )
+                if saved.status_code != 200 or saved.json().get("id") != post_id or (saved.json().get("content") or {}).get("raw") != new_content:
+                    return {"success": False, "error": "cms_write_unverified"}
+
             # ── Step 6: Mark as applied ──
             now = datetime.now(timezone.utc)
             note = f"✅ Đã chèn link thành công — anchor: \"{opp.anchor_text}\" → {opp.target_url}"
@@ -1333,9 +1356,13 @@ class InternalLinkDiscovery:
             logger.info("✅ Link applied: %s → %s (post #%d)", opp.source_url, opp.target_url, post_id)
             return {"success": True, "id": opp_id, "apply_note": note, "status": "applied"}
 
+        except HTTPException:
+            db.rollback()
+            raise
         except Exception as exc:
-            logger.error("approve_and_apply failed for opp=%d: %s", opp_id, exc, exc_info=True)
-            note = f"❌ Lỗi hệ thống: {str(exc)[:150]}"
+            db.rollback()
+            logger.error("Internal link apply failed opp=%d type=%s", opp_id, type(exc).__name__)
+            note = "cms_write_unverified"
             try:
                 opp.apply_note = note
                 db.commit()
@@ -1530,6 +1557,8 @@ class InternalLinkDiscovery:
 
     async def update_status(self, opp_id: int, new_status: str) -> dict:
         """Update status of an opportunity (approve, reject, apply)."""
+        if new_status not in {"pending", "approved", "rejected"}:
+            raise HTTPException(409, "Use approve-apply")
         db = SessionLocal()
         try:
             opp = db.query(InternalLinkOpportunity).filter(

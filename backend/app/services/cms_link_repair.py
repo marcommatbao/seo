@@ -34,6 +34,8 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
+from fastapi import HTTPException
+from app.services.publication_permission import publication_check
 
 from app.services.cms_headless_service import cms_login
 from app.services.cms_link_source import (
@@ -279,13 +281,15 @@ def start_repair(workspace_id: int, slugs: list[str]) -> dict:
 async def _run_repair_guarded(workspace_id: int, slugs: list[str]) -> None:
     try:
         await apply_repairs(workspace_id, slugs)
+    except HTTPException as exc:
+        progress = get_repair_progress(workspace_id)
+        progress.update(status="blocked", success=False, error=exc.detail, current="")
+        set_repair_progress(workspace_id, progress, ttl=900)
     except Exception as exc:
-        logger.error("Link repair crashed (ws=%d): %s", workspace_id, exc, exc_info=True)
-        set_repair_progress(workspace_id, {
-            "status": "done", "done": 0, "total": len(slugs), "links_fixed": 0,
-            "current": "", "results": [],
-            "error": f"Lượt sửa dừng vì lỗi hệ thống: {str(exc)[:200]}",
-        }, ttl=900)
+        logger.error("Link repair failed workspace=%d type=%s", workspace_id, type(exc).__name__)
+        progress = get_repair_progress(workspace_id)
+        progress.update(status="blocked", success=False, error="cms_write_unverified", current="")
+        set_repair_progress(workspace_id, progress, ttl=900)
 
 
 async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
@@ -300,6 +304,7 @@ async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
         workspace = db.query(Workspace).filter(Workspace.id == workspace_id).first()
         if not workspace:
             return {"success": False, "error": "Workspace không tồn tại."}
+        publication_check(db, workspace_id)()
         cms_base = (getattr(workspace, "nextjs_api_url", None) or "").strip()
         api_key = getattr(workspace, "nextjs_api_key", None)
         pattern = getattr(workspace, "public_url_pattern", None)
@@ -349,7 +354,6 @@ async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
 
     results: list[dict] = []
     fixed_links = 0
-    verified_first = False
 
     for index, slug in enumerate(slugs):
         set_repair_progress(workspace_id, {
@@ -386,32 +390,22 @@ async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
             })
             continue
 
-        upd = await update_cms_article_content(
-            cms_base, cms_user, cms_pass, article.get("_id"), new_html, token=token
-        )
+        with SessionLocal() as write_db:
+            upd = await update_cms_article_content(
+                cms_base, cms_user, cms_pass, article.get("_id"), new_html, token=token,
+                db=write_db, workspace_id=workspace_id, source_slug=slug, expected_content=html,
+            )
         if not upd.get("success"):
             results.append({"slug": slug, "ok": False, "error": upd.get("error")})
-            continue
-
-        # HTTP 200 from a write is not proof the write landed. Read the first
-        # one back before trusting the rest of the run.
-        if not verified_first:
-            check = await fetch_cms_article(cms_base, slug, api_key)
-            saved = (check.get("article") or {}).get("content") or ""
-            if not check.get("success") or saved != new_html:
-                msg = (
-                    f"CMS trả về thành công nhưng bài '{slug}' đọc lại KHÔNG đổi. "
-                    "Dừng toàn bộ để không ghi hỏng hàng loạt."
-                )
-                results.append({"slug": slug, "ok": False, "error": msg})
-                set_repair_progress(workspace_id, {
-                    "status": "done", "done": index + 1, "total": len(slugs),
-                    "links_fixed": fixed_links, "current": "", "results": results[-20:],
-                    "error": msg,
-                }, ttl=900)
-                return {"success": False, "error": msg, "results": results}
-            verified_first = True
-            logger.info("✅ Đã đọc lại bài đầu tiên và xác nhận CMS lưu thật")
+            # Unknown write outcome must be reconciled, never automatically retried.
+            set_repair_progress(workspace_id, {
+                "status": "done", "success": False, "done": index + 1,
+                "total": len(slugs), "links_fixed": fixed_links,
+                "failed": sum(1 for r in results if not r.get("ok")),
+                "articles_changed": sum(1 for r in results if r.get("ok") and r.get("fixed")),
+                "current": "", "results": results[-50:], "error": "cms_write_unverified",
+            }, ttl=900)
+            return {"success": False, "error": "cms_write_unverified", "results": results}
 
         fixed_links += replacements
         results.append({"slug": slug, "ok": True, "fixed": replacements, "details": details[:10]})
@@ -419,7 +413,7 @@ async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
         await asyncio.sleep(REPAIR_RATE_LIMIT)
 
     summary = {
-        "success": True,
+        "success": all(r.get("ok") for r in results),
         "articles_processed": len(slugs),
         "articles_changed": sum(1 for r in results if r.get("ok") and r.get("fixed")),
         "links_fixed": fixed_links,
@@ -429,6 +423,7 @@ async def apply_repairs(workspace_id: int, slugs: list[str]) -> dict:
     set_repair_progress(workspace_id, {
         "status": "done", "done": len(slugs), "total": len(slugs),
         "links_fixed": fixed_links, "current": "",
+        "success": summary["success"],
         "articles_changed": summary["articles_changed"],
         "failed": summary["failed"],
         "results": results[-50:],

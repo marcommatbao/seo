@@ -254,6 +254,7 @@ async def update_cms_article_content(
     article_id: str,
     content_html: str,
     token: Optional[str] = None,
+    *, db=None, workspace_id=None, source_slug=None, expected_content=None,
 ) -> dict:
     """PATCH one article's body. Only `content` is sent — nothing else is touched.
 
@@ -261,6 +262,19 @@ async def update_cms_article_content(
     any field this code does not understand (attachments, seo, categories) be
     overwritten by a stale copy.
     """
+    # Only trusted server DB scope is accepted, never an HTTP callback.
+    from app.services.publication_permission import PublicationHeld, publication_check
+    from app.models.workspace import Workspace
+    if db is None or workspace_id is None:
+        raise PublicationHeld()
+    ws = db.get(Workspace, workspace_id)
+    if ws is None or (ws.nextjs_api_url or "").rstrip("/") != base_url.rstrip("/"):
+        raise PublicationHeld()
+    check = publication_check(db, workspace_id)
+    check()
+    if not source_slug or expected_content is None:
+        from fastapi import HTTPException
+        raise HTTPException(409, "cms_source_changed")
     if not article_id or not content_html:
         return {"success": False, "error": "Thiếu id bài viết hoặc nội dung mới."}
 
@@ -272,8 +286,14 @@ async def update_cms_article_content(
             return {"success": False, "error": auth.get("error")}
         token = auth["token"]
 
+    current = await fetch_cms_article(base_url, source_slug, ws.nextjs_api_key)
+    article = current.get("article") or {}
+    if not current.get("success") or article.get("_id") != article_id or article.get("content") != expected_content:
+        from fastapi import HTTPException
+        raise HTTPException(409, "cms_source_changed")
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            check()
             res = await client.patch(
                 _endpoint(base_url, f"admin/articles/{article_id}"),
                 json={"content": content_html},
@@ -282,9 +302,11 @@ async def update_cms_article_content(
                     "Accept": "application/json",
                 },
             )
+    except PublicationHeld:
+        raise
     except Exception as e:
-        logger.error("CMS article update failed (%s): %s", article_id, e)
-        return {"success": False, "error": f"Không cập nhật được bài trên CMS: {e}"}
+        logger.error("CMS article update unverified id=%s type=%s", article_id, type(e).__name__)
+        return {"success": False, "error": "cms_write_unverified"}
 
     if res.status_code in (401, 403):
         return {
@@ -293,4 +315,14 @@ async def update_cms_article_content(
         }
     if res.status_code >= 400:
         return {"success": False, "error": f"CMS trả về HTTP {res.status_code} khi cập nhật."}
+    try:
+        payload = res.json()
+    except ValueError:
+        return {"success": False, "error": "cms_write_unverified"}
+    if not isinstance(payload, dict) or payload.get("success") is False:
+        return {"success": False, "error": "cms_write_unverified"}
+    saved = await fetch_cms_article(base_url, source_slug, ws.nextjs_api_key)
+    saved_article = saved.get("article") or {}
+    if not saved.get("success") or saved_article.get("_id") != article_id or saved_article.get("content") != content_html:
+        return {"success": False, "error": "cms_write_unverified"}
     return {"success": True}

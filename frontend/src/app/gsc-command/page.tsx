@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
 import {
  Search, Activity, TrendingDown, Send, AlertTriangle,
@@ -16,6 +16,7 @@ import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { apiFetch } from "@/lib/apiFetch";
+import { RequestChannel, requestJson, decayMutation, REQUEST_ERROR, MUTATION_ERROR } from "@/lib/moduleRequests";
 import { MetricLegend } from "@/components/MetricLegend";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -244,7 +245,7 @@ export default function GSCCommandPage() {
 
  {activeTab === "dashboard" && <DashboardTab connected={connected} siteUrl={selectedSite} />}
  {activeTab === "keywords" && <KeywordsTab connected={connected} siteUrl={selectedSite} />}
- {activeTab === "decay" && <DecayTab connected={connected} siteUrl={selectedSite} />}
+ {activeTab === "decay" && <DecayTab key={`${selectedWs}:${selectedSite}`} workspaceId={selectedWs} connected={connected} siteUrl={selectedSite} />}
  {activeTab === "indexing" && <IndexingTab connected={connected} siteUrl={selectedSite} />}
  {activeTab === "coverage" && <CoverageTab connected={connected} siteUrl={selectedSite} />}
  </div>
@@ -1322,63 +1323,56 @@ function KeywordsTab({ connected, siteUrl }: { connected: boolean; siteUrl: stri
 
 /* ==== Content Decay Tab ==== */
 
-function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string }) {
+function DecayTab({ connected, siteUrl, workspaceId }: { connected: boolean; siteUrl: string; workspaceId: number }) {
  const [decaying, setDecaying] = useState<any[]>([]);
  const [loading, setLoading] = useState(false);
  const [analyzing, setAnalyzing] = useState(false);
  const [fetched, setFetched] = useState(false);
  const [loadError, setLoadError] = useState<string | null>(null);
 
+ const reads = useRef(new RequestChannel());
+ const mutations = useRef(new Map<string, RequestChannel>());
+ const [pending, setPending] = useState<Set<string>>(new Set());
+ const [mutationError, setMutationError] = useState<string | null>(null);
+ useEffect(() => () => {
+ reads.current.cancel();
+ for (const channel of mutations.current.values()) channel.cancel();
+ }, []);
  const fetchDecay = useCallback(async () => {
- if (!connected) {
- setDecaying([]);
- setLoadError("Chưa kết nối Search Console — chưa có dữ liệu Content Decay.");
- setFetched(true);
- return;
+ const request = reads.current.begin();
+ if (!connected || !workspaceId) {
+ setDecaying([]); setLoadError("Chưa kết nối Search Console."); setFetched(true); return;
  }
-
- setLoading(true);
- setLoadError(null);
- const result = await apiFetch<any[]>(`${API}/api/v1/gsc-command/decay/list?workspace_id=${getUrlWorkspaceId()}`);
- if (result.ok) {
- setDecaying(result.data || []);
- setFetched(true);
- } else {
- setLoadError(result.error);
- }
- setLoading(false);
- }, [connected]);
-
- useEffect(() => { fetchDecay(); }, [fetchDecay]);
-
- const handleAnalyze = async () => {
- setAnalyzing(true);
+ setLoading(true); setLoadError(null);
  try {
- await fetch(`${API}/api/v1/gsc-command/decay/detect`, {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ workspace_id: getUrlWorkspaceId(), site_url: siteUrl })
- });
- await fetchDecay();
- } catch (e) {
- console.error(e);
- } finally {
- setAnalyzing(false);
+ const data = await requestJson<any[]>(`${API}/api/v1/gsc-command/decay/list?workspace_id=${workspaceId}`, { signal: request.signal }, Array.isArray);
+ if (request.current()) { setDecaying(data); setFetched(true); }
+ } catch {
+ if (request.current()) setLoadError(REQUEST_ERROR);
+ } finally { if (request.current()) setLoading(false); }
+ }, [connected, workspaceId]);
+ useEffect(() => { const channel = reads.current; fetchDecay(); return () => channel.cancel(); }, [fetchDecay]);
+ const mutate = async (key: string, body: { decay_id?: number; action?: string; workspace_id?: number; site_url?: string }) => {
+ if (!workspaceId || mutations.current.has(key)) return;
+ const channel = new RequestChannel(); mutations.current.set(key, channel);
+ const request = channel.begin();
+ setPending(prev => new Set(prev).add(key)); setMutationError(null);
+ if (key === "detect") setAnalyzing(true);
+ try {
+ await decayMutation(`${API}/api/v1/gsc-command/decay/${key === "detect" ? "detect" : "resolve"}`, body, request.signal);
+ // Never remove a row optimistically; only the authoritative unresolved list may do so.
+ if (request.current()) await fetchDecay();
+ } catch { if (request.current()) setMutationError(MUTATION_ERROR); }
+ finally {
+ if (request.current()) {
+ mutations.current.delete(key);
+ setPending(prev => { const next = new Set(prev); next.delete(key); return next; });
+ if (key === "detect") setAnalyzing(false);
+ }
  }
  };
-
- const handleResolve = async (id: number, action: string) => {
- try {
- await fetch(`${API}/api/v1/gsc-command/decay/resolve`, {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ decay_id: id, action: action })
- });
- setDecaying(prev => prev.filter(d => d.id !== id));
- } catch(e) {
- console.error(e);
- }
- };
+ const handleAnalyze = () => mutate("detect", { workspace_id: workspaceId, site_url: siteUrl });
+ const handleResolve = (id: number, action: string) => mutate(String(id), { decay_id: id, action });
 
  const severityColor: Record<string, string> = {
  critical: "bg-red-500/10 text-red-400 border-red-500/30",
@@ -1403,6 +1397,8 @@ function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string 
 
  return (
  <div className="space-y-5">
+ {loadError && decaying.length > 0 && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
+ {mutationError && <p role="alert" className="text-sm text-red-400">{mutationError}</p>}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
  {[
  { label: "Total Decay", value: decaying.length, color: "red" },
@@ -1410,7 +1406,7 @@ function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string 
  { label: "High Priority", value: highCount, color: "orange" },
  ].map((s, i) => (
  <div key={i} className="bg-[#1A1D21] border border-gray-800 rounded-xl p-3 text-center">
- <p className={`text-xl font-bold text-${s.color}-400`}>{loading ? "..." : s.value}</p>
+ <p className={`text-xl font-bold text-${s.color}-400`}>{loading || loadError ? "—" : s.value}</p>
  <p className="text-[10px] text-gray-500">{s.label}</p>
  </div>
  ))}
@@ -1436,10 +1432,10 @@ function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string 
  <Loader2 size={20} className="animate-spin mx-auto mb-2 text-violet-400" />
  <p className="text-xs">Fetching decaying content...</p>
  </div>
- ) : loadError ? (
+ ) : loadError && decaying.length === 0 ? (
  <div className="p-8 text-center text-gray-500">
  <AlertTriangle size={24} className="mx-auto mb-2 text-red-400" />
- <p className="text-xs text-red-400">Không thể tải Content Decay — {loadError}</p>
+ <p role="alert" className="text-xs text-red-400">Không thể tải Content Decay — {loadError}</p>
  <button onClick={fetchDecay} className="mt-3 inline-flex items-center gap-1.5 text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-3 py-1.5 rounded-lg hover:bg-red-500/20 transition-all">
  <RefreshCw size={9} /> Thử lại
  </button>
@@ -1485,10 +1481,10 @@ function DecayTab({ connected, siteUrl }: { connected: boolean; siteUrl: string 
  </div>
  {connected && (
  <div className="flex gap-2 mt-2">
- <button onClick={() => handleResolve(d.id, "rewrite")} className="text-[10px] bg-red-500/10 text-red-400 px-2 py-1 rounded">Rewrite</button>
- <button onClick={() => handleResolve(d.id, "update")} className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-1 rounded">Update</button>
- <button onClick={() => handleResolve(d.id, "redirect")} className="text-[10px] bg-gray-800 text-gray-400 px-2 py-1 rounded">Redirect</button>
- <button onClick={() => handleResolve(d.id, "ignore")} className="text-[10px] bg-gray-800 text-gray-500 px-2 py-1 rounded ml-auto">Ignore</button>
+ <button disabled={pending.has(String(d.id))} onClick={() => handleResolve(d.id, "rewrite")} className="text-[10px] bg-red-500/10 text-red-400 px-2 py-1 rounded">Rewrite</button>
+ <button disabled={pending.has(String(d.id))} onClick={() => handleResolve(d.id, "update")} className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-1 rounded">Update</button>
+ <button disabled={pending.has(String(d.id))} onClick={() => handleResolve(d.id, "redirect")} className="text-[10px] bg-gray-800 text-gray-400 px-2 py-1 rounded">Redirect</button>
+ <button disabled={pending.has(String(d.id))} onClick={() => handleResolve(d.id, "ignore")} className="text-[10px] bg-gray-800 text-gray-500 px-2 py-1 rounded ml-auto">Ignore</button>
  </div>
  )}
  </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
  ListChecks, Loader2, AlertCircle, CheckCircle, XCircle,
  AlertTriangle, Clock, Zap, Download, Upload, Send, Shield,
@@ -12,7 +12,7 @@ import {
 import { useWorkspaceContextSync } from "@/hooks/useWorkspaceContextSync";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
-import { apiFetch } from "@/lib/apiFetch";
+import { RequestChannel, requestJson, REQUEST_ERROR, MUTATION_ERROR } from "@/lib/moduleRequests";
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
 import { useAuth } from "@/hooks/useAuth";
@@ -103,9 +103,7 @@ type WorkspaceStatusResponse = DashboardData;
 interface ScanHistoryResponse { sessions?: ScanSession[]; }
 interface WorkspaceUrlsResponse { urls?: URLRecord[]; pagination?: Pagination; }
 
-function errorText(e: unknown, fallback = "Lỗi"): string {
- return e instanceof Error ? e.message : (typeof e === "string" ? e : fallback);
-}
+function errorText(e: unknown): string { void e; return REQUEST_ERROR; }
 
 interface ScanSession {
  id: string; workspace_id: number; status: string;
@@ -146,16 +144,34 @@ const UNKNOWN_METHOD_BADGE = {
 // ══════════════════════════════════════
 
 export default function IndexManagerPage() {
+ const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+ const [selectedWs, setSelectedWs] = useState(0);
+ useWorkspaceContextSync(workspaces, selectedWs, setSelectedWs);
+ useEffect(() => {
+ const controller = new AbortController();
+ requestJson<{ workspaces: Workspace[] }>(`${API}/api/v1/workspaces/`, { signal: controller.signal }, value => Array.isArray(value.workspaces))
+ .then(data => { if (!controller.signal.aborted) setWorkspaces(data.workspaces); }).catch(() => {});
+ return () => controller.abort();
+ }, []);
+ return <IndexWorkspace key={selectedWs} selectedWs={selectedWs} setSelectedWs={setSelectedWs} />;
+}
+function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; setSelectedWs: (id: number) => void }) {
  const { user } = useAuth();
  const canUploadServiceAccount = user?.role === "admin" || user?.role === "superadmin";
  const [tab, setTab] = useState<TabKey>("dashboard");
- const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
- const [selectedWs, setSelectedWs] = useState<number>(0);
- useWorkspaceContextSync(workspaces, selectedWs, setSelectedWs);
+ const dashboardRequest = useRef(new RequestChannel());
+ const urlsRequest = useRef(new RequestChannel());
+ const pollRequest = useRef(new RequestChannel());
+ const scanRequest = useRef(new RequestChannel());
+ const alive = useRef(true);
+ const refreshReads = useRef<() => void>(() => {});
  const [loading, setLoading] = useState(false);
 
  // Dashboard state
  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+ const [dashboardLoading, setDashboardLoading] = useState(false);
+ const [urlsLoading, setUrlsLoading] = useState(false);
+ const [urlsDataKey, setUrlsDataKey] = useState<string | null>(null);
  const [dashboardError, setDashboardError] = useState<string | null>(null);
  const [urlsError, setUrlsError] = useState<string | null>(null);
 
@@ -182,18 +198,23 @@ export default function IndexManagerPage() {
 
  // Bulk scan progress
  const [scanning, setScanning] = useState(false);
- const [scanProgress, setScanProgress] = useState(0);
+ const [scanProgress, setScanProgress] = useState<number | null>(null);
  const [scanStatus, setScanStatus] = useState("");
  const scanIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
 
  // Clear interval on unmount
  useEffect(() => {
+ alive.current = true;
+ const channels = [dashboardRequest.current, urlsRequest.current, pollRequest.current, scanRequest.current];
  return () => {
+ alive.current = false;
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+ channels.forEach(channel => channel.cancel());
  };
  }, []);
 
  const stopPolling = useCallback(() => {
+ pollRequest.current.cancel();
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
  setScanning(false);
  setScanStatus("Đã huỷ quét.");
@@ -201,9 +222,14 @@ export default function IndexManagerPage() {
 
  const resumePolling = useCallback((sid: string) => {
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+ pollRequest.current.cancel();
+ let inFlight = false;
  let pollAttempts = 0;
  const MAX_POLL_ATTEMPTS = 200; // 200 × 3s = 10 min max
  scanIntervalRef.current = setInterval(async () => {
+ if (inFlight || !alive.current) return;
+ inFlight = true;
+ const request = pollRequest.current.begin();
  pollAttempts++;
  if (pollAttempts > MAX_POLL_ATTEMPTS) {
    if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
@@ -212,22 +238,23 @@ export default function IndexManagerPage() {
    return;
  }
  try {
- const pr = await fetch(`${API}/api/v1/index/bulk-scan/progress-poll/${sid}`);
- const pd = await pr.json();
- setScanProgress(pd.progress_pct || pd.progress || 0);
+ const pd = await requestJson<{ status: string; progress_pct?: number; progress?: number; current_url?: string }>(`${API}/api/v1/index/bulk-scan/progress-poll/${sid}`, { signal: request.signal }, value => typeof value.status === "string");
+ if (!request.current() || !alive.current) return;
+ setScanProgress(typeof pd.progress_pct === "number" ? pd.progress_pct : typeof pd.progress === "number" ? pd.progress : null);
  setScanStatus(pd.current_url || pd.status || "Đang quét...");
  if (pd.status === "completed" || pd.status === "failed" || pd.status === "done") {
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
  setScanning(false);
- loadDashboard();
- loadUrls(1);
+ refreshReads.current();
  }
  } catch {
+ if (request.current() && alive.current) {
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
- setScanning(false);
+ setScanning(false); setScanStatus(REQUEST_ERROR);
  }
+ } finally { inFlight = false; }
  }, 3000);
- }, [selectedWs]);
+ }, []);
 
  // Batch selection
  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -241,7 +268,7 @@ export default function IndexManagerPage() {
  );
  const handleBatchAccelerate = useCallback(async () => {
  const selectedUrls = urlRecords.filter(r => selectedIds.has(r.id)).map(r => r.url);
- if (!selectedUrls.length) return;
+ if (!selectedWs || !selectedUrls.length) return;
  setLoading(true); setError(null);
  try {
  const res = await fetch(`${API}/api/v1/index/accelerate`, {
@@ -249,52 +276,27 @@ export default function IndexManagerPage() {
  body: JSON.stringify({ urls: selectedUrls, sitemap_url: sitemapUrl || null, use_google_api: true, ping_bing: true }),
  });
  const data = await res.json();
- if (!res.ok) throw new Error(data.detail || "Lỗi");
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  setSelectedIds(new Set());
  setTab("accelerate");
  setAccelResult(data);
- } catch (e: unknown) { setError(errorText(e)); }
- finally { setLoading(false); }
- }, [selectedIds, urlRecords, sitemapUrl]);
-
- // ── Load workspaces ──
- useEffect(() => {
- fetch(`${API}/api/v1/workspaces/`)
- .then(r => r.json())
- .then(d => {
- const ws = d.workspaces || [];
- setWorkspaces(ws);
- if (ws.length > 0 && selectedWs === 0) {
- setSelectedWs(ws[0].id);
- }
- })
- .catch(() => {});
- }, []);
-
- // ── Load dashboard when workspace changes ──
- useEffect(() => {
- if (!selectedWs) return;
- // Stop any in-progress scan poll from previous workspace immediately
- if (scanIntervalRef.current) {
-   clearInterval(scanIntervalRef.current);
-   scanIntervalRef.current = null;
-   setScanning(false);
- }
- loadDashboard();
- }, [selectedWs]);
+ } catch (e: unknown) { if (!alive.current) return; setError(errorText(e)); }
+ finally { if (alive.current) setLoading(false); }
+ }, [selectedIds, urlRecords, sitemapUrl, selectedWs]);
 
  const loadDashboard = useCallback(async () => {
  if (!selectedWs) return;
- setDashboardError(null);
- const [statusResult, historyResult] = await Promise.all([
- apiFetch<WorkspaceStatusResponse>(`${API}/api/v1/index/workspace-status/${selectedWs}`),
- apiFetch<ScanHistoryResponse>(`${API}/api/v1/index/scan-history/${selectedWs}?limit=10`),
+ const request = dashboardRequest.current.begin();
+ setDashboardLoading(true);
+ setDashboard(null); setScanHistory([]); setDashboardError(null);
+ try {
+ const [data, history] = await Promise.all([
+ requestJson<WorkspaceStatusResponse>(`${API}/api/v1/index/workspace-status/${selectedWs}`, { signal: request.signal }, value => value.workspace_id === selectedWs && Number.isFinite(value.total_urls)),
+ requestJson<ScanHistoryResponse>(`${API}/api/v1/index/scan-history/${selectedWs}?limit=10`, { signal: request.signal }, value => Array.isArray(value.sessions)),
  ]);
- if (!statusResult.ok) {
- setDashboardError(statusResult.error);
- return;
- }
- const data = statusResult.data;
+ if (!request.current() || !alive.current) return;
+
  setDashboard(data);
  // Auto fill domain for check tab
  if (data.site_url) {
@@ -310,15 +312,29 @@ export default function IndexManagerPage() {
  setScanning(true);
  resumePolling(String(data.last_scan.id || data.last_scan.session_id || ""));
  } else {
+ pollRequest.current.cancel();
  setScanning(false);
  if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
  }
- setScanHistory(historyResult.ok ? (historyResult.data.sessions || []) : []);
- }, [selectedWs]);
+ setScanHistory(history.sessions || []);
+ } catch { if (request.current() && alive.current) { setDashboard(null); setScanHistory([]); setDashboardError(REQUEST_ERROR); } }
+ finally { if (request.current() && alive.current) setDashboardLoading(false); }
+ }, [selectedWs, resumePolling]);
+
+ useEffect(() => { const channel = dashboardRequest.current; loadDashboard(); return () => channel.cancel(); }, [loadDashboard]);
 
  // ── Load URL table ──
+ const urlKey = JSON.stringify([selectedWs, tab, urlFilter, urlSearch]);
+ const currentUrlKey = useRef(urlKey);
+ useLayoutEffect(() => { currentUrlKey.current = urlKey; }, [urlKey]);
  const loadUrls = useCallback(async (page = 1) => {
- if (!selectedWs) return;
+ const key = JSON.stringify([selectedWs, tab, urlFilter, urlSearch]);
+ if (currentUrlKey.current !== key || !alive.current) return;
+ const request = urlsRequest.current.begin();
+ setUrlsLoading(true); setUrlsDataKey(null);
+ setUrlRecords([]); setSelectedIds(new Set());
+ setUrlPagination({ page, total: 0, total_pages: 0 });
+ if (!selectedWs) { setUrlsLoading(false); return; }
  setUrlsError(null);
  const params = new URLSearchParams({
  status: urlFilter,
@@ -326,18 +342,20 @@ export default function IndexManagerPage() {
  page: String(page),
  per_page: "50",
  });
- const result = await apiFetch<WorkspaceUrlsResponse>(`${API}/api/v1/index/workspace-urls/${selectedWs}?${params}`);
- if (result.ok) {
- setUrlRecords(result.data.urls || []);
- setUrlPagination(result.data.pagination || { page: 1, total: 0, total_pages: 0 });
- } else {
- setUrlsError(result.error);
+ try {
+ const data = await requestJson<WorkspaceUrlsResponse>(`${API}/api/v1/index/workspace-urls/${selectedWs}?${params}`, { signal: request.signal }, value => Array.isArray(value.urls) && !!value.pagination && value.pagination.page === page);
+ if (request.current() && alive.current && currentUrlKey.current === key) {
+ setUrlsDataKey(key); setUrlRecords(data.urls || []); setUrlPagination(data.pagination!);
  }
- }, [selectedWs, urlFilter, urlSearch]);
-
+ } catch { if (request.current() && alive.current && currentUrlKey.current === key) { setUrlRecords([]); setUrlsDataKey(key); setUrlsError(REQUEST_ERROR); } }
+ finally { if (request.current() && alive.current && currentUrlKey.current === key) setUrlsLoading(false); }
+ }, [selectedWs, tab, urlFilter, urlSearch]);
  useEffect(() => {
+ const channel = urlsRequest.current;
  if (tab === "dashboard" && selectedWs) loadUrls(1);
- }, [tab, selectedWs, urlFilter, urlSearch]);
+ return () => channel.cancel();
+ }, [tab, selectedWs, loadUrls]);
+ useLayoutEffect(() => { refreshReads.current = () => { loadDashboard(); if (tab === "dashboard") loadUrls(1); }; }, [loadDashboard, loadUrls, tab]);
 
  // ── Service Account Upload ──
  const handleSAUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -349,16 +367,17 @@ export default function IndexManagerPage() {
  form.append("file", file);
  const res = await fetch(`${API}/api/v1/index/upload-service-account`, { method: "POST", body: form });
  const data = await res.json();
+ if (!alive.current) return;
  setSaStatus(data);
  loadDashboard();
- } catch { setSaStatus({ success: false, message: "Lỗi upload", daily_quota: 0 }); }
- finally { setUploadingSA(false); }
+ } catch { if (alive.current) setSaStatus({ success: false, message: REQUEST_ERROR }); }
+ finally { if (alive.current) setUploadingSA(false); }
  }, [loadDashboard]);
 
  // ── Index Check ──
  const handleCheck = useCallback(async () => {
  const urlList = urls.split("\n").map(u => u.trim()).filter(Boolean);
- if (!urlList.length) return;
+ if (!selectedWs || !urlList.length) return;
  setLoading(true); setError(null); setCheckResult(null);
  let allResults: CheckResultRow[] = [];
  const summary: CheckSummary = { total: 0, indexed: 0, not_indexed: 0, excluded: 0, soft_404: 0, pending: 0, errors: 0 };
@@ -370,7 +389,8 @@ export default function IndexManagerPage() {
  body: JSON.stringify({ urls: chunk, check_sitemap: i === 0, domain_for_backlinks: domain || null }),
  });
  const data = await res.json();
- if (!res.ok) throw new Error(data.detail || "Lỗi");
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  if (data.results) allResults = allResults.concat(data.results);
  if (data.summary) {
  summary.indexed += data.summary.indexed || 0;
@@ -387,14 +407,14 @@ export default function IndexManagerPage() {
  });
  if (i + 50 < urlList.length) await new Promise(r => setTimeout(r, 2000));
  }
- } catch (e: unknown) { setError(e instanceof Error ? e.message : "Lỗi"); }
- finally { setLoading(false); }
- }, [urls, domain]);
+ } catch { if (!alive.current) return; setError(MUTATION_ERROR); }
+ finally { if (alive.current) setLoading(false); }
+ }, [urls, domain, selectedWs]);
 
  // ── Acceleration ──
  const handleAccelerate = useCallback(async () => {
  const urlList = urls.split("\n").map(u => u.trim()).filter(Boolean);
- if (!urlList.length) return;
+ if (!selectedWs || !urlList.length) return;
  setLoading(true); setError(null); setAccelResult(null);
  let allResults: AccelRow[] = [];
  let totalProcessed = 0;
@@ -406,27 +426,32 @@ export default function IndexManagerPage() {
  body: JSON.stringify({ urls: chunk, sitemap_url: sitemapUrl || null, use_google_api: true, ping_bing: true }),
  });
  const data = await res.json();
- if (!res.ok) throw new Error(data.detail || "Lỗi");
+ if (!alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
  if (data.results) allResults = allResults.concat(data.results);
  totalProcessed += data.total_processed || chunk.length;
  setAccelResult({ total_processed: totalProcessed, summary: data.summary, action_plan: data.action_plan, results: allResults });
  if (i + 50 < urlList.length) await new Promise(r => setTimeout(r, 3000));
  }
- } catch (e: unknown) { setError(e instanceof Error ? e.message : "Lỗi"); }
- finally { setLoading(false); }
- }, [urls, sitemapUrl]);
+ } catch { if (!alive.current) return; setError(MUTATION_ERROR); }
+ finally { if (alive.current) setLoading(false); }
+ }, [urls, sitemapUrl, selectedWs]);
 
  // ── Start Bulk Scan ──
  const handleBulkScan = useCallback(async () => {
  if (!selectedWs || scanning) return;
- setScanning(true); setScanProgress(0); setScanStatus("Đang khởi tạo...");
+ const request = scanRequest.current.begin();
+ setScanning(true); setScanProgress(null); setScanStatus("Đang khởi tạo...");
  try {
  const res = await fetch(`${API}/api/v1/index/bulk-scan/start`, {
  method: "POST", headers: { "Content-Type": "application/json" },
+ signal: request.signal,
  body: JSON.stringify({ workspace_id: selectedWs, limit: 500 }),
  });
  const data = await res.json();
- if (!res.ok) throw new Error(data.detail || "Lỗi");
+ if (!alive.current) return;
+ if (!request.current() || !alive.current) return;
+ if (!res.ok) throw new Error(MUTATION_ERROR);
 
  if (data.session_ids?.[0]) {
  // Poll progress
@@ -435,38 +460,43 @@ export default function IndexManagerPage() {
  resumePolling(data.session_id);
  } else {
  setScanStatus("Đã gửi lệnh scan. Đợi xử lý...");
- setTimeout(() => { setScanning(false); loadDashboard(); }, 5000);
+ setScanStatus(MUTATION_ERROR); setScanning(false);
  }
- } catch (e: unknown) {
- setError(errorText(e));
+ } catch {
+ if (!request.current() || !alive.current) return;
+ setError(MUTATION_ERROR);
  setScanning(false);
  }
- }, [selectedWs, scanning, loadDashboard, loadUrls]);
+ }, [selectedWs, scanning, resumePolling]);
 
  // ── CSV Export ──
  const handleExport = useCallback(async () => {
+ if (!selectedWs) return;
  try {
  const res = await fetch(`${API}/api/v1/index/bulk-scan/export/${selectedWs}?status=${urlFilter}`);
  if (!res.ok) throw new Error("Chưa có kết quả");
  const blob = await res.blob();
+ if (!alive.current) return;
  const u = URL.createObjectURL(blob);
  const a = document.createElement("a"); a.href = u; a.download = `index_results_ws${selectedWs}.csv`; a.click();
  URL.revokeObjectURL(u);
- } catch (e: unknown) { setError(errorText(e)); }
+ } catch (e: unknown) { if (!alive.current) return; setError(errorText(e)); }
  }, [selectedWs, urlFilter]);
 
  const handleSendUnindexed = async () => {
+ if (!selectedWs) return;
  try {
  const res = await fetch(`${API}/api/v1/index/workspace-urls/${selectedWs}?status=not_indexed&per_page=500`);
  if (res.ok) {
  const data = await res.json();
+ if (!alive.current) return;
  const unindexedUrls = ((data.urls || []) as URLRecord[]).map(r => r.url);
  if (unindexedUrls.length > 0) {
  setUrls(unindexedUrls.join("\n"));
  setTab("accelerate");
  }
  }
- } catch (e: unknown) { setError(`Không lấy được danh sách URL chưa index: ${errorText(e)}`); }
+ } catch (e: unknown) { if (!alive.current) return; setError(`Không lấy được danh sách URL chưa index: ${errorText(e)}`); }
  };
 
  const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
@@ -545,7 +575,7 @@ export default function IndexManagerPage() {
  {error && (
  <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 mb-5 flex items-start gap-3">
  <AlertCircle className="text-red-400 shrink-0" size={18} />
- <p className="text-red-400 text-sm">{error}</p>
+ <p role="alert" className="text-red-400 text-sm">{error}</p>
  <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-300">✕</button>
  </div>
  )}
@@ -554,6 +584,8 @@ export default function IndexManagerPage() {
  {tab === "dashboard" && (
  <DashboardTab
  data={dashboard}
+ dashboardLoading={dashboardLoading}
+ urlsLoading={urlsLoading || urlsDataKey !== urlKey}
  dashboardError={dashboardError}
  urlsError={urlsError}
  scanning={scanning}
@@ -562,7 +594,7 @@ export default function IndexManagerPage() {
  onScan={handleBulkScan}
  onStopScan={stopPolling}
  onRefresh={loadDashboard}
- urlRecords={urlRecords}
+ urlRecords={urlsDataKey === urlKey ? urlRecords : []}
  urlPagination={urlPagination}
  urlFilter={urlFilter}
  urlSearch={urlSearch}
@@ -613,7 +645,7 @@ export default function IndexManagerPage() {
 // ══════════════════════════════════════
 
 function DashboardTab({
- data, dashboardError, urlsError, scanning, scanProgress, scanStatus,
+ data, dashboardLoading, urlsLoading, dashboardError, urlsError, scanning, scanProgress, scanStatus,
  onScan, onStopScan, onRefresh,
  urlRecords, urlPagination, urlFilter, urlSearch,
  onFilterChange, onSearchChange, onPageChange, onExport,
@@ -621,8 +653,9 @@ function DashboardTab({
  onSendUnindexed,
 }: {
  data: DashboardData | null;
+ dashboardLoading: boolean; urlsLoading: boolean;
  dashboardError?: string | null; urlsError?: string | null;
- scanning: boolean; scanProgress: number; scanStatus: string;
+ scanning: boolean; scanProgress: number | null; scanStatus: string;
  onScan: () => void; onStopScan: () => void; onRefresh: () => void;
  urlRecords: URLRecord[]; urlPagination: Pagination;
  urlFilter: string; urlSearch: string;
@@ -643,7 +676,7 @@ function DashboardTab({
  return (
  <div className="flex flex-col items-center py-20 gap-3 text-gray-500">
  <AlertTriangle size={40} className="text-red-400" />
- <p className="text-red-400">Không thể tải Dashboard — {dashboardError}</p>
+ <p role="alert" className="text-red-400">Không thể tải Dashboard — {dashboardError}</p>
  <button onClick={onRefresh}
  className="mt-1 px-4 py-2 bg-[#1A1D21] border border-gray-700 rounded-lg text-gray-300 hover:text-white transition-all flex items-center gap-2 text-sm">
  <RefreshCw size={14} /> Thử lại
@@ -656,7 +689,7 @@ function DashboardTab({
  return (
  <div className="flex flex-col items-center py-20 gap-4 text-gray-500">
  <Database size={40} className="text-gray-600" />
- <p>Chọn workspace để xem Dashboard</p>
+ <p role="status">{dashboardLoading ? "Đang tải Dashboard..." : "Chọn workspace để xem Dashboard"}</p>
  </div>
  );
  }
@@ -699,7 +732,7 @@ function DashboardTab({
  <div className="flex items-center gap-3">
  <button onClick={onScan} disabled={scanning}
  className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:from-gray-700 disabled:to-gray-700 text-gray-900 disabled:text-gray-500 font-bold py-2.5 px-6 rounded-lg transition-all flex items-center gap-2 shadow-[0_0_20px_rgba(245,158,11,0.2)] active:scale-95 disabled:shadow-none">
- {scanning ? <><Loader2 size={18} className="animate-spin" />Đang quét... {scanProgress.toFixed(0)}%</>
+ {scanning ? <><Loader2 size={18} className="animate-spin" />Đang quét... {scanProgress === null ? "—" : `${scanProgress.toFixed(0)}%`}</>
  : <><Scan size={18} />Quét toàn bộ Site</>}
  </button>
  <button onClick={onRefresh} className="px-3 py-2.5 bg-[#1A1D21] border border-gray-700 rounded-lg text-gray-400 hover:text-white transition-all">
@@ -722,13 +755,13 @@ function DashboardTab({
  <div className="flex items-center justify-between mb-2">
  <span className="text-sm text-amber-400 font-medium">🔍 Đang quét...</span>
  <div className="flex items-center gap-3">
- <span className="text-xs text-gray-400">{scanProgress.toFixed(1)}%</span>
+ <span className="text-xs text-gray-400">{scanProgress === null ? "—" : `${scanProgress.toFixed(1)}%`}</span>
  <button onClick={onStopScan} className="text-[10px] bg-red-500/10 text-red-400 px-2 py-1 rounded hover:bg-red-500/20 transition-all font-semibold">Dừng Quét</button>
  </div>
  </div>
  <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
  <div className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all duration-500"
- style={{ width: `${Math.min(scanProgress, 100)}%` }} />
+ style={{ width: `${Math.min(scanProgress ?? 0, 100)}%` }} />
  </div>
  <p className="text-xs text-gray-500 mt-2 truncate">{scanStatus}</p>
  </div>
@@ -873,10 +906,12 @@ function DashboardTab({
  </tr>
  </thead>
  <tbody className="divide-y divide-gray-800/60">
- {urlsError ? (
+ {urlsLoading ? (
+ <tr><td colSpan={6} role="status" className="px-4 py-12 text-center text-gray-500">Đang tải danh sách URL...</td></tr>
+ ) : urlsError ? (
  <tr><td colSpan={6} className="px-4 py-12 text-center text-gray-500">
  <AlertTriangle size={24} className="mx-auto mb-2 text-red-400" />
- <p className="text-red-400">Không thể tải danh sách URL — {urlsError}</p>
+ <p role="alert" className="text-red-400">Không thể tải danh sách URL — {urlsError}</p>
  <button onClick={() => onPageChange(1)}
  className="mt-3 inline-flex items-center gap-1.5 text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1.5 rounded-lg hover:bg-amber-500/20 transition-all">
  <RefreshCw size={9} /> Thử lại

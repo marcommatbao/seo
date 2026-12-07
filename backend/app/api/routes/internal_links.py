@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Depends
 from pydantic import BaseModel
 
+from app.services.publication_permission import assert_publication_admin_mfa, publication_check
 from app.models.auth import User
 from app.middleware.auth_middleware import require_workspace_access, assert_workspace_access, get_current_active_user
 
@@ -81,6 +82,7 @@ ALLOWED_STATUSES = {"pending", "approved", "rejected", "applied"}
 
 @router.post("/update/{opp_id}")
 async def update_status(opp_id: int, status: str = Query("approved"), current_user: User = Depends(get_current_active_user)):
+    assert_publication_admin_mfa(current_user)
     # Unvalidated, this wrote any string into the status column, which then
     # never matched a dashboard filter and silently skewed the summary counts.
     if status == "applied":
@@ -148,6 +150,7 @@ async def link_repair_scan(workspace_id: int = Depends(require_workspace_access)
 async def link_repair_apply(
     req: LinkRepairRequest,
     workspace_id: int = Depends(require_workspace_access),
+    current_user: User = Depends(get_current_active_user),
 ):
     """Start rewriting the dead hrefs in the named articles. This WRITES.
 
@@ -155,9 +158,15 @@ async def link_repair_apply(
     request would be cut off by the proxy partway through. Poll
     /link-repair/progress for the outcome.
     """
+    assert_publication_admin_mfa(current_user)
+    assert_workspace_access(workspace_id, current_user)
+    from app.models.database import SessionLocal
+    with SessionLocal() as db:
+        publication_check(db, workspace_id)()
     if not req.slugs:
         raise HTTPException(status_code=400, detail="Chưa chọn bài viết nào để sửa.")
     from app.services.cms_link_repair import start_repair
+    logger.info("INTERNAL_LINK_REPAIR actor=%s workspace=%s", current_user.id, workspace_id)
     result = start_repair(workspace_id, req.slugs)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error"))
@@ -179,6 +188,7 @@ async def approve_and_apply(opp_id: int, current_user: User = Depends(get_curren
     1-click: Approve the opportunity AND insert the link into WordPress.
     Returns result with apply_note explaining what happened.
     """
+    assert_publication_admin_mfa(current_user)
     from app.models.database import SessionLocal
     from app.models.internal_link import InternalLinkOpportunity
     db = SessionLocal()
@@ -191,5 +201,14 @@ async def approve_and_apply(opp_id: int, current_user: User = Depends(get_curren
         db.close()
 
     from app.services.internal_link_discovery import link_discovery
-    result = await link_discovery.approve_and_apply(opp_id)
+    try:
+        result = await link_discovery.approve_and_apply(opp_id, workspace_id=opp.workspace_id)
+    except HTTPException as exc:
+        logger.info("INTERNAL_LINK_APPLY_BLOCKED actor=%s workspace=%s opportunity=%s http=%s",
+                    current_user.id, opp.workspace_id, opp_id, exc.status_code)
+        raise
+    logger.info("INTERNAL_LINK_APPLY actor=%s workspace=%s opportunity=%s success=%s",
+                current_user.id, opp.workspace_id, opp_id, bool(result.get("success")))
+    if not result.get("success"):
+        raise HTTPException(409, "internal_link_not_applied")
     return result
