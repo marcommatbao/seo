@@ -87,9 +87,10 @@ def test_one_safe_page(monkeypatch):
     original = httpx.AsyncClient
     monkeypatch.setattr(source.httpx, 'AsyncClient', lambda **kw: original(transport=httpx.MockTransport(handle), **kw))
     rows = asyncio.run(source.read_page(workspace(), 1, 20))
-    assert len(rows) == 20 and len(calls) == 1
+    assert len(rows.rows) == 20 and len(calls) == 1
+    assert rows.has_next is None and rows.total is None
     assert dict(calls[0].url.params) == {'page': '1', 'limit': '20'}
-    assert 'private-body' not in str(source.preview_rows(workspace(), rows))
+    assert 'private-body' not in str(source.preview_rows(workspace(), rows.rows))
 
 
 def test_redirect_and_dns_guard(monkeypatch):
@@ -112,7 +113,7 @@ def test_redirect_and_dns_guard(monkeypatch):
 
 def test_preview_no_gsc_and_guards(monkeypatch):
     r, db = routes(monkeypatch)
-    read = AsyncMock(return_value=[{'slug': 'one'}]); monkeypatch.setattr(source, 'read_page', read)
+    read = AsyncMock(return_value=source.CmsPage([{'slug': 'one'}])); monkeypatch.setattr(source, 'read_page', read)
     response = asyncio.run(r.cms_url_preview(r.CmsUrlPreviewRequest(workspace_id=7), object(), db))
     assert response['accepted'] == 1 and response['requests_used'] == 1
     read.assert_awaited_once()
@@ -134,8 +135,10 @@ def test_disabled_preview(monkeypatch, changes, code):
 
 
 def test_strict_inspection_actual_property_no_fallback(monkeypatch):
-    r, db = routes(monkeypatch)
-    manager = NS(inspect_url_via_gsc=AsyncMock(return_value={'success': True, 'url': 'https://example.com/a', 'status':'indexed', 'check_method':'gsc_api'}), check_single_url_hybrid=AsyncMock(side_effect=AssertionError('fallback forbidden')))
+    r, _ = routes(monkeypatch)
+    db = private_db()
+    r._inspect_gsc_only.__globals__['_cms_source_workspace'] = lambda *a: workspace()
+    manager = NS(inspect_url_via_gsc=AsyncMock(return_value={'success': True, 'url': 'https://example.com/a', 'status':'indexed', 'check_method':'gsc_api', 'verdict':'PASS', 'site_url_used':'https://example.com/'}), check_single_url_hybrid=AsyncMock(side_effect=AssertionError('fallback forbidden')))
     module = ModuleType('app.services.index_manager'); module._manager = manager
     monkeypatch.setitem(sys.modules, module.__name__, module)
     req = r.InspectBulkRequest(urls=['https://example.com/a'], site_url='https://evil.com', workspace_id=7, require_gsc=True)
@@ -194,3 +197,156 @@ def test_strict_mode_not_coerced(monkeypatch):
     r, _ = routes(monkeypatch)
     with pytest.raises(ValidationError): r.InspectBulkRequest(urls=[], require_gsc='true')
     assert r.InspectBulkRequest(urls=[]).require_gsc is False
+
+
+def private_db():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.models.database import Base
+    from app.models.index_status import UrlIndexStatus, BulkScanSession
+    engine = create_engine('sqlite://')
+    Base.metadata.create_all(engine, tables=[UrlIndexStatus.__table__, BulkScanSession.__table__])
+    return sessionmaker(bind=engine)()
+
+
+@pytest.mark.parametrize('bad', [
+    {'success': False}, {'success': True, 'check_method': 'crawler', 'verdict': 'PASS'},
+    {'success': True, 'check_method': 'gsc_api'},
+    {'success': True, 'check_method': 'search', 'verdict': 'FAIL'}])
+def test_persist_reload_failures_history_and_legacy(bad):
+    from sqlalchemy.orm import Session
+    from app.models.index_status import UrlIndexStatus
+    from app.services import index_inspection_store as store
+    db = private_db()
+    old = UrlIndexStatus(workspace_id=7, url='http://localhost:5000/Old', status='error')
+    db.add(old); db.commit()
+    url = 'https://example.com/Case?q=A'
+    now = store.utcnow()
+    result = {'success': True, 'check_method': 'gsc_api', 'verdict': 'PASS',
+              'site_url_used': 'https://example.com/'}
+    first = store.start_batch(db, 7, [url], 'sc-domain:example.com')
+    store.save_attempt(db, 7, first, url, result, now)
+    store.save_attempt(db, 7, first, url, result, now)  # persistence replay
+    assert store.finish_batch(db, 7, first)['results_summary']['accepted'] == 1
+    second = store.start_batch(db, 7, [url, 'https://example.com/unattempted'], 'other')
+    store.save_attempt(db, 7, second, url, bad, store.utcnow())
+    assert store.finish_batch(db, 7, second)['status'] == 'failed'
+    with Session(db.bind) as fresh:
+        row = fresh.query(UrlIndexStatus).filter_by(workspace_id=7, url=url).one()
+        meta = store.observation_metadata(fresh, row)
+        assert row.verdict == 'PASS' and row.session_id == first
+        assert row.checked_at.replace(tzinfo=now.tzinfo) == now
+        assert meta == {'source': 'cms_inspection', 'site_url_used': 'https://example.com/', 'observed_at': now.isoformat()}
+        assert fresh.query(UrlIndexStatus).count() == 2
+        assert fresh.query(UrlIndexStatus).filter_by(url='http://localhost:5000/Old').one().status == 'error'
+        assert store.batch_record(fresh, 8, first) is None
+        history = store.batch_record(fresh, 7, second).to_dict()
+        assert history['results_summary']['errors'] == 1
+        assert history['results_summary']['unattempted'] == 1
+
+
+def test_partial_route_readback_and_property_changes(monkeypatch):
+    from app.services import index_inspection_store as store
+    from app.models.index_status import UrlIndexStatus
+    from sqlalchemy.orm import sessionmaker
+    r, _ = routes(monkeypatch)
+    db = private_db()
+    r._inspect_gsc_only.__globals__['_cms_source_workspace'] = lambda *a: workspace()
+    module = ModuleType('app.services.index_manager')
+    module._manager = NS(inspect_url_via_gsc=AsyncMock(side_effect=[
+        {'success':True, 'check_method':'gsc_api', 'verdict':'PASS', 'site_url_used':'sc-domain:example.com'},
+        {'success':False}]))
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(r.asyncio, 'sleep', AsyncMock())
+    req = r.InspectBulkRequest(workspace_id=7, require_gsc=True,
+        urls=['https://example.com/Case?q=A', 'https://example.com/Case?q=a', 'https://example.com/third'])
+    response = asyncio.run(r.inspect_bulk_urls(req, object(), db))
+    assert response['batch']['status'] == 'partial'
+    assert response['batch']['checked_urls'] == 2
+    assert response['batch']['results_summary']['unattempted'] == 1
+    first = response['batch_id']
+    for prop in ['sc-domain:example.com', 'https://example.com/']:
+        batch = store.start_batch(db, 7, [req.urls[0]], prop)
+        store.save_attempt(db, 7, batch, req.urls[0], {'success':True,
+            'check_method':'gsc_api', 'verdict':'FAIL', 'site_url_used':prop}, store.utcnow())
+        store.finish_batch(db, 7, batch)
+    assert db.query(UrlIndexStatus).count() == 1
+    row = db.query(UrlIndexStatus).one()
+    assert row.is_deindex_alert == 0 and row.previous_status is None
+    assert store.observation_metadata(db, row)['site_url_used'] == 'https://example.com/'
+    # Execute the actual existing history route with a private Session factory.
+    from fastapi import Query
+    from app.models import database
+    monkeypatch.setattr(database, 'SessionLocal', sessionmaker(bind=db.bind))
+    tree = ast.parse((Path(__file__).resolve().parents[1] / 'app/api/routes/index_mgr.py').read_text())
+    node = next(n for n in tree.body if getattr(n, 'name', '') == 'scan_history')
+    ns = dict(router=APIRouter(), Depends=Depends, Query=Query,
+              Optional=__import__('typing').Optional, require_workspace_access=Mock())
+    exec(compile(ast.Module(body=[node], type_ignores=[]), 'history', 'exec'), ns)
+    history = asyncio.run(ns['scan_history'](7, 20, first))
+    assert history['sessions'][0]['results_summary']['observations'][0]['verdict'] == 'PASS'
+    assert asyncio.run(ns['scan_history'](8, 20, first))['sessions'] == []
+
+
+def test_pagination_metadata_types_and_query_identity(monkeypatch):
+    import app.utils.url_validator as validator
+    monkeypatch.setattr(validator, 'host_is_blocked', lambda host: False)
+    helper = ModuleType('app.services.cms_headless_service')
+    helper._endpoint = lambda base, path: base + '/api/v1/' + path
+    helper._headers = lambda key: {}
+    monkeypatch.setitem(sys.modules, helper.__name__, helper)
+    original = httpx.AsyncClient
+    for meta, expected in [({'total': 662, 'hasNextPage': True}, (662, True)),
+                           ({'total': True, 'hasNextPage': 'true'}, (None, None)),
+                           ({'total': -1}, (None, None))]:
+        monkeypatch.setattr(source.httpx, 'AsyncClient', lambda **kw: original(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, json={'data': [], 'meta':meta})), **kw))
+        page = asyncio.run(source.read_page(workspace(), 2, 20))
+        assert (page.total, page.has_next) == expected
+    urls = ['https://example.com/Case?q=A', 'https://example.com/Case?q=a', 'https://example.com/case?q=A']
+    assert [r['url'] for r in source.preview_rows(workspace(), [{'url':u} for u in urls])['urls']] == urls
+
+
+def test_strict_tenant_denied_before_provider_or_session(monkeypatch):
+    r, db = routes(monkeypatch)
+    r.assert_workspace_access.side_effect = HTTPException(403)
+    module = ModuleType('app.services.index_manager')
+    module._manager = NS(inspect_url_via_gsc=AsyncMock())
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(r.inspect_bulk_urls(r.InspectBulkRequest(workspace_id=8,
+            urls=['https://example.com/a'], require_gsc=True), object(), db))
+    assert error.value.status_code == 403
+    module._manager.inspect_url_via_gsc.assert_not_awaited()
+    db.add.assert_not_called()
+
+
+def test_500_old_rows_plus_new_exact_identities_and_no_transaction_over_io(monkeypatch):
+    from app.services import index_inspection_store as store
+    from app.models.index_status import UrlIndexStatus
+    from sqlalchemy import func
+    from app.services.sitemap_crawler import google_measurement
+    r, _ = routes(monkeypatch)
+    db = private_db()
+    db.add_all([UrlIndexStatus(workspace_id=7, url=f'http://localhost:5000/{i}',
+                               status='pending') for i in range(500)])
+    db.commit()
+    r._inspect_gsc_only.__globals__['_cms_source_workspace'] = lambda *a: workspace()
+    module = ModuleType('app.services.index_manager')
+    async def inspect(url, prop, ws):
+        assert not db.in_transaction()
+        return {'success':True, 'verdict':'PASS', 'check_method':'gsc_api', 'site_url_used':prop}
+    module._manager = NS(inspect_url_via_gsc=inspect)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(r.asyncio, 'sleep', AsyncMock())
+    urls = ['https://example.com/Case?q=A', 'https://example.com/Case?q=a']
+    response = asyncio.run(r.inspect_bulk_urls(r.InspectBulkRequest(
+        workspace_id=7, require_gsc=True, urls=urls), object(), db))
+    assert response['batch']['status'] == 'completed'
+    assert db.query(UrlIndexStatus).count() == 502
+    groups = db.query(UrlIndexStatus.check_method, UrlIndexStatus.verdict,
+        UrlIndexStatus.status, func.count(UrlIndexStatus.id)).group_by(
+        UrlIndexStatus.check_method, UrlIndexStatus.verdict, UrlIndexStatus.status).all()
+    measured = google_measurement(groups)
+    assert measured['google_checked_urls'] == 2 and measured['unknown_urls'] == 500
+    assert measured['measured_google_index_rate'] == 100

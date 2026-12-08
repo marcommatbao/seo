@@ -1,6 +1,8 @@
 """Bounded, read-only CMS source. Never repairs sitemap or measures index status."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import ipaddress
 import re
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
@@ -10,14 +12,14 @@ from fastapi import HTTPException
 from app.utils.url_validator import safe_fetch, validate_external_url
 
 
-def public_url(value: str, site_url: str | None = None) -> str:
+def public_url(value: str, site_url: str | None = None, *, allow_query: bool = False) -> str:
     """Lexical public origin guard; DNS guard belongs to outbound CMS fetch."""
     value = value.strip()
     if len(value) > 2000 or any(ord(c) < 33 or c == '\\' for c in value):
         raise ValueError('invalid_url')
     p = urlsplit(value)
     host = p.hostname or ''
-    if p.scheme not in ('http', 'https') or p.username or p.password or p.query:
+    if p.scheme not in ('http', 'https') or p.username or p.password or (p.query and not allow_query):
         raise ValueError('invalid_url')
     if not re.fullmatch(r'[a-zA-Z0-9.-]+', host) or '.' not in host or any(not re.fullmatch(r'[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?', label) for label in host.split('.')):
         raise ValueError('invalid_host')
@@ -40,7 +42,7 @@ def public_url(value: str, site_url: str | None = None) -> str:
     # Encoded separators are ambiguous between proxies and application routers.
     if re.search(r'%2f|%5c|%00', p.path, re.I):
         raise ValueError('invalid_path')
-    normalized = urlunsplit((p.scheme, host.lower(), p.path or '/', '', ''))
+    normalized = urlunsplit((p.scheme, host.lower(), p.path or '/', p.query if allow_query else '', ''))
     if site_url:
         site = urlsplit(public_url(site_url))
         if (p.scheme, host.lower()) != (site.scheme, site.hostname):
@@ -66,7 +68,14 @@ def pattern_url(pattern: str, slug: str, site: str) -> str:
     return public_url(pattern.replace('{slug}', quote(decoded, safe='/-._~')), site)
 
 
-async def read_page(ws, page: int, limit: int) -> list[dict]:
+@dataclass
+class CmsPage:
+    rows: list[dict]
+    has_next: bool | None = None
+    total: int | None = None
+
+
+async def read_page(ws, page: int, limit: int) -> CmsPage:
     # Reuse verified headless API shape, not the unbounded corpus adapter.
     from app.services.cms_headless_service import _endpoint, _headers
     base = ws.nextjs_api_url or ''
@@ -77,10 +86,17 @@ async def read_page(ws, page: int, limit: int) -> list[dict]:
             response = await safe_fetch(client, _endpoint(base, 'articles'), max_redirects=0,
                 params={'page': page, 'limit': limit}, headers=_headers(ws.nextjs_api_key))
         response.raise_for_status()
-        rows = response.json().get('data')
+        payload = response.json()
+        rows = payload.get('data')
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise ValueError('invalid_list')
-        return rows[:limit]
+        meta = payload.get('meta')
+        meta = meta if isinstance(meta, dict) else {}
+        total = meta.get('total')
+        total = total if type(total) is int and total >= 0 else None
+        has_next = meta.get('hasNextPage')
+        has_next = has_next if type(has_next) is bool else None
+        return CmsPage(rows[:limit], has_next, total)
     except Exception:
         raise HTTPException(502, detail={'code': 'cms_source_unavailable', 'message': 'Không đọc được danh sách CMS; kiểm tra cấu hình nguồn.'}) from None
 
@@ -99,7 +115,7 @@ def preview_rows(ws, rows: list[dict]) -> dict:
             for key in ('public_url', 'url', 'link'):
                 if isinstance(row.get(key), str):
                     try:
-                        url = public_url(row[key], ws.site_url)
+                        url = public_url(row[key], ws.site_url, allow_query=True)
                         break
                     except ValueError:
                         pass

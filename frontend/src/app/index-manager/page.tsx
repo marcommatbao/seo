@@ -16,6 +16,7 @@ import { RequestChannel, requestJson, REQUEST_ERROR, MUTATION_ERROR } from "@/li
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
 import { GoogleMeasurement, SourceQuality, measuredRate, rateLabel, googleRowsMeasurement, parseSourceQuality, sourceHandoff, rowProvenance, hybridStatusLabel, gscDiagnosticLabel } from "@/lib/indexDataQuality";
+import { historicalCount, legacySummary } from "@/lib/cmsInspection";
 import { CmsUrlSource } from "./components/CmsUrlSource";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -111,13 +112,14 @@ function errorText(e: unknown): string { void e; return REQUEST_ERROR; }
 interface ScanSession {
  id: string; workspace_id: number; status: string;
  started_at: string; completed_at: string | null;
- total_urls: number; checked_urls: number; results_summary: Record<string, number>;
+ total_urls: number; checked_urls: number; results_summary: unknown;
 }
 interface URLRecord {
  id: number; url: string; status: string; verdict: string;
  coverage_state: string; robots_txt_state: string;
  // "gsc_api" = Google xác nhận | "crawler" = heuristic suy đoán | null = không rõ
  check_method: string | null;
+ source?: string | null; site_url_used?: string | null; observed_at?: string | null;
  last_crawl_time: string; checked_at: string; days_since_checked: number;
 }
 
@@ -374,6 +376,8 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  return () => channel.cancel();
  }, [tab, selectedWs, loadUrls]);
  useLayoutEffect(() => { refreshReads.current = () => { loadDashboard(); if (tab === "dashboard") loadUrls(1); }; }, [loadDashboard, loadUrls, tab]);
+
+ const onCmsSaved = useCallback(() => { refreshReads.current(); }, []);
 
  // ── Service Account Upload ──
  const handleSAUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -649,6 +653,7 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  {tab === "check" && (
  <CheckTab
  workspaceId={selectedWs}
+ onSaved={onCmsSaved}
  urls={urls} setUrls={setUrls}
  domain={domain} setDomain={setDomain}
  loading={loading} result={checkResult}
@@ -991,6 +996,7 @@ function DashboardTab({
  className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-medium whitespace-nowrap ${method.color}`}>
  {method.label}
  </span>
+ <p className="text-xs text-gray-500">Nguồn: {r.source ?? "chưa rõ"} · Property thực tế: {r.site_url_used ?? "chưa rõ"} · Quan sát: {r.observed_at ?? "chưa rõ"}</p>
  </td>
  <td className="px-3 py-3 text-xs text-gray-500 max-w-[250px] truncate"
  title={r.verdict || r.coverage_state || ""}>
@@ -1036,13 +1042,14 @@ function DashboardTab({
 // ══════════════════════════════════════
 
 interface CheckTabProps {
+ onSaved: () => void;
  workspaceId: number;
  urls: string; setUrls: (v: string) => void;
  domain: string; setDomain: (v: string) => void;
  loading: boolean; result: CheckResult | null; onCheck: () => void;
 }
 
-function CheckTab({ workspaceId, urls, setUrls, domain, setDomain, loading, result, onCheck }: CheckTabProps) {
+function CheckTab({ workspaceId, onSaved, urls, setUrls, domain, setDomain, loading, result, onCheck }: CheckTabProps) {
  const [hybridResults, setHybridResults] = useState<HybridRow[]>([]);
  const [hybridLoading, setHybridLoading] = useState(false);
  const [hybridProgress, setHybridProgress] = useState({ current: 0, total: 0 });
@@ -1083,7 +1090,7 @@ function CheckTab({ workspaceId, urls, setUrls, domain, setDomain, loading, resu
 
  return (
  <div className="space-y-5">
- <CmsUrlSource workspaceId={workspaceId} />
+ <CmsUrlSource key={workspaceId} workspaceId={workspaceId} onSaved={onSaved} />
  {hybridError && (
  <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
  <span>⚠️ {hybridError}</span>
@@ -1356,10 +1363,11 @@ function HistoryTab({ sessions, onRefresh }: { sessions: ScanSession[]; onRefres
  <p>Chưa có lịch sử scan. Nhấn &ldquo;Quét toàn bộ Site&rdquo; ở tab Dashboard.</p>
  </div>
  ) : sessions.map(s => {
- const summary = s.results_summary || {};
- const indexed = summary.indexed || 0;
- const total = s.total_urls || 1;
- const rate = ((indexed / total) * 100).toFixed(1);
+ const summary = legacySummary(s.results_summary);
+ const cms = summary.source === "cms_inspection" && summary.schema_version === 1;
+ const indexed = historicalCount(cms ? summary.google_indexed_urls : summary.indexed);
+ const rate = cms ? (typeof summary.measured_google_index_rate === "number" ? summary.measured_google_index_rate : "Chưa rõ") : (typeof indexed === "number" && s.total_urls > 0 ? ((indexed / s.total_urls) * 100).toFixed(1) : "Chưa rõ");
+ const observations = Array.isArray(summary.observations) ? summary.observations : [];
  const statusColor = s.status === "completed" ? "text-emerald-400" :
  s.status === "running" ? "text-amber-400" : "text-red-400";
  return (
@@ -1377,14 +1385,18 @@ function HistoryTab({ sessions, onRefresh }: { sessions: ScanSession[]; onRefres
  </div>
  <span className="text-xs text-gray-500">{s.checked_urls}/{s.total_urls} URLs</span>
  </div>
+ {cms && <div className="text-xs text-gray-400 space-y-1">
+ <p>Nguồn: cms_inspection · Hợp lệ: {historicalCount(summary.accepted)} · Chưa thử: {historicalCount(summary.unattempted)}. Tỷ lệ chỉ thuộc batch; lỗi lịch sử cũ vẫn còn.</p>
+ {observations.map((row, i) => { const o = legacySummary(row); return <p key={i} className="break-all">{typeof o.url === "string" ? o.url : "URL chưa rõ"} · Property thực tế: {typeof o.site_url_used === "string" ? o.site_url_used : "chưa rõ"} · Quan sát: {typeof o.observed_at === "string" ? o.observed_at : "chưa rõ"}</p>; })}
+ </div>}
  {/* Mini stats */}
  <div className="flex gap-4 text-xs">
  <span className="text-emerald-400">✅ Indexed: {indexed}</span>
- <span className="text-red-400">❌ Not Indexed: {summary.not_indexed || 0}</span>
- <span className="text-amber-400">⚠️ Soft 404: {summary.soft_404 || 0}</span>
- <span className="text-orange-400">🚫 Excluded: {summary.excluded || 0}</span>
- <span className="text-gray-400">❓ Error: {summary.errors || 0}</span>
- <span className="text-cyan-400 ml-auto font-bold">Tổng hợp cũ (gồm crawler): {rate}%</span>
+ <span className="text-red-400">❌ Not Indexed: {historicalCount(summary.not_indexed)}</span>
+ <span className="text-amber-400">⚠️ Soft 404: {historicalCount(summary.soft_404)}</span>
+ <span className="text-orange-400">🚫 Excluded: {historicalCount(summary.excluded)}</span>
+ <span className="text-gray-400">❓ Error: {historicalCount(summary.errors)}</span>
+ <span className="text-cyan-400 ml-auto font-bold">{cms ? "GSC trong batch" : "Tổng hợp cũ (gồm crawler)"}: {rate}{typeof rate === "number" || rate !== "Chưa rõ" ? "%" : ""}</span>
  </div>
  </div>
  );

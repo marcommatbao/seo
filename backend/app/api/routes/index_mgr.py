@@ -106,8 +106,9 @@ async def cms_url_preview(req: CmsUrlPreviewRequest, user: User = Depends(requir
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_public_origin"}) from None
     enforce_account_quota("cms_url_preview", limit=20, window_seconds=3600)
-    rows = await read_page(ws, req.page, req.limit)
-    return {**preview_rows(ws, rows), "page": req.page, "limit": req.limit, "requests_used": 1}
+    page = await read_page(ws, req.page, req.limit)
+    return {**preview_rows(ws, page.rows), "page": req.page, "limit": req.limit,
+        "has_next": page.has_next, "total": page.total, "requests_used": 1}
 
 
 async def _inspect_gsc_only(req, user, db):
@@ -118,7 +119,7 @@ async def _inspect_gsc_only(req, user, db):
     if not 1 <= len(req.urls) <= 10:
         raise HTTPException(422, detail="Chọn từ 1 đến 10 URL")
     try:
-        urls = [public_url(url, ws.site_url) for url in req.urls]
+        urls = [public_url(url, ws.site_url, allow_query=True) for url in req.urls]
     except ValueError:
         raise HTTPException(422, detail={"code": "invalid_workspace_url"}) from None
     if len(set(urls)) != len(urls):
@@ -126,21 +127,45 @@ async def _inspect_gsc_only(req, user, db):
     if not ws.gsc_property:
         raise HTTPException(409, detail={"code": "gsc_property_missing", "message": "Chọn property GSC cho workspace trước khi kiểm tra."})
     enforce_account_quota("cms_gsc_inspect", limit=20, window_seconds=3600)
+    from app.services.index_inspection_store import start_batch, save_attempt, finish_batch, utcnow
+    workspace_id, property_url = ws.id, ws.gsc_property
+    batch_id = start_batch(db, workspace_id, urls, property_url)
     results = []
     for i, url in enumerate(urls):
-        if i:
-            await asyncio.sleep(1)
         try:
-            result = await _manager.inspect_url_via_gsc(url, ws.gsc_property, ws.id)
+            if i:
+                await asyncio.sleep(1)
+            result = await _manager.inspect_url_via_gsc(url, property_url, workspace_id)
+        except asyncio.CancelledError:
+            finish_batch(db, workspace_id, batch_id)
+            raise
         except Exception:
             result = {"success": False}
-        if not result.get("success"):
+        observed_at = utcnow()
+        reliable = (result.get("success") is True and result.get("check_method") == "gsc_api"
+                    and result.get("verdict") in ("PASS", "FAIL", "NEUTRAL"))
+        try:
+            save_attempt(db, workspace_id, batch_id, url, result, observed_at)
+        except Exception:
+            db.rollback()
+            try:
+                save_attempt(db, workspace_id, batch_id, url,
+                    {"reason_code": "persistence_failed"}, observed_at)
+                finish_batch(db, workspace_id, batch_id)
+            except Exception:
+                db.rollback()
+            raise HTTPException(503, detail={"code": "inspection_persistence_failed", "batch_id": batch_id}) from None
+        if not reliable:
             results.append({"url": url, "status": "error", "check_method": "gsc_api",
                 "measurement_status": "unavailable", "reason": "GSC chưa trả được kết quả; kiểm tra kết nối OAuth, quyền property hoặc hạn mức.",
                 "reason_code": result.get("reason_code", "gsc_unavailable")})
             break
-        results.append({**result, "measurement_status": "measured"})
-    return {"results": results, "total": len(results), "requested": len(urls),
+        results.append({**result, "url": url,
+            "status": {"PASS": "indexed", "FAIL": "not_indexed", "NEUTRAL": "excluded"}[result["verdict"]],
+            "source": "cms_inspection",
+            "observed_at": observed_at.isoformat(), "measurement_status": "measured"})
+    batch = finish_batch(db, workspace_id, batch_id)
+    return {"batch_id": batch_id, "batch": batch, "results": results, "total": len(results), "requested": len(urls),
         "unattempted": len(urls) - len(results), "require_gsc": True,
         "warnings": ["sitemap_not_repaired"], "crawler_fallback": 0}
 
@@ -1036,6 +1061,7 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
 async def scan_history(
     workspace_id: int = Depends(require_workspace_access),
     limit: int = Query(20, ge=1, le=100),
+    batch_id: Optional[str] = Query(None, max_length=100),
 ):
     """
     Lịch sử scan sessions cho workspace.
@@ -1046,9 +1072,11 @@ async def scan_history(
 
     db = SessionLocal()
     try:
+        query = db.query(BulkScanSession).filter(BulkScanSession.workspace_id == workspace_id)
+        if batch_id is not None:
+            query = query.filter(BulkScanSession.id == batch_id)
         sessions = (
-            db.query(BulkScanSession)
-            .filter(BulkScanSession.workspace_id == workspace_id)
+            query
             .order_by(BulkScanSession.started_at.desc())
             .limit(limit)
             .all()
@@ -1108,8 +1136,9 @@ async def workspace_urls(
         offset = (page - 1) * per_page
         records = query.offset(offset).limit(per_page).all()
 
+        from app.services.index_inspection_store import observation_metadata
         return {
-            "urls": [r.to_dict() for r in records],
+            "urls": [{**r.to_dict(), **observation_metadata(db, r)} for r in records],
             "pagination": {
                 "page": page,
                 "per_page": per_page,
