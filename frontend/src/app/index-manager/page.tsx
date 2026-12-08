@@ -15,7 +15,7 @@ import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
 import { RequestChannel, requestJson, REQUEST_ERROR, MUTATION_ERROR } from "@/lib/moduleRequests";
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
-import { GoogleMeasurement, SourceQuality, measuredRate, rateLabel, googleRowsMeasurement, parseSourceQuality, sourceHandoff } from "@/lib/indexDataQuality";
+import { GoogleMeasurement, SourceQuality, measuredRate, rateLabel, googleRowsMeasurement, parseSourceQuality, sourceHandoff, rowProvenance, hybridStatusLabel, gscDiagnosticLabel } from "@/lib/indexDataQuality";
 import { useAuth } from "@/hooks/useAuth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -70,7 +70,7 @@ interface DashboardData extends GoogleMeasurement {
  soft_404: number; excluded: number; pending: number; errors: number;
  index_rate: number; has_service_account: boolean;
  last_scan: LastScan | null; status_breakdown: Record<string, number>;
- method_breakdown?: { gsc_api: number; crawler: number; unknown: number };
+ method_breakdown?: { gsc_api: number; crawler: number; unknown: number; errors?: number };
 }
 interface LastScan {
  id?: string; session_id?: string; status: string;
@@ -90,6 +90,7 @@ interface CheckResult {
 interface HybridRow {
  url: string; status: string; check_method: string; reason?: string;
  confidence?: number; layers_tried?: string[];
+ verdict?: string; diagnostics?: { gsc_api?: { attempt_status?: string; reason_code?: string | null; http_status?: number; site_url_used?: string } };
 }
 interface AccelRow {
  url: string; url_type: string; google_api_submitted?: boolean;
@@ -136,9 +137,23 @@ const CHECK_METHOD_BADGE: Record<string, { label: string; title: string; color: 
 
 const UNKNOWN_METHOD_BADGE = {
  label: "Không rõ",
- title: "Quét trước khi hệ thống ghi nhận nguồn kiểm tra — không rõ dữ liệu đến từ đâu",
+ title: "Chưa có kết quả kiểm tra đủ điều kiện để xác định nguồn dữ liệu",
  color: "text-gray-400 bg-gray-500/10 border-gray-500/20",
 };
+
+const ERROR_METHOD_BADGE = {
+ label: "Lỗi kiểm tra",
+ title: "Lần kiểm tra thất bại — chưa có kết quả xác minh",
+ color: "text-red-400 bg-red-500/10 border-red-500/20",
+};
+
+function rowMethodBadge(row: Parameters<typeof rowProvenance>[0]) {
+ const provenance = rowProvenance(row);
+ return provenance === "error" ? ERROR_METHOD_BADGE
+ : row.check_method === "google_search" ? { label: "Tín hiệu Search", color: "text-cyan-400 bg-cyan-500/10", title: "Kết quả tìm kiếm, chưa được GSC xác minh" }
+ : provenance === "google_verified" ? CHECK_METHOD_BADGE.gsc_api
+ : provenance === "crawler" ? CHECK_METHOD_BADGE.crawler : UNKNOWN_METHOD_BADGE;
+}
 
 // ══════════════════════════════════════
 // Main Page
@@ -632,6 +647,7 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  {/* ═══════════════ TAB: CHECK ═══════════════ */}
  {tab === "check" && (
  <CheckTab
+ workspaceId={selectedWs}
  urls={urls} setUrls={setUrls}
  domain={domain} setDomain={setDomain}
  loading={loading} result={checkResult}
@@ -800,7 +816,7 @@ function DashboardTab({
  {data.total_urls > 0 && (
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-5">
  <h3 className="text-white text-sm font-bold mb-4 flex items-center gap-2">
- <BarChart3 size={16} className="text-amber-400" />Phân bố trạng thái Index
+ <BarChart3 size={16} className="text-amber-400" />Kết quả kiểm tra đã lưu
  </h3>
  {/* Horizontal stacked bar */}
  <div className="w-full h-6 rounded-full overflow-hidden flex mb-3">
@@ -834,8 +850,11 @@ function DashboardTab({
  </span>
  {data.method_breakdown.unknown > 0 && (
  <span className="text-gray-500" title={UNKNOWN_METHOD_BADGE.title}>
- ? Không rõ (quét cũ): <strong>{data.method_breakdown.unknown}</strong>
+ ? Chưa rõ / đang chờ: <strong>{data.method_breakdown.unknown}</strong>
  </span>
+ )}
+ {(data.method_breakdown.errors ?? 0) > 0 && (
+ <span className="text-red-400">Lỗi kiểm tra: <strong>{data.method_breakdown.errors}</strong></span>
  )}
  {!data.has_service_account && (
  <span className="text-cyan-400 ml-auto">
@@ -943,8 +962,7 @@ function DashboardTab({
  ) : urlRecords.map(r => {
  const cfg = STATUS_CONFIG[r.status] || STATUS_CONFIG.error;
  const Icon = cfg.icon;
- const method = r.check_method === "gsc_api" && googleRowsMeasurement([r]).google_checked_urls !== 1
- ? UNKNOWN_METHOD_BADGE : (r.check_method && CHECK_METHOD_BADGE[r.check_method]) || UNKNOWN_METHOD_BADGE;
+ const method = rowMethodBadge(r);
  const isSelected = selectedIds.has(r.id);
  return (
  <tr key={r.id} className={`transition-colors cursor-pointer ${isSelected ? "bg-amber-500/5" : "hover:bg-white/[0.02]"}`}
@@ -1017,12 +1035,13 @@ function DashboardTab({
 // ══════════════════════════════════════
 
 interface CheckTabProps {
+ workspaceId: number;
  urls: string; setUrls: (v: string) => void;
  domain: string; setDomain: (v: string) => void;
  loading: boolean; result: CheckResult | null; onCheck: () => void;
 }
 
-function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }: CheckTabProps) {
+function CheckTab({ workspaceId, urls, setUrls, domain, setDomain, loading, result, onCheck }: CheckTabProps) {
  const [hybridResults, setHybridResults] = useState<HybridRow[]>([]);
  const [hybridLoading, setHybridLoading] = useState(false);
  const [hybridProgress, setHybridProgress] = useState({ current: 0, total: 0 });
@@ -1045,9 +1064,10 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  const res = await fetch(`${API}/api/v1/index/inspect-bulk`, {
  method: "POST",
  headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ urls: chunk, site_url: siteUrl }),
+ body: JSON.stringify({ urls: chunk, site_url: siteUrl, workspace_id: workspaceId }),
  });
  const data = await res.json();
+ if (!res.ok) throw new Error(`Không hoàn tất kiểm tra (HTTP ${res.status})`);
  if (data.results) {
  accumulated = accumulated.concat(data.results);
  setHybridResults([...accumulated]);
@@ -1059,22 +1079,6 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  finally { setHybridLoading(false); }
  };
 
- // Confidence color
- const getConfColor = (conf: number) => {
- if (conf >= 90) return "text-emerald-400";
- if (conf >= 70) return "text-amber-400";
- if (conf >= 50) return "text-orange-400";
- return "text-red-400";
- };
-
- const getMethodLabel = (method: string) => {
- switch (method) {
- case "gsc_api": return { label: "GSC API", color: "text-emerald-400 bg-emerald-500/10" };
- case "google_search": return { label: "Google Search", color: "text-blue-400 bg-blue-500/10" };
- case "crawler": return { label: "Crawler", color: "text-orange-400 bg-orange-500/10" };
- default: return { label: method, color: "text-gray-400 bg-gray-500/10" };
- }
- };
 
  return (
  <div className="space-y-5">
@@ -1150,8 +1154,8 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  {/* Summary cards */}
  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
  <SummaryCard label="Tổng" value={hybridResults.length} color="gray" />
- <SummaryCard label="Đã Index" value={hybridResults.filter(r => r.status === "indexed").length} color="emerald" />
- <SummaryCard label="Chưa Index" value={hybridResults.filter(r => r.status === "not_indexed").length} color="red" />
+ <SummaryCard label="Google xác nhận đã index" value={googleRowsMeasurement(hybridResults).google_indexed_urls || 0} color="emerald" />
+ <SummaryCard label="Tìm thấy qua Search" value={hybridResults.filter(r => r.check_method === "google_search" && r.status === "indexed").length} color="red" />
  <SummaryCard label="Excluded" value={hybridResults.filter(r => ["excluded", "soft_404"].includes(r.status)).length} color="amber" />
  <SummaryCard label="Tỷ lệ Google đã đo" value={rateLabel(googleRowsMeasurement(hybridResults))} color="cyan" />
  </div>
@@ -1159,7 +1163,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  {/* Results table */}
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl overflow-hidden">
  <MetricLegend
- keys={["im_status", "im_confidence", "im_layers"]}
+ keys={["im_status", "im_layers"]}
  label="Độ tin cậy và Layers nghĩa là gì?"
  />
  <div className="overflow-x-auto">
@@ -1168,32 +1172,26 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <th className="px-4 py-3 text-left">URL</th>
  <th className="px-3 py-3 text-left cursor-help decoration-dotted underline underline-offset-4 decoration-gray-600" title={glossaryTitle("im_status")}>Trạng thái</th>
  <th className="px-3 py-3 text-left cursor-help decoration-dotted underline underline-offset-4 decoration-gray-600" title={glossaryTitle("im_layers")}>Phương pháp</th>
- <th className="px-3 py-3 text-left cursor-help decoration-dotted underline underline-offset-4 decoration-gray-600" title={glossaryTitle("im_confidence")}>Độ tin cậy</th>
+ <th className="px-3 py-3 text-left cursor-help decoration-dotted underline underline-offset-4 decoration-gray-600" title="Nguồn đo; không phải xác suất chính xác">Phương pháp đo</th>
  <th className="px-3 py-3 text-left cursor-help decoration-dotted underline underline-offset-4 decoration-gray-600" title={glossaryTitle("im_layers")}>Layers</th>
  <th className="px-4 py-3 text-left">Lý do</th>
  </tr></thead>
  <tbody className="divide-y divide-gray-800/60">
  {hybridResults.map((r, i) => {
  const sc = STATUS_CONFIG[r.status] || STATUS_CONFIG.error;
- const mc = getMethodLabel(r.check_method);
+ const mc = rowMethodBadge(r);
  const Icon = sc.icon;
- const conf = r.confidence || 0;
+
  return (
  <tr key={i} className="hover:bg-white/[0.02]">
  <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-[240px]"><div className="truncate" title={r.url}>{r.url}</div></td>
- <td className="px-3 py-3"><span className={`flex items-center gap-1.5 text-xs font-medium ${sc.color}`}><Icon size={13} />{sc.label}</span></td>
+ <td className="px-3 py-3"><span className={`flex items-center gap-1.5 text-xs font-medium ${sc.color}`}><Icon size={13} />{hybridStatusLabel(r)}</span></td>
  <td className="px-3 py-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${mc.color}`}>{mc.label}</span></td>
  <td className="px-3 py-3">
- <div className="flex items-center gap-2">
- <div className="w-12 bg-gray-800 rounded-full h-1.5">
- <div className={`h-1.5 rounded-full ${conf >= 90 ? "bg-emerald-500" : conf >= 70 ? "bg-amber-500" : conf >= 50 ? "bg-orange-500" : "bg-red-500"}`}
- style={{ width: `${conf}%` }} />
- </div>
- <span className={`text-xs font-bold ${getConfColor(conf)}`}>{conf}%</span>
- </div>
+ <span className="text-xs text-gray-400">{rowProvenance(r) === "google_verified" ? "GSC URL Inspection" : r.check_method === "google_search" ? "Tín hiệu Search" : "Ước lượng / chưa xác minh"}</span>
  </td>
  <td className="px-3 py-3 text-[10px] text-gray-500">{(r.layers_tried || []).join(" → ")}</td>
- <td className="px-4 py-3 text-xs text-gray-500 max-w-[220px] truncate" title={r.reason}>{r.reason || "—"}</td>
+ <td className="px-4 py-3 text-xs text-gray-500 max-w-[220px] truncate" title={r.reason}>{r.reason || "—"}<div className="whitespace-normal">{gscDiagnosticLabel(r.diagnostics?.gsc_api)} {r.diagnostics?.gsc_api?.site_url_used && <span>Property: {r.diagnostics.gsc_api.site_url_used}</span>} <a href="/settings/google" className="underline">Kiểm tra kết nối Google</a></div></td>
  </tr>
  );
  })}

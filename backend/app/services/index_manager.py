@@ -49,6 +49,22 @@ SERVICE_ACCOUNT_PATH = Path("data/service_account.json")
 _cached_service_account: dict | None = None
 
 
+def _safe_property(value):
+    """Only expose property identity; never userinfo, query or fragment."""
+    if not isinstance(value, str):
+        return None
+    if value.startswith("sc-domain:"):
+        host = value[10:]
+        return value if re.fullmatch(r"[A-Za-z0-9.-]+", host) else None
+    try:
+        parsed = urlparse(value)
+        if parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username and not parsed.password:
+            return parsed._replace(query="", fragment="").geturl()
+    except ValueError:
+        pass
+    return None
+
+
 class IndexManager:
     """Index Lifecycle Manager v2 — Hybrid Check + 3-Tier Acceleration."""
 
@@ -939,14 +955,14 @@ class IndexManager:
                 if resp.status_code == 200:
                     return resp.json()["access_token"]
                 else:
-                    logger.error("GSC token exchange failed: %s", resp.text[:200])  # TODO: verify no sensitive data in response body
+                    logger.warning("GSC token exchange failed: HTTP %d", resp.status_code)
                     return None
 
         except ImportError:
             logger.warning("cryptography package not installed — GSC API unavailable")
             return None
         except Exception as exc:
-            logger.error("GSC access token failed: %s", exc)
+            logger.warning("GSC access token unavailable")
             return None
 
     async def _access_token_for(self, workspace_id: int | None) -> str | None:
@@ -986,7 +1002,11 @@ class IndexManager:
         """
         from app.integrations.gsc_client import _property_candidates
 
-        token = await self._access_token_for(workspace_id)
+        try:
+            token = await self._access_token_for(workspace_id)
+        except Exception:
+            # Credential loader can collapse several causes; do not guess refresh failure.
+            return {"success": False, "attempt_status": "error", "reason_code": "unknown"}
         if not token:
             return {"success": False, "error": "No GSC access token"}
 
@@ -1040,7 +1060,7 @@ class IndexManager:
                             "page_fetch_state": page_fetch,
                             "last_crawl_time": last_crawl,
                             "reason": f"GSC: {verdict} — {coverage}",
-                            "site_url_used": candidate,
+                            "site_url_used": _safe_property(candidate),
                         }
 
                     # 403/404 on this call means the *property format* we sent
@@ -1052,14 +1072,14 @@ class IndexManager:
                             "GSC inspection: property '%s' not accessible (%d), trying next candidate",
                             candidate, resp.status_code,
                         )  # TODO: verify no sensitive data in response body
-                        last_error = {"success": False, "error": f"GSC API {resp.status_code}"}
+                        last_error = {"success": False, "attempt_status": "error", "reason_code": "unknown", "error": f"GSC API {resp.status_code}", "http_status": resp.status_code, "site_url_used": _safe_property(candidate)}
                         continue
 
                     # Any other error (400/429/5xx) isn't a property-format
                     # issue — retrying with a different siteUrl won't help,
                     # so surface it immediately instead of burning candidates.
-                    logger.warning("GSC inspection failed %d: %s", resp.status_code, resp.text[:200])  # TODO: verify no sensitive data in response body
-                    return {"success": False, "error": f"GSC API {resp.status_code}"}
+                    logger.warning("GSC inspection failed: HTTP %d", resp.status_code)  # TODO: verify no sensitive data in response body
+                    return {"success": False, "attempt_status": "error", "reason_code": "quota" if resp.status_code == 429 else "unknown", "error": f"GSC API {resp.status_code}", "http_status": resp.status_code, "site_url_used": _safe_property(candidate)}
 
             logger.warning(
                 "GSC inspection: all %d property candidates failed for site_url=%s",
@@ -1067,9 +1087,10 @@ class IndexManager:
             )
             return last_error
 
-        except Exception as exc:
-            logger.error("GSC URL Inspection error: %s", exc)
-            return {"success": False, "error": str(exc)[:100]}
+        except httpx.TransportError:
+            return {"success": False, "attempt_status": "error", "reason_code": "transport"}
+        except Exception:
+            return {"success": False, "attempt_status": "error", "reason_code": "unknown"}
 
     # ══════════════════════════════════════════════════════════════════
     #  LAYER 2: Google site: SEARCH — 95% accuracy
@@ -1144,26 +1165,9 @@ class IndexManager:
     # ══════════════════════════════════════════════════════════════════
 
     async def check_single_url_hybrid(self, url: str, site_url: str, workspace_id: int | None = None) -> dict:
-        """
-        Hệ thống kiểm tra 3 lớp:
+        """Inspect with GSC, then Search signal, then crawler heuristics.
 
-        Layer 1: GSC URL Inspection API (100% accuracy)
-          → Nếu có Service Account → Gọi trực tiếp Google API
-          → Trả verdict: PASS/FAIL/NEUTRAL + coverage + robots
-
-        Layer 2: Google site: search (95% accuracy)
-          → Nếu Layer 1 không khả dụng → search "site:url" trên Google
-          → Check URL có xuất hiện trong kết quả không
-
-        Layer 3: Crawler heuristics (60% accuracy)
-          → Fallback cuối cùng
-          → Check: HTTP status, noindex, canonical, sitemap, thin content
-          → Chỉ dùng khi Layer 1 + 2 đều thất bại
-
-        Confidence Score:
-          100% = GSC API confirmed
-          95%  = Google search confirmed
-          60%  = Crawler heuristics only (đoán)
+        confidence is a deprecated compatibility field, not statistical accuracy.
         """
         import time as _time
 
@@ -1171,6 +1175,8 @@ class IndexManager:
             "url": url,
             "status": "pending",
             "check_method": "unknown",
+            "measurement_status": "unavailable",
+            "diagnostics": {"gsc_api": {"attempt_status": "skipped", "reason_code": "unknown"}},
             "confidence": 0,
             "verdict": "",
             "coverage_state": "",
@@ -1189,15 +1195,29 @@ class IndexManager:
         # workspace_id có → kết nối Google của KHÁCH sở hữu website (Phase 5: job nền);
         # không có → service account Mắt Bão (chỉ nội bộ, chặn ở _get_service_account).
         if self.can_inspect(workspace_id):
-            gsc_result = await self.inspect_url_via_gsc(url, site_url, workspace_id)
+            try:
+                gsc_result = await self.inspect_url_via_gsc(url, site_url, workspace_id)
+            except Exception:
+                gsc_result = {"success": False, "attempt_status": "error", "reason_code": "unknown"}
             result["layers_tried"].append("gsc_api")
+            valid = gsc_result.get("success") and gsc_result.get("verdict") in ("PASS", "FAIL", "NEUTRAL")
+            diagnostic = {"attempt_status": "success" if valid else gsc_result.get("attempt_status", "unavailable"),
+                          "reason_code": None if valid else ("unknown_verdict" if gsc_result.get("success") else gsc_result.get("reason_code", "unknown"))}
+            if type(gsc_result.get("http_status")) is int:
+                diagnostic["http_status"] = gsc_result["http_status"]
+            used = _safe_property(gsc_result.get("site_url_used"))
+            if used:
+                diagnostic["site_url_used"] = used
+            result["diagnostics"]["gsc_api"] = diagnostic
 
-            if gsc_result.get("success"):
+            if valid:
                 elapsed = round(_time.time() - start, 2)
                 return {
                     **result,
                     "status": gsc_result["status"],
                     "check_method": "gsc_api",
+                    "measurement_status": "verified_google",
+                    "site_url_used": used,
                     "confidence": 100,
                     "verdict": gsc_result.get("verdict", ""),
                     "coverage_state": gsc_result.get("coverage_state", ""),
@@ -1213,6 +1233,7 @@ class IndexManager:
         # ── LAYER 2: Google site: search ──
         search_result = await self.check_via_google_search(url)
         result["layers_tried"].append("google_search")
+        result["diagnostics"]["google_search"] = {"attempt_status": "success" if search_result.get("success") else "unavailable", "reason_code": None if search_result.get("success") else "unknown"}
 
         if search_result.get("success") and search_result.get("confidence", 0) >= 85:
             elapsed = round(_time.time() - start, 2)
@@ -1220,6 +1241,7 @@ class IndexManager:
                 **result,
                 "status": search_result["status"],
                 "check_method": "google_search",
+                "measurement_status": "search_signal",
                 "confidence": search_result["confidence"],
                 "reason": search_result.get("reason", ""),
                 "layers_tried": result["layers_tried"],
@@ -1228,6 +1250,8 @@ class IndexManager:
 
         # ── LAYER 3: Crawler Heuristics (fallback) ──
         result["layers_tried"].append("crawler")
+        result["measurement_status"] = "crawler_heuristic"
+        result["diagnostics"]["crawler"] = {"attempt_status": "success", "reason_code": None}
         try:
             url_type = self._classify_url(url, None)
             is_friendly = url_type == URLType.FRIENDLY
@@ -1252,6 +1276,8 @@ class IndexManager:
 
                 # Server error
                 if resp.status_code >= 500:
+                    result["measurement_status"] = "unavailable"
+                    result["diagnostics"]["crawler"] = {"attempt_status": "error", "reason_code": "unknown", "http_status": resp.status_code}
                     elapsed = round(_time.time() - start, 2)
                     return {
                         **result,
@@ -1361,14 +1387,16 @@ class IndexManager:
                     "check_time": f"{elapsed}s",
                 }
 
-        except Exception as exc:
+        except Exception:
             elapsed = round(_time.time() - start, 2)
+            result["diagnostics"]["crawler"] = {"attempt_status": "error", "reason_code": "unknown"}
+            result["measurement_status"] = "unavailable"
             return {
                 **result,
                 "status": "error",
                 "check_method": "crawler",
                 "confidence": 0,
-                "reason": f"Lỗi kiểm tra: {str(exc)[:100]}",
+                "reason": "Không hoàn tất được kiểm tra crawler",
                 "check_time": f"{elapsed}s",
             }
 

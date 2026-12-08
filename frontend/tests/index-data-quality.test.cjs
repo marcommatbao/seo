@@ -35,3 +35,45 @@ test('hybrid transport failure and crawler are unknown; NEUTRAL counts as verifi
  assert.equal(q.rateLabel(q.googleRowsMeasurement([{ status: 'error', check_method: 'gsc_api', verdict: 'PASS' }, { status: 'indexed', check_method: 'crawler' }])), 'Chưa đủ dữ liệu');
  assert.equal(q.rateLabel(q.googleRowsMeasurement([{ status: 'indexed', check_method: 'gsc_api', verdict: 'PASS' }, { status: 'excluded', check_method: 'gsc_api', verdict: 'NEUTRAL' }])), '50%');
 });
+
+test('legacy crawler errors take precedence over stored method', () => {
+ assert.equal(q.rowProvenance({ status: 'error', check_method: 'crawler' }), 'error');
+});
+test('GSC errors never imply Google verification even with PASS', () => {
+ assert.equal(q.rowProvenance({ status: 'error', check_method: 'gsc_api', verdict: 'PASS' }), 'error');
+});
+test('pending, null and missing provenance remain unknown', () => {
+ for (const row of [{ status: 'pending', check_method: 'crawler' }, { status: null, check_method: 'crawler' }, { status: 'indexed', check_method: null }, { status: 'pending', check_method: 'gsc_api', verdict: 'PASS' }, { status: 'indexed', check_method: 'gsc_api', verdict: null }])
+ assert.equal(q.rowProvenance(row), 'unknown');
+});
+test('successful crawler and valid Google measurements retain their source', () => {
+ for (const status of ['indexed', 'not_indexed', 'excluded', 'soft_404'])
+ assert.equal(q.rowProvenance({ status, check_method: 'crawler' }), 'crawler');
+ assert.equal(q.rowProvenance({ status: 'excluded', check_method: 'gsc_api', verdict: 'NEUTRAL' }), 'google_verified');
+});
+test('actual persisted and hybrid rows use safe classification and stored-results heading', () => {
+ const source = fs.readFileSync(path.join(__dirname, '../src/app/index-manager/page.tsx'), 'utf8');
+ assert.match(source, /const method = rowMethodBadge\(r\)/);
+ assert.match(source, /const mc = rowMethodBadge\(r\)/);
+ assert.match(source, /const provenance = rowProvenance\(row\)/);
+ assert.match(source, /label: "Lỗi kiểm tra"/);
+ assert.match(source, /Kết quả kiểm tra đã lưu/);
+ assert.match(source, /data.method_breakdown.errors/);
+});
+
+test('Search signal never enters Google denominator and uses a precise display label', () => {
+ const row = { status: 'indexed', check_method: 'google_search', confidence: 95 };
+ assert.equal(q.googleRowsMeasurement([row]).google_checked_urls, 0);
+ assert.equal(q.hybridStatusLabel(row), 'Tìm thấy trong Google Search');
+ assert.equal(q.hybridStatusLabel({ status: 'indexed' }), 'Chưa xác minh');
+ const source = fs.readFileSync(path.join(__dirname, '../src/app/index-manager/page.tsx'), 'utf8');
+ assert.doesNotMatch(source, /\{conf\}%/);
+ assert.match(source, /workspace_id: workspaceId/);
+ assert.match(source, /googleRowsMeasurement\(hybridResults\).google_indexed_urls/);
+ assert.match(source, /gscDiagnosticLabel\(r.diagnostics\?\.gsc_api\)/);
+});
+test('controlled GSC diagnostic remains actionable without fabricated root cause', () => {
+ assert.match(q.gscDiagnosticLabel({ attempt_status: 'error', reason_code: 'quota', http_status: 429 }), /Hết hạn mức GSC.*429/);
+ assert.match(q.gscDiagnosticLabel(), /Chưa có chẩn đoán/);
+ assert.match(q.gscDiagnosticLabel({ attempt_status: 'unavailable', reason_code: 'unknown' }), /Chưa xác định/);
+});

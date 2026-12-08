@@ -157,7 +157,16 @@ def test_mixed_admission_keeps_identity_caps_batch_and_reports_skips(monkeypatch
     assert db.add.call_args.args[0].total_urls == 500
 
 
-def test_actual_dashboard_old_error_zero_is_unknown_and_query_scoped(monkeypatch, bulk):
+@pytest.mark.parametrize('groups,expected', [
+    ([('error', None, 'error', 500)], dict(gsc_api=0, crawler=0, errors=500, unknown=0)),
+    ([('crawler', None, 'error', 500)], dict(gsc_api=0, crawler=0, errors=500, unknown=0)),
+    ([('gsc_api', 'PASS', 'error', 500)], dict(gsc_api=0, crawler=0, errors=500, unknown=0)),
+    ([('crawler', None, 'pending', 200), (None, None, None, 300)], dict(gsc_api=0, crawler=0, errors=0, unknown=500)),
+    ([('crawler', None, 'indexed', 100), ('gsc_api', 'NEUTRAL', 'excluded', 100),
+      ('gsc_api', None, 'indexed', 100), ('crawler', None, 'error', 100),
+      (None, None, 'not_indexed', 100)], dict(gsc_api=100, crawler=100, errors=100, unknown=200)),
+])
+def test_actual_dashboard_old_error_zero_is_unknown_and_query_scoped(monkeypatch, bulk, groups, expected):
     from app.models.index_status import UrlIndexStatus
     from app.services.index_manager import _manager
     workspace = ModuleType('app.models.workspace')
@@ -171,19 +180,24 @@ def test_actual_dashboard_old_error_zero_is_unknown_and_query_scoped(monkeypatch
         q.first.return_value = first
         q.all.return_value = rows
         return q
+    status_counts = {}
+    for _, _, status, count in groups:
+        status_counts[status] = status_counts.get(status, 0) + count
     queries = [query(NS(name='fixture', site_url='https://matbao.in')),
-               query(rows=[('error', 500)]), query(rows=[('error', 500)]),
-               query(rows=[('error', None, 'error', 500)]), query()]
+               query(rows=list(status_counts.items())),
+               query(rows=groups), query()]
     db = Mock()
     db.query.side_effect = queries
     monkeypatch.setattr(sys.modules['app.models.database'], 'SessionLocal', lambda: db)
     monkeypatch.setattr(_manager, 'has_service_account', lambda: False)
     fn, _ = route_function('workspace_index_status')
     result = asyncio.run(fn(77))
-    assert result['index_rate'] == 0  # backward compatible aggregate only
-    assert result['measured_google_index_rate'] is None
-    assert result['google_checked_urls'] == 0
-    assert result['check_failed_urls'] == 500
+    assert result['index_rate'] == round(status_counts.get('indexed', 0) / 500 * 100, 1)  # legacy aggregate
+    assert result['measured_google_index_rate'] == (0.0 if expected['gsc_api'] else None)
+    assert result['method_breakdown'] == expected
+    assert sum(result['method_breakdown'].values()) == result['total_urls'] == 500
+    assert result['google_checked_urls'] == expected['gsc_api']
+    assert result['check_failed_urls'] == expected['errors']
     for q in queries:
         assert 'workspace_id' in str(q.filter.call_args.args[0])
         assert q.filter.call_args.args[0].right.value == 77

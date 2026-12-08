@@ -48,3 +48,22 @@ export function googleRowsMeasurement(rows: { check_method?: string | null; verd
  return { google_checked_urls: checked.length, google_indexed_urls: indexed,
  measured_google_index_rate: checked.length ? Math.round(indexed / checked.length * 1000) / 10 : null };
 }
+
+export function rowProvenance(row: { check_method?: string | null; verdict?: string | null; status: string | null }): 'google_verified' | 'crawler' | 'error' | 'unknown' {
+ if (row.status === 'error') return 'error';
+ if (!row.status) return 'unknown';
+ if (googleRowsMeasurement([{ ...row, status: row.status }]).google_checked_urls === 1) return 'google_verified';
+ if (row.check_method === 'crawler' && ['indexed', 'not_indexed', 'excluded', 'soft_404'].includes(row.status)) return 'crawler';
+ return 'unknown';
+}
+
+export function hybridStatusLabel(row: { status: string; check_method?: string | null; verdict?: string | null }): string {
+ if (row.check_method === 'google_search') return row.status === 'indexed' ? 'Tìm thấy trong Google Search' : 'Không tìm thấy trong Google Search';
+ if (rowProvenance(row) === 'google_verified') return row.status === 'indexed' ? 'Google xác nhận đã index' : row.status;
+ return row.check_method === 'crawler' ? 'Ước lượng từ crawler' : 'Chưa xác minh';
+}
+export function gscDiagnosticLabel(diagnostic?: { attempt_status?: string; reason_code?: string | null; http_status?: number }): string {
+ if (!diagnostic) return 'Chưa có chẩn đoán GSC cho lần kiểm tra này';
+ const reasons: Record<string, string> = { missing_workspace_connection: 'Chưa có kết nối Google của workspace', property_not_granted: 'Chưa được cấp quyền property', refresh_failed: 'Không làm mới được quyền Google', quota: 'Hết hạn mức GSC', transport: 'Không kết nối được GSC', unknown_verdict: 'GSC chưa trả verdict hợp lệ', unknown: 'Chưa xác định được nguyên nhân' };
+ return diagnostic.attempt_status === 'success' ? 'GSC đã trả verdict hợp lệ' : `GSC: ${reasons[diagnostic.reason_code ?? 'unknown'] ?? reasons.unknown}${diagnostic.http_status ? ` (HTTP ${diagnostic.http_status})` : ''}`;
+}

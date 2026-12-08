@@ -66,14 +66,16 @@ from pydantic import BaseModel
 class InspectUrlRequest(BaseModel):
     url: str
     site_url: str
+    workspace_id: Optional[int] = None
 
 class InspectBulkRequest(BaseModel):
     urls: list[str]
     site_url: str
+    workspace_id: Optional[int] = None
 
 
 @router.post("/inspect-url")
-async def inspect_single_url(req: InspectUrlRequest, _: User = Depends(require_platform_admin)):
+async def inspect_single_url(req: InspectUrlRequest, _: User = Depends(require_platform_admin), db=Depends(get_db)):
     # SaaS Phase 1: dùng service account CHUNG của Mắt Bão → chỉ quản trị nội bộ.
     # Phase 3 chuyển sang OAuth Google của khách theo workspace.
     """
@@ -81,20 +83,27 @@ async def inspect_single_url(req: InspectUrlRequest, _: User = Depends(require_p
     Falls back to crawler if Service Account not available.
     """
     from app.services.index_manager import _manager
+    if req.workspace_id is not None:
+        assert_workspace_access(req.workspace_id, _, db)
+        from app.models.workspace import Workspace
+        workspace = db.query(Workspace).filter(Workspace.id == req.workspace_id).first()
+        if workspace is None:
+            raise HTTPException(404, detail="Workspace not found")
+        req.site_url = workspace.gsc_property or workspace.site_url
     try:
-        result = await _manager.check_single_url_hybrid(req.url, req.site_url)
+        result = await _manager.check_single_url_hybrid(req.url, req.site_url, req.workspace_id)
         return {
             "success": True,
             **result,
             "has_service_account": _manager.has_service_account(),
         }
     except Exception as exc:
-        logger.error("URL inspection failed: %s", exc)
-        raise HTTPException(500, detail=str(exc))
+        logger.warning("URL inspection failed")
+        raise HTTPException(500, detail="Inspection unavailable")
 
 
 @router.post("/inspect-bulk")
-async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_platform_admin)):
+async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_platform_admin), db=Depends(get_db)):
     """
     Check multiple URLs via GSC API (hybrid).
     Rate limited to avoid quota exhaustion.
@@ -102,16 +111,23 @@ async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_p
     import asyncio
     from app.services.index_manager import _manager
 
+    if req.workspace_id is not None:
+        assert_workspace_access(req.workspace_id, _, db)
+        from app.models.workspace import Workspace
+        workspace = db.query(Workspace).filter(Workspace.id == req.workspace_id).first()
+        if workspace is None:
+            raise HTTPException(404, detail="Workspace not found")
+        req.site_url = workspace.gsc_property or workspace.site_url
     results = []
     for url in req.urls[:50]:  # Max 50 per request
         try:
-            result = await _manager.check_single_url_hybrid(url.strip(), req.site_url)
+            result = await _manager.check_single_url_hybrid(url.strip(), req.site_url, req.workspace_id)
             results.append(result)
         except Exception as exc:
             results.append({
                 "url": url, "status": "error", "check_method": "error",
-                "confidence": 0, "reason": str(exc)[:100],
-                "verdict": str(exc)[:100],
+                "confidence": 0, "reason": "Inspection unavailable",
+                "verdict": "", "measurement_status": "unavailable",
                 "layers_tried": ["error"],
             })
         await asyncio.sleep(1)  # Rate limit: 1 req/sec
@@ -122,6 +138,8 @@ async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_p
         s = r.get("status", "error")
         status_counts[s] = status_counts.get(s, 0) + 1
 
+    from app.services.sitemap_crawler import google_measurement
+    measurement = google_measurement([(r.get("check_method"), r.get("verdict"), r.get("status"), 1) for r in results])
     gsc_count = sum(1 for r in results if r.get("check_method") == "gsc_api")
     indexed = status_counts.get("indexed", 0)
     total = len(results)
@@ -129,6 +147,8 @@ async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_p
     return {
         "success": True,
         "total": total,
+        **measurement,
+        "search_signal_urls": sum(r.get("measurement_status") == "search_signal" for r in results),
         "gsc_api_used": gsc_count,
         "crawler_fallback": sum(r.get("check_method") == "crawler" for r in results),
         "unknown_checks": sum(r.get("check_method") not in ("crawler", "gsc_api") for r in results),
@@ -878,16 +898,6 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
             .all()
         )
 
-        # Provenance breakdown — which rows Google actually confirmed vs which
-        # are crawler-heuristic guesses. Without this the dashboard's index
-        # rate reads as if every row came from GSC.
-        method_counts = dict(
-            db.query(UrlIndexStatus.check_method, func.count(UrlIndexStatus.id))
-            .filter(UrlIndexStatus.workspace_id == workspace_id)
-            .group_by(UrlIndexStatus.check_method)
-            .all()
-        )
-
         total = sum(status_counts.values())
         indexed = status_counts.get("indexed", 0)
         not_indexed = status_counts.get("not_indexed", 0)
@@ -898,12 +908,16 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
         index_rate = round((indexed / total * 100), 1) if total > 0 else 0
 
         from app.services.sitemap_crawler import google_measurement
-        measurement = google_measurement(
+        provenance_groups = (
             db.query(UrlIndexStatus.check_method, UrlIndexStatus.verdict,
                      UrlIndexStatus.status, func.count(UrlIndexStatus.id))
             .filter(UrlIndexStatus.workspace_id == workspace_id)
             .group_by(UrlIndexStatus.check_method, UrlIndexStatus.verdict, UrlIndexStatus.status).all()
         )
+
+        measurement = google_measurement(provenance_groups)
+        crawler_count = sum(count for method, verdict, status, count in provenance_groups
+                            if method == "crawler" and status in ("indexed", "not_indexed", "excluded", "soft_404"))
 
         # Last scan session
         last_scan = (
@@ -936,15 +950,9 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
             "status_breakdown": status_counts,
             "method_breakdown": {
                 "gsc_api": measurement["google_checked_urls"],
-                "crawler": method_counts.get("crawler", 0),
-                # NULL check_method = scanned before the column existed, so the
-                # method is genuinely unknown — reported as such, not guessed.
-                "unknown": max(
-                    0,
-                    total
-                    - measurement["google_checked_urls"]
-                    - method_counts.get("crawler", 0),
-                ),
+                "crawler": crawler_count,
+                "errors": measurement["check_failed_urls"],
+                "unknown": total - measurement["google_checked_urls"] - crawler_count - measurement["check_failed_urls"],
             },
         }
     finally:
