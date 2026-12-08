@@ -130,7 +130,8 @@ async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_p
         "success": True,
         "total": total,
         "gsc_api_used": gsc_count,
-        "crawler_fallback": total - gsc_count,
+        "crawler_fallback": sum(r.get("check_method") == "crawler" for r in results),
+        "unknown_checks": sum(r.get("check_method") not in ("crawler", "gsc_api") for r in results),
         "results": results,
         "summary": status_counts,
         "index_rate": round((indexed / total * 100), 1) if total > 0 else 0,
@@ -214,9 +215,33 @@ from pydantic import BaseModel
 class DetectSitemapRequest(BaseModel):
     workspace_id: int
 
+class SourceQualityExample(BaseModel):
+    reason: str
+    url: str
+
+
+class SourceQualityReport(BaseModel):
+    source_origin: str
+    found: int
+    accepted: int
+    rejected: int
+    sitemaps_found: int
+    sitemaps_accepted: int
+    sitemaps_rejected: int
+    reason_counts: dict[str, int]
+    examples: list[SourceQualityExample]
+
+
+class WorkspaceSourceReport(BaseModel):
+    workspace_id: int
+    code: str | None = None
+    report: SourceQualityReport | None = None
+
+
 class DetectSitemapResponse(BaseModel):
     sitemap_url: str
     total_urls: int
+    source_quality: SourceQualityReport | None = None
 
 @router.post("/bulk-scan/detect-sitemap", response_model=DetectSitemapResponse)
 async def bulk_scan_detect_sitemap(request: DetectSitemapRequest, current_user: User = Depends(get_current_active_user)):
@@ -224,7 +249,7 @@ async def bulk_scan_detect_sitemap(request: DetectSitemapRequest, current_user: 
     Test endpoint for auto-detecting sitemap and counting URLs.
     """
     assert_workspace_access(request.workspace_id, current_user)
-    from app.services.sitemap_crawler import detect_and_get_urls
+    from app.services.sitemap_crawler import detect_and_get_urls, SourceInvalid
     from app.models.database import SessionLocal
     from app.models.workspace import Workspace
 
@@ -237,15 +262,24 @@ async def bulk_scan_detect_sitemap(request: DetectSitemapRequest, current_user: 
         urls = await detect_and_get_urls(ws.site_url)
         return DetectSitemapResponse(
             sitemap_url=f"{ws.site_url.rstrip('/')}/sitemap.xml", # Approx
-            total_urls=len(urls)
+            total_urls=len(urls),
+            source_quality=getattr(urls, "source_quality", None),
         )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    except SourceInvalid as exc:
+        raise HTTPException(422, detail={"code": "source_invalid", "message": "Cần sửa sitemap nguồn", "report": exc.report})
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Không thể đọc sitemap nguồn")
     finally:
         db.close()
 
 
-@router.post("/bulk-scan/start", response_model=BulkScanStartResponse)
+class QualityScanStartResponse(BulkScanStartResponse):
+    source_reports: list[WorkspaceSourceReport] = []
+
+
+@router.post("/bulk-scan/start", response_model=QualityScanStartResponse)
 async def bulk_scan_start(request: BulkScanStartRequest, current_user: User = Depends(get_current_active_user)):
     """
     Start bulk scan — per workspace or all sites.
@@ -266,8 +300,10 @@ async def bulk_scan_start(request: BulkScanStartRequest, current_user: User = De
     from app.models.database import SessionLocal
     from app.models.workspace import Workspace
 
+    from app.services.sitemap_crawler import SourceInvalid
     task_ids = []
     session_ids = []
+    source_reports = []
 
     try:
         if request.scan_all_sites:
@@ -288,12 +324,15 @@ async def bulk_scan_start(request: BulkScanStartRequest, current_user: User = De
                     result = await start_bulk_scan(
                         ws.id, limit=request.limit
                     )
+                    source_reports.append({"workspace_id": ws.id, "report": result.get("source_quality")})
                     session_ids.append(result["session_id"])
                     task_ids.append(
                         await _dispatch_or_run_inline(
                             result["session_id"], ws.id, result.get("urls_data") or []
                         )
                     )
+                except SourceInvalid as e:
+                    source_reports.append({"workspace_id": ws.id, "code": "source_invalid", "report": e.report})
                 except Exception as e:
                     logger.error("Start scan failed for ws=%d: %s", ws.id, e)
 
@@ -301,6 +340,7 @@ async def bulk_scan_start(request: BulkScanStartRequest, current_user: User = De
             result = await start_bulk_scan(
                 request.workspace_id, limit=request.limit
             )
+            source_reports.append({"workspace_id": request.workspace_id, "report": result.get("source_quality")})
             session_ids.append(result["session_id"])
             task_ids.append(
                 await _dispatch_or_run_inline(
@@ -308,11 +348,14 @@ async def bulk_scan_start(request: BulkScanStartRequest, current_user: User = De
                 )
             )
 
-        return BulkScanStartResponse(
+        return QualityScanStartResponse(
+            source_reports=source_reports,
             task_ids=task_ids,
             session_ids=session_ids,
             message=f"✅ Bulk scan started for {len(session_ids)} workspace(s)",
         )
+    except SourceInvalid as exc:
+        raise HTTPException(422, detail={"code": "source_invalid", "message": "Cần sửa sitemap nguồn", "report": exc.report})
     except Exception as exc:
         logger.error("Bulk scan start failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=str(exc))
@@ -854,6 +897,14 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
         errors = status_counts.get("error", 0)
         index_rate = round((indexed / total * 100), 1) if total > 0 else 0
 
+        from app.services.sitemap_crawler import google_measurement
+        measurement = google_measurement(
+            db.query(UrlIndexStatus.check_method, UrlIndexStatus.verdict,
+                     UrlIndexStatus.status, func.count(UrlIndexStatus.id))
+            .filter(UrlIndexStatus.workspace_id == workspace_id)
+            .group_by(UrlIndexStatus.check_method, UrlIndexStatus.verdict, UrlIndexStatus.status).all()
+        )
+
         # Last scan session
         last_scan = (
             db.query(BulkScanSession)
@@ -878,18 +929,20 @@ async def workspace_index_status(workspace_id: int = Depends(require_workspace_a
             "pending": pending,
             "errors": errors,
             "index_rate": index_rate,
+            "index_rate_label": "Tổng hợp trạng thái lưu trữ (gồm suy đoán crawler)",
+            **measurement,
             "has_service_account": has_sa,
             "last_scan": last_scan.to_dict() if last_scan else None,
             "status_breakdown": status_counts,
             "method_breakdown": {
-                "gsc_api": method_counts.get("gsc_api", 0),
+                "gsc_api": measurement["google_checked_urls"],
                 "crawler": method_counts.get("crawler", 0),
                 # NULL check_method = scanned before the column existed, so the
                 # method is genuinely unknown — reported as such, not guessed.
                 "unknown": max(
                     0,
                     total
-                    - method_counts.get("gsc_api", 0)
+                    - measurement["google_checked_urls"]
                     - method_counts.get("crawler", 0),
                 ),
             },

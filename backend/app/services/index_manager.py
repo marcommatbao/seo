@@ -950,29 +950,24 @@ class IndexManager:
             return None
 
     async def _access_token_for(self, workspace_id: int | None) -> str | None:
-        """SaaS Phase 3: website có kết nối Google của khách → token OAuth (chỉ đọc) của khách,
-        quota URL Inspection tính theo property của khách. Không có → service account Mắt Bão
-        (chỉ nội bộ; khách bị chặn ở _get_service_account)."""
-        if workspace_id:
-            from app.integrations.gsc_client import _connection_id_for, load_credentials
-            if _connection_id_for(workspace_id):
-                import asyncio
-                creds = await asyncio.to_thread(load_credentials, workspace_id)
-                return creds.token if creds else None
-            from app.core.credentials import workspace_allows_platform
-            if not workspace_allows_platform(workspace_id):
-                return None  # website của khách chưa kết nối Google → không dùng SA Mắt Bão
+        """Use only this workspace's OAuth/legacy token when explicitly scoped.
+
+        The legacy unscoped admin path retains its platform service account.
+        """
+        if workspace_id is not None:
+            from app.integrations.gsc_client import load_credentials
+            import asyncio
+            creds = await asyncio.to_thread(load_credentials, workspace_id)
+            # Explicit workspace inspection must never borrow global credentials.
+            return creds.token if creds else None
         return await self._get_google_access_token_searchconsole()
 
     def can_inspect(self, workspace_id: int | None = None) -> bool:
         """Có đường gọi URL Inspection không (kết nối Google của website, hoặc SA nội bộ)."""
-        if workspace_id:
-            from app.integrations.gsc_client import _connection_id_for
-            if _connection_id_for(workspace_id):
-                return True
-            from app.core.credentials import workspace_allows_platform
-            if not workspace_allows_platform(workspace_id):
-                return False
+        if workspace_id is not None:
+            # Actual credential lookup is asynchronous in _access_token_for.
+            # Include workspace legacy tokens; do not probe global credentials.
+            return True
         return self.has_service_account()
 
     async def inspect_url_via_gsc(self, url: str, site_url: str, workspace_id: int | None = None) -> dict:

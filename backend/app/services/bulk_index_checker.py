@@ -123,7 +123,7 @@ class BulkIndexChecker:
         Celery task, and fall back to run_scan_session() in-process only when
         no worker can take it.
         """
-        from app.services.sitemap_crawler import detect_and_get_urls
+        from app.services.sitemap_crawler import detect_and_get_urls, SourceInvalid
         from app.models.index_status import UrlIndexStatus, BulkScanSession
         from app.models.workspace import Workspace
 
@@ -140,7 +140,7 @@ class BulkIndexChecker:
             all_urls = await detect_and_get_urls(ws.site_url)
 
             if not all_urls:
-                raise ValueError(f"No URLs found in sitemap for {ws.site_url}")
+                raise SourceInvalid(all_urls.source_quality)
 
             # 2. Filter recently checked
             cutoff = datetime.now(timezone.utc) - timedelta(days=self.SKIP_RECENT_DAYS)
@@ -160,7 +160,7 @@ class BulkIndexChecker:
             ]
 
             # 3. Limit
-            scan_urls = filtered_urls[:limit]
+            scan_urls = filtered_urls[:max(0, min(limit, self.DAILY_LIMIT_PER_SITE))]
 
             # 4. Abandon stale running/queued sessions before creating a new one
             stale = db.query(BulkScanSession).filter(
@@ -216,6 +216,7 @@ class BulkIndexChecker:
                 "scan_urls": len(scan_urls),
                 "skipped_recent": len(recent_urls),
                 "workspace_name": ws.name,
+                "source_quality": getattr(all_urls, "source_quality", None),
                 "urls_data": scan_urls,  # payload for bulk_index_scan / run_scan_session
             }
 
@@ -265,7 +266,7 @@ class BulkIndexChecker:
         # Use GSC rate limit (2.1s) only when service account is configured.
         # Heuristic HTTP checks have no quota — use 0.1s to be polite.
         from app.services.index_manager import IndexManager as _IM
-        has_sa = _IM().has_service_account()
+        has_sa = _IM().can_inspect(workspace_id)
         rate_limit = self.RATE_LIMIT_SECONDS if has_sa else 0.1
 
         # Daily budget for REAL GSC URL Inspection calls. Beyond it, URLs fall
@@ -311,7 +312,9 @@ class BulkIndexChecker:
                     stats_key = status if status in stats else "errors"
                     stats[stats_key] = stats.get(stats_key, 0) + 1
 
-                    check_method = result.get("check_method") or "crawler"
+                    check_method = result.get("check_method") or "error"
+                    if status == "error" and first_err is None:
+                        first_err = result.get("coverage_state") or "URL inspection failed"
                     method_counts[check_method] = method_counts.get(check_method, 0) + 1
 
                     # Upsert to DB (UNIQUE constraint on workspace_id + url)
@@ -325,7 +328,11 @@ class BulkIndexChecker:
                     )
 
                     now = datetime.now(timezone.utc)
-                    if existing:
+                    if existing and existing.check_method == "gsc_api" and (status == "error" or check_method != "gsc_api" or result.get("verdict") not in ("PASS", "FAIL", "NEUTRAL")):
+                        # Keep the last Google observation and its timestamp/provenance.
+                        # Current attempt is still counted in session errors/methods.
+                        pass
+                    elif existing:
                         existing.status = status
                         existing.verdict = result.get("verdict")
                         existing.coverage_state = result.get("coverage_state")
@@ -378,12 +385,15 @@ class BulkIndexChecker:
                         )
                         .first()
                     )
-                    if existing:
+                    if existing and existing.check_method == "gsc_api":
+                        pass  # A failed retry cannot invalidate a Google observation.
+                    elif existing:
                         existing.status = "error"
-                        existing.verdict = str(exc)[:200]
+                        existing.verdict = None
+                        existing.coverage_state = str(exc)[:200]
                         # Clear the previous run's method — this row's current
                         # value came from a failed check, not from GSC.
-                        existing.check_method = None
+                        existing.check_method = "error"
                         existing.checked_at = datetime.now(timezone.utc)
                     else:
                         db.add(UrlIndexStatus(
@@ -391,7 +401,8 @@ class BulkIndexChecker:
                             session_id=session_id,
                             url=url,
                             status="error",
-                            verdict=str(exc)[:200],
+                            coverage_state=str(exc)[:200],
+                            check_method="error",
                             published_date=published_date,
                             checked_at=datetime.now(timezone.utc),
                         ))
@@ -807,7 +818,9 @@ class BulkIndexChecker:
                     if result:
                         return result
             except Exception as exc:
-                logger.debug("GSC API unavailable, using heuristic: %s", exc)
+                logger.debug("GSC inspection failed: %s", exc)
+                return {"status": "error", "check_method": "error",
+                        "coverage_state": str(exc)[:200]}
 
         # ── LAYER 3: crawler heuristic fallback ──
         domain = manager._extract_domain(url)
@@ -844,7 +857,7 @@ class BulkIndexChecker:
                 "indexing_state": None,
                 "page_fetch_state": None,
                 "last_crawl_time": None,
-                "check_method": "crawler",
+                "check_method": "error" if mapped == "error" else "crawler",
             }
         except Exception as exc:
             return {
@@ -855,7 +868,7 @@ class BulkIndexChecker:
                 "indexing_state": None,
                 "page_fetch_state": None,
                 "last_crawl_time": None,
-                "check_method": "crawler",
+                "check_method": "error",
             }
 
     async def _call_gsc_inspection_api(
@@ -870,8 +883,8 @@ class BulkIndexChecker:
         resolution (_property_candidates: as-is / trailing-slash / sc-domain:)
         are shared rather than reimplemented here.
 
-        Returns None when GSC can't answer (no token, property not accessible,
-        quota/HTTP error) so the caller falls back to the crawler heuristic.
+        Returns an error observation when Google cannot answer.
+        Only missing property configuration returns None for the heuristic fallback.
         """
         from app.services.index_manager import IndexManager
 
@@ -885,7 +898,8 @@ class BulkIndexChecker:
             logger.debug(
                 "GSC inspection unavailable for %s: %s", url, gsc.get("error")
             )
-            return None
+            return {"status": "error", "check_method": "error",
+                    "coverage_state": gsc.get("error") or "GSC inspection unavailable"}
 
         return {
             "status": gsc.get("status", "pending"),

@@ -15,6 +15,7 @@ import { AIPolicyBlock } from "@/components/knowledge/AIPolicyBlock";
 import { RequestChannel, requestJson, REQUEST_ERROR, MUTATION_ERROR } from "@/lib/moduleRequests";
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
+import { GoogleMeasurement, SourceQuality, measuredRate, rateLabel, googleRowsMeasurement, parseSourceQuality, sourceHandoff } from "@/lib/indexDataQuality";
 import { useAuth } from "@/hooks/useAuth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -63,7 +64,7 @@ const URL_TYPE_CONFIG: Record<string, { label: string; color: string }> = {
 type TabKey = "dashboard" | "check" | "accelerate" | "history";
 
 interface Workspace { id: number; name: string; site_url: string; }
-interface DashboardData {
+interface DashboardData extends GoogleMeasurement {
  workspace_id: number; site_name: string; site_url: string;
  total_urls: number; indexed: number; not_indexed: number;
  soft_404: number; excluded: number; pending: number; errors: number;
@@ -200,6 +201,7 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  const [scanning, setScanning] = useState(false);
  const [scanProgress, setScanProgress] = useState<number | null>(null);
  const [scanStatus, setScanStatus] = useState("");
+ const [sourceQuality, setSourceQuality] = useState<SourceQuality | null>(null);
  const scanIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
 
  // Clear interval on unmount
@@ -441,6 +443,7 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  const handleBulkScan = useCallback(async () => {
  if (!selectedWs || scanning) return;
  const request = scanRequest.current.begin();
+ setSourceQuality(null);
  setScanning(true); setScanProgress(null); setScanStatus("Đang khởi tạo...");
  try {
  const res = await fetch(`${API}/api/v1/index/bulk-scan/start`, {
@@ -451,7 +454,14 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  const data = await res.json();
  if (!alive.current) return;
  if (!request.current() || !alive.current) return;
- if (!res.ok) throw new Error(MUTATION_ERROR);
+ const report = parseSourceQuality(data.detail?.report ?? data.source_reports?.find((r: { workspace_id?: number }) => r.workspace_id === Number(selectedWs))?.report);
+ if (report) setSourceQuality(report);
+ if (!res.ok) {
+ if (data.detail?.code === "source_invalid" && report) {
+ setError("Cần sửa sitemap nguồn"); setScanStatus("Nguồn sitemap bị chặn"); setScanning(false); return;
+ }
+ throw new Error(MUTATION_ERROR);
+ }
 
  if (data.session_ids?.[0]) {
  // Poll progress
@@ -544,7 +554,7 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  ? `✅ ${saStatus.client_email} (${saStatus.daily_quota} req/ngày)`
  : dashboard?.has_service_account
  ? "✅ Đã cấu hình"
- : canUploadServiceAccount ? "Chưa cấu hình — Upload JSON để dùng Google Indexing API" : "Chưa cấu hình — liên hệ quản trị viên để kết nối"}
+ : canUploadServiceAccount ? "Service Account chưa cấu hình — OAuth Search Console có thể dùng theo workspace" : "Kết nối OAuth Search Console theo workspace"}
  </p>
  </div>
  </div>
@@ -581,6 +591,14 @@ function IndexWorkspace({ selectedWs, setSelectedWs }: { selectedWs: number; set
  )}
 
  {/* ═══════════════ TAB: DASHBOARD ═══════════════ */}
+ {sourceQuality && (sourceQuality.accepted === 0 || sourceQuality.rejected > 0 || sourceQuality.sitemaps_rejected > 0) && (
+ <div role="alert" className="p-4 border border-amber-500 rounded-xl text-amber-200">
+ <strong>Cần sửa sitemap nguồn</strong>
+ <p>{sourceHandoff(sourceQuality)}</p>
+ <p>Lý do: {Object.entries(sourceQuality.reason_counts).map(([reason, count]) => `${reason}: ${count}`).join(", ")}</p>
+ <button type="button" onClick={() => { navigator.clipboard.writeText(sourceHandoff(sourceQuality)).catch(() => setError("Không sao chép được. Hãy chọn và sao chép nội dung thông báo.")); }} className="underline">Sao chép gửi chủ CMS</button>
+ </div>
+ )}
  {tab === "dashboard" && (
  <DashboardTab
  data={dashboard}
@@ -696,11 +714,11 @@ function DashboardTab({
 
  const cards = [
  { label: "Tổng URLs", value: aTotal, color: "gray", icon: Globe },
- { label: "Đã Index", value: aIndexed, color: "emerald", icon: CheckCircle },
- { label: "Chưa Index", value: aNotIndexed, color: "red", icon: XCircle },
- { label: "Excluded", value: aExcluded, color: "orange", icon: Ban },
- { label: "Soft 404", value: aSoft404, color: "amber", icon: FileWarning },
- { label: "Index Rate", value: `${data.index_rate}%`, color: "cyan", icon: TrendingUp },
+ { label: "Đã Index (tổng hợp cũ)", value: measuredRate(data) === null ? "Chưa đủ dữ liệu" : aIndexed, color: "emerald", icon: CheckCircle },
+ { label: "Chưa Index (tổng hợp cũ)", value: measuredRate(data) === null ? "Chưa đủ dữ liệu" : aNotIndexed, color: "red", icon: XCircle },
+ { label: "Excluded (tổng hợp cũ)", value: measuredRate(data) === null ? "Chưa đủ dữ liệu" : aExcluded, color: "orange", icon: Ban },
+ { label: "Soft 404 (tổng hợp cũ)", value: measuredRate(data) === null ? "Chưa đủ dữ liệu" : aSoft404, color: "amber", icon: FileWarning },
+ { label: "Tỷ lệ Google đã đo", value: rateLabel(data), color: "cyan", icon: TrendingUp },
  ];
 
  const colorMap: Record<string, string> = {
@@ -821,12 +839,13 @@ function DashboardTab({
  )}
  {!data.has_service_account && (
  <span className="text-cyan-400 ml-auto">
- 💡 Tải lên Service Account JSON để Quét toàn bộ Site hỏi trực tiếp Google thay vì suy đoán
+ Kết nối Google Search Console bằng OAuth của workspace để kiểm tra Google. Service Account là tùy chọn quản trị; Indexing API chỉ hỗ trợ nội dung đủ điều kiện của Google.
  </span>
  )}
  </div>
  )}
 
+ <p className="text-xs text-gray-400">Google đã kiểm tra: {data.google_checked_urls ?? "—"}; chưa xác minh: {data.unknown_urls ?? "—"}; kiểm tra lỗi: {data.check_failed_urls ?? "—"}. Tổng hợp cũ gồm suy đoán crawler: {data.index_rate}%.</p>
  {/* URL Table */}
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl overflow-hidden">
  {/* Table header */}
@@ -924,7 +943,8 @@ function DashboardTab({
  ) : urlRecords.map(r => {
  const cfg = STATUS_CONFIG[r.status] || STATUS_CONFIG.error;
  const Icon = cfg.icon;
- const method = (r.check_method && CHECK_METHOD_BADGE[r.check_method]) || UNKNOWN_METHOD_BADGE;
+ const method = r.check_method === "gsc_api" && googleRowsMeasurement([r]).google_checked_urls !== 1
+ ? UNKNOWN_METHOD_BADGE : (r.check_method && CHECK_METHOD_BADGE[r.check_method]) || UNKNOWN_METHOD_BADGE;
  const isSelected = selectedIds.has(r.id);
  return (
  <tr key={r.id} className={`transition-colors cursor-pointer ${isSelected ? "bg-amber-500/5" : "hover:bg-white/[0.02]"}`}
@@ -1086,7 +1106,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <p className="text-gray-400"><strong className="text-blue-400">Layer 2:</strong> Google site: search — chỉ là tín hiệu tham khảo</p>
  <p className="text-gray-400"><strong className="text-orange-400">Layer 3:</strong> Crawler heuristic — suy đoán, chưa hỏi Google</p>
  <div className="border-t border-gray-700/50 pt-1.5 mt-1.5">
- <p className="text-cyan-400 text-[11px]">💡 Upload Service Account JSON để dùng Layer 1 (GSC API)</p>
+ <p className="text-cyan-400 text-[11px]">Kết nối OAuth Search Console của workspace để dùng GSC URL Inspection.</p>
  </div>
  </div>
  </div>
@@ -1133,7 +1153,7 @@ function CheckTab({ urls, setUrls, domain, setDomain, loading, result, onCheck }
  <SummaryCard label="Đã Index" value={hybridResults.filter(r => r.status === "indexed").length} color="emerald" />
  <SummaryCard label="Chưa Index" value={hybridResults.filter(r => r.status === "not_indexed").length} color="red" />
  <SummaryCard label="Excluded" value={hybridResults.filter(r => ["excluded", "soft_404"].includes(r.status)).length} color="amber" />
- <SummaryCard label="Index Rate" value={`${hybridResults.length > 0 ? Math.round(hybridResults.filter(r => r.status === "indexed").length / hybridResults.length * 100) : 0}%`} color="cyan" />
+ <SummaryCard label="Tỷ lệ Google đã đo" value={rateLabel(googleRowsMeasurement(hybridResults))} color="cyan" />
  </div>
 
  {/* Results table */}
@@ -1364,7 +1384,7 @@ function HistoryTab({ sessions, onRefresh }: { sessions: ScanSession[]; onRefres
  <span className="text-amber-400">⚠️ Soft 404: {summary.soft_404 || 0}</span>
  <span className="text-orange-400">🚫 Excluded: {summary.excluded || 0}</span>
  <span className="text-gray-400">❓ Error: {summary.errors || 0}</span>
- <span className="text-cyan-400 ml-auto font-bold">Index Rate: {rate}%</span>
+ <span className="text-cyan-400 ml-auto font-bold">Tổng hợp cũ (gồm crawler): {rate}%</span>
  </div>
  </div>
  );
