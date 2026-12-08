@@ -74,7 +74,7 @@ export function CmsUrlSource({ workspaceId, onSaved }: { workspaceId: number; on
    <button disabled={busy || locked || page >= 100 || preview?.has_next !== true} onClick={() => void load(page+1)} className="rounded border border-gray-600 px-3 py-2 disabled:opacity-50">Trang tiếp</button>
   </div>
   {preview?.has_next === null && <p>CMS chưa cung cấp thông tin trang tiếp; không suy ra từ số URL trả về.</p>}
-  {message && <p role="status" className="text-amber-300">{message}</p>}
+  {message && <p role="status" className={batch?.status === 'completed' ? "text-emerald-300" : "text-amber-300"}>{message}</p>}
   {id && <p className="text-sm break-all">Batch: {id} <button disabled={busy} onClick={() => void run(true)} className="underline disabled:opacity-50">Đọc lại lịch sử batch</button></p>}
   {locked && !id && !busy && <button className="underline" onClick={() => { mutationLock.current = false; setLocked(false); setMessage("Đã mở khóa theo quyết định thủ công. Lần xác nhận kiểm tra tiếp theo tạo batch mới và có thể gọi Google lại."); }}>Tôi đã xem lịch sử, cho phép tạo yêu cầu mới</button>}
   {preview && <>

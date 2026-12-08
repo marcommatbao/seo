@@ -219,22 +219,26 @@ async def detailed_health_check(_: User = Depends(require_superadmin)):
         health["checks"]["redis"] = {"status": "error", "detail": str(e)[:200]}
         _degrade("critical")
 
-    # Celery workers
+    # Celery remote control is blocking; keep it off the API event loop.
+    import asyncio
+    from starlette.concurrency import run_in_threadpool
+    from app.services.worker_readiness import diagnostic, inspect_worker_readiness
+    from app.backlink_catalog.fetch_service import periodic_enabled
+
+    periodic = False
     try:
+        periodic = periodic_enabled()
         from app.celery_app import celery_app
-        if celery_app is None:
-            health["checks"]["celery"] = {"status": "unknown", "detail": "celery not installed"}
-        else:
-            workers = celery_app.control.inspect(timeout=3).active() or {}
-            health["checks"]["celery"] = {
-                "status": "ok" if workers else "error",
-                "worker_count": len(workers),
-                "workers": list(workers.keys()),
-            }
-            if not workers:
-                _degrade("degraded")
-    except Exception as e:
-        health["checks"]["celery"] = {"status": "error", "detail": str(e)[:200]}
+        celery_health = await asyncio.wait_for(
+            run_in_threadpool(inspect_worker_readiness, celery_app, periodic_enabled=periodic),
+            timeout=10,
+        )
+    except (ImportError, ValueError):
+        celery_health = diagnostic("not_configured", periodic)
+    except Exception:
+        celery_health = diagnostic("unreachable", periodic)
+    health["checks"]["celery"] = celery_health
+    if celery_health["status"] != "ok":
         _degrade("degraded")
 
     # Disk
