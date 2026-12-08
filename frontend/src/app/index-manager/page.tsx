@@ -16,6 +16,7 @@ import { RequestChannel, requestJson, REQUEST_ERROR, MUTATION_ERROR } from "@/li
 import { MetricLegend } from "@/components/MetricLegend";
 import { glossaryTitle } from "@/lib/metric-glossary";
 import { GoogleMeasurement, SourceQuality, measuredRate, rateLabel, googleRowsMeasurement, parseSourceQuality, sourceHandoff, rowProvenance, hybridStatusLabel, gscDiagnosticLabel } from "@/lib/indexDataQuality";
+import { CmsUrlSource } from "./components/CmsUrlSource";
 import { useAuth } from "@/hooks/useAuth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -1082,6 +1083,7 @@ function CheckTab({ workspaceId, urls, setUrls, domain, setDomain, loading, resu
 
  return (
  <div className="space-y-5">
+ <CmsUrlSource workspaceId={workspaceId} />
  {hybridError && (
  <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
  <span>⚠️ {hybridError}</span>

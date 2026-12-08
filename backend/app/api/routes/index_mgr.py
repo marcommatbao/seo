@@ -61,7 +61,7 @@ _last_check_results: dict[int, list] = {}
 # ══════════════════════════════════════════════════════════════════════
 
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class InspectUrlRequest(BaseModel):
     url: str
@@ -70,8 +70,79 @@ class InspectUrlRequest(BaseModel):
 
 class InspectBulkRequest(BaseModel):
     urls: list[str]
-    site_url: str
+    site_url: str = ""
     workspace_id: Optional[int] = None
+    require_gsc: bool = Field(False, strict=True)
+
+
+class CmsUrlPreviewRequest(BaseModel):
+    workspace_id: int = Field(..., gt=0, strict=True)
+    page: int = Field(1, ge=1, le=100, strict=True)
+    limit: int = Field(20, ge=1, le=20, strict=True)
+
+
+def _cms_source_workspace(workspace_id, user, db):
+    if not isinstance(workspace_id, int) or isinstance(workspace_id, bool) or workspace_id < 1:
+        raise HTTPException(422, detail="workspace_id phải là số nguyên dương")
+    assert_workspace_access(workspace_id, user, db)
+    from app.models.workspace import Workspace
+    ws = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    if ws is None:
+        raise HTTPException(404, detail="Workspace không tồn tại")
+    if not ws.is_active:
+        raise HTTPException(409, detail="Workspace đã ngừng hoạt động")
+    return ws
+
+
+@router.post("/cms-url-preview")
+async def cms_url_preview(req: CmsUrlPreviewRequest, user: User = Depends(require_platform_admin), db=Depends(get_db)):
+    from app.services.index_cms_source import public_url, read_page, preview_rows
+    from app.core.rate_limiter import enforce_account_quota
+    ws = _cms_source_workspace(req.workspace_id, user, db)
+    if ws.platform_type != "cms_headless":
+        raise HTTPException(422, detail={"code": "cms_platform_unsupported", "message": "Nguồn này hiện chỉ hỗ trợ CMS headless; chưa hỗ trợ WordPress, Next.js generic hoặc matbao_news."})
+    try:
+        public_url(ws.site_url)
+    except ValueError:
+        raise HTTPException(422, detail={"code": "invalid_public_origin"}) from None
+    enforce_account_quota("cms_url_preview", limit=20, window_seconds=3600)
+    rows = await read_page(ws, req.page, req.limit)
+    return {**preview_rows(ws, rows), "page": req.page, "limit": req.limit, "requests_used": 1}
+
+
+async def _inspect_gsc_only(req, user, db):
+    from app.services.index_cms_source import public_url
+    from app.services.index_manager import _manager
+    from app.core.rate_limiter import enforce_account_quota
+    ws = _cms_source_workspace(req.workspace_id, user, db)
+    if not 1 <= len(req.urls) <= 10:
+        raise HTTPException(422, detail="Chọn từ 1 đến 10 URL")
+    try:
+        urls = [public_url(url, ws.site_url) for url in req.urls]
+    except ValueError:
+        raise HTTPException(422, detail={"code": "invalid_workspace_url"}) from None
+    if len(set(urls)) != len(urls):
+        raise HTTPException(422, detail="Danh sách URL bị trùng")
+    if not ws.gsc_property:
+        raise HTTPException(409, detail={"code": "gsc_property_missing", "message": "Chọn property GSC cho workspace trước khi kiểm tra."})
+    enforce_account_quota("cms_gsc_inspect", limit=20, window_seconds=3600)
+    results = []
+    for i, url in enumerate(urls):
+        if i:
+            await asyncio.sleep(1)
+        try:
+            result = await _manager.inspect_url_via_gsc(url, ws.gsc_property, ws.id)
+        except Exception:
+            result = {"success": False}
+        if not result.get("success"):
+            results.append({"url": url, "status": "error", "check_method": "gsc_api",
+                "measurement_status": "unavailable", "reason": "GSC chưa trả được kết quả; kiểm tra kết nối OAuth, quyền property hoặc hạn mức.",
+                "reason_code": result.get("reason_code", "gsc_unavailable")})
+            break
+        results.append({**result, "measurement_status": "measured"})
+    return {"results": results, "total": len(results), "requested": len(urls),
+        "unattempted": len(urls) - len(results), "require_gsc": True,
+        "warnings": ["sitemap_not_repaired"], "crawler_fallback": 0}
 
 
 @router.post("/inspect-url")
@@ -108,6 +179,8 @@ async def inspect_bulk_urls(req: InspectBulkRequest, _: User = Depends(require_p
     Check multiple URLs via GSC API (hybrid).
     Rate limited to avoid quota exhaustion.
     """
+    if req.require_gsc:
+        return await _inspect_gsc_only(req, _, db)
     import asyncio
     from app.services.index_manager import _manager
 
