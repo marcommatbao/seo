@@ -350,3 +350,23 @@ def test_500_old_rows_plus_new_exact_identities_and_no_transaction_over_io(monke
     measured = google_measurement(groups)
     assert measured['google_checked_urls'] == 2 and measured['unknown_urls'] == 500
     assert measured['measured_google_index_rate'] == 100
+
+
+def test_persisted_batch_naive_timestamps_serialize_as_utc():
+    from datetime import datetime, timezone, timedelta
+    from app.models.index_status import BulkScanSession
+    db = private_db()
+    batch = BulkScanSession(id='utc-readback-test', workspace_id=7,
+        started_at=datetime(2026, 12, 8, 9, 16, 46),
+        completed_at=datetime(2026, 12, 8, 9, 16, 56), status='completed')
+    db.add(batch)
+    db.commit()
+    db.expire_all()
+    saved = db.get(BulkScanSession, 'utc-readback-test').to_dict()
+    assert saved['started_at'] == '2026-12-08T09:16:46+00:00'
+    assert saved['completed_at'] == '2026-12-08T09:16:56+00:00'
+    # Also normalize explicit offsets before persistence, without changing time.
+    batch.started_at = datetime(2026, 12, 8, 16, 16, 46,
+                               tzinfo=timezone(timedelta(hours=7)))
+    assert batch.to_dict()['started_at'] == '2026-12-08T09:16:46+00:00'
+    db.close()

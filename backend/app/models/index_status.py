@@ -167,8 +167,10 @@ class BulkScanSession(Base):
             "id": self.id,
             "workspace_id": self.workspace_id,
             "status": self.status,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            # Legacy naive DB timestamps were written as UTC. Restore the
+            # timezone explicitly so strict readback can validate persisted data.
+            "started_at": (self.started_at.replace(tzinfo=timezone.utc) if self.started_at.tzinfo is None else self.started_at.astimezone(timezone.utc)).isoformat() if self.started_at else None,
+            "completed_at": (self.completed_at.replace(tzinfo=timezone.utc) if self.completed_at.tzinfo is None else self.completed_at.astimezone(timezone.utc)).isoformat() if self.completed_at else None,
             "total_urls": self.total_urls,
             "checked_urls": self.checked_urls,
             "checkpoint_url": self.checkpoint_url,
