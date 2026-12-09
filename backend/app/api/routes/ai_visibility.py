@@ -58,31 +58,35 @@ async def scan_visibility(
     current_user: User = Depends(get_current_active_user),
 ):
     """Run full AI Visibility scan across all providers."""
-    assert_workspace_access(request.workspace_id, current_user)
+    assert_workspace_access(request.workspace_id, current_user, db)
     try:
-        # Get domain from workspace if not provided
-        domain = request.domain
-        if not domain:
-            from app.models.workspace import Workspace
-            ws = db.query(Workspace).filter(Workspace.id == request.workspace_id).first()
-            if ws and ws.site_url:
-                domain = ws.site_url.replace("https://", "").replace("http://", "").split("/")[0]
+        from app.core.geo_scan_context import geo_scan_scope
+        with geo_scan_scope(request.workspace_id, db):
+            # Get domain from workspace if not provided
+            domain = request.domain
+            if not domain:
+                from app.models.workspace import Workspace
+                ws = db.query(Workspace).filter(Workspace.id == request.workspace_id).first()
+                if ws and ws.site_url:
+                    domain = ws.site_url.replace("https://", "").replace("http://", "").split("/")[0]
 
-        # Cost control: default to the cheap engines (AI Overview + Gemini);
-        # only fan out to OpenAI + Perplexity when the user ticks "full scan".
-        engines = None if request.full_scan else ["ai_overview", "gemini"]
+            # Cost control: default to the cheap engines (AI Overview + Gemini);
+            # only fan out to OpenAI + Perplexity when the user ticks "full scan".
+            engines = None if request.full_scan else ["ai_overview", "gemini"]
 
-        result = await ai_visibility_service.scan_visibility(
-            workspace_id=request.workspace_id,
-            brand_name=request.brand_name,
-            domain=domain,
-            prompts=request.prompts,
-            industry=request.industry,
-            competitors=request.competitors,
-            engines=engines,
-            db=db,
-        )
-        return result
+            result = await ai_visibility_service.scan_visibility(
+                workspace_id=request.workspace_id,
+                brand_name=request.brand_name,
+                domain=domain,
+                prompts=request.prompts,
+                industry=request.industry,
+                competitors=request.competitors,
+                engines=engines,
+                db=db,
+            )
+            return result
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"AI Visibility scan error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

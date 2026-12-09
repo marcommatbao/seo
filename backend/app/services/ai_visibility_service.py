@@ -224,11 +224,12 @@ class AIVisibilityService:
 
         # 5-minute dedup cache — prevents double-run on rapid re-submit
         _vis_sig = hashlib.md5(
-            json.dumps({"brand": brand_name, "domain": domain, "prompts": sorted(prompts)},
+            json.dumps({"brand": brand_name, "domain": domain, "prompts": sorted(prompts),
+                        "engines": sorted(_engine_set) if _engine_set else "all"},
                        ensure_ascii=False).encode()
         ).hexdigest()[:12]
         from app.core.credentials import cache_scope
-        _vis_cache_key = f"cache:vis_scan:{cache_scope()}:{workspace_id}:{_vis_sig}"
+        _vis_cache_key = f"cache:vis_scan:v2:{cache_scope()}:{workspace_id}:{_vis_sig}"
         try:
             from app.infrastructure import get_redis
             _vis_hit = get_redis().get(_vis_cache_key)

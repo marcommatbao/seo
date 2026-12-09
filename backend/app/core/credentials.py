@@ -49,6 +49,13 @@ PROVIDERS: dict[str, dict] = {
                     "used_by": "Kiểm tra đạo văn"},
 }
 
+# Public configuration catalog is separate from the security registry above.
+# Retired providers retain field resolution/isolation for legacy credentials.
+CONFIGURABLE_PROVIDERS: dict[str, dict] = {
+    p: spec for p, spec in PROVIDERS.items()
+    if p not in {"originality", "gptzero", "copyleaks"}
+}
+
 # Trường khoá nhà cung cấp → provider
 FIELD_TO_PROVIDER: dict[str, str] = {f: p for p, spec in PROVIDERS.items() for f in spec["fields"]}
 

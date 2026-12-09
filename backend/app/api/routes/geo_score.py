@@ -459,7 +459,9 @@ def _run_scan_bg(workspace_id: int):
                 db=db,
             )
 
-        asyncio.run(_go())
+        from app.core.geo_scan_context import geo_scan_scope
+        with geo_scan_scope(workspace_id, db):
+            asyncio.run(_go())
     finally:
         db.close()
 
@@ -480,6 +482,9 @@ def check_now(
     only gates the unattended cron) — without this, a workspace owner could
     spam this endpoint and burn through the Gemini quota the flag was added
     to protect."""
+    from app.core.geo_scan_context import scan_account_id
+    scan_account_id(workspace_id, db)
+
     try:
         from app.infrastructure import get_redis
         redis = get_redis()

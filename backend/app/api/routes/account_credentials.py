@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.credentials import PROVIDERS, fingerprint, invalidate_account, invalidate_context
+from app.core.credentials import CONFIGURABLE_PROVIDERS, fingerprint, invalidate_account, invalidate_context
 from app.core.rate_limiter import limiter
 from app.middleware.auth_middleware import get_db, require_admin, require_mfa_if_admin
 from app.models.account import INTERNAL_ACCOUNT_ID, Account
@@ -55,14 +55,14 @@ def _target_account(current_user: User, account_id: Optional[int], db: Optional[
 
 
 def _provider_or_404(provider: str) -> dict:
-    spec = PROVIDERS.get(provider)
+    spec = CONFIGURABLE_PROVIDERS.get(provider)
     if not spec:
         raise HTTPException(status_code=404, detail="Nhà cung cấp không được hỗ trợ")
     return spec
 
 
 def _secret_from(provider: str, body: CredentialIn) -> str:
-    spec = PROVIDERS[provider]
+    spec = CONFIGURABLE_PROVIDERS[provider]
     json_keys = [k for k in spec["fields"].values() if k]
     if json_keys:
         vals = {k: (getattr(body, k, None) or "").strip() for k in json_keys}
@@ -78,7 +78,7 @@ def _secret_from(provider: str, body: CredentialIn) -> str:
 
 def _main_part(provider: str, secret: str) -> str:
     """Phần dùng cho fingerprint: khoá, hoặc password/key với nhà cung cấp dạng cặp."""
-    if PROVIDERS[provider]["fields"] and any(PROVIDERS[provider]["fields"].values()):
+    if CONFIGURABLE_PROVIDERS[provider]["fields"] and any(CONFIGURABLE_PROVIDERS[provider]["fields"].values()):
         d = json.loads(secret)
         return d.get("password") or d.get("key") or ""
     return secret
@@ -140,7 +140,7 @@ async def _verify(provider: str, secret: str) -> tuple[str, Optional[str]]:
 
 
 def _row_out(provider: str, row: Optional[TenantCredential], env_fallback: bool) -> dict:
-    spec = PROVIDERS[provider]
+    spec = CONFIGURABLE_PROVIDERS[provider]
     out = {
         "provider": provider, "label": spec["label"], "used_by": spec["used_by"],
         "fields": [k for k in spec["fields"].values() if k] or ["secret"],
@@ -162,7 +162,7 @@ def list_credentials(account_id: Optional[int] = None, db: Session = Depends(get
     env_fallback = bool(db.query(Account.allow_env_fallback).filter(Account.id == acc_id).scalar())
     rows = {r.provider: r for r in db.query(TenantCredential).filter(TenantCredential.account_id == acc_id).all()}
     return {"account_id": acc_id,
-            "providers": [_row_out(p, rows.get(p), env_fallback) for p in PROVIDERS]}
+            "providers": [_row_out(p, rows.get(p), env_fallback) for p in CONFIGURABLE_PROVIDERS]}
 
 
 async def _save(db: Session, acc_id: int, provider: str, secret: str, user: User) -> TenantCredential:

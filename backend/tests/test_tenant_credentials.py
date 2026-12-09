@@ -363,3 +363,60 @@ def test_fingerprint_hides_short_secret_tail():
     assert "pass" not in fp
     long_fp = cred.fingerprint("AIza" + "x" * 30 + "ab12")
     assert long_fp.startswith("ab12")
+
+
+RETIRED_PROVIDERS = ("originality", "gptzero", "copyleaks")
+
+
+def test_configurable_catalog_keeps_remaining_providers_unchanged(db):
+    expected = {p: spec for p, spec in cred.PROVIDERS.items() if p not in RETIRED_PROVIDERS}
+    assert cred.CONFIGURABLE_PROVIDERS == expected
+    response = _req(_app(ADMIN_A, db), "GET", "/c")
+    assert response.status_code == 200
+    assert [p["provider"] for p in response.json()["providers"]] == list(expected)
+
+
+@pytest.mark.parametrize("provider", RETIRED_PROVIDERS)
+def test_retired_provider_rejected_without_touching_legacy_credentials(db, monkeypatch, provider):
+    from app.api.routes import account_credentials
+
+    async def unexpected_verify(*args):
+        pytest.fail("Retired provider must not make external verification calls")
+
+    monkeypatch.setattr(account_credentials, "_verify", unexpected_verify)
+    secret = json.dumps({"email": "legacy@example.test", "key": "legacy-key-1234567890"}) if provider == "copyleaks" else "legacy-key-1234567890"
+    db.add(TenantCredential(account_id=ACC_A, provider=provider, secret=secret,
+                           fingerprint=cred.fingerprint(secret), status="valid"))
+    db.commit()
+    app = _app(ADMIN_A, db)
+    response = _req(app, "GET", "/c")
+    assert provider not in [p["provider"] for p in response.json()["providers"]]
+    assert secret not in response.text
+    for method, suffix, kwargs in (("PUT", "", {"json": {"secret": "replacement-key-12345"}}),
+                                   ("POST", "/verify", {}), ("DELETE", "", {})):
+        response = _req(app, method, f"/c/{provider}{suffix}", **kwargs)
+        assert response.status_code == 404, response.text
+    assert db.query(TenantCredential).filter_by(account_id=ACC_A, provider=provider).one().secret == secret
+
+
+@pytest.mark.parametrize("provider", RETIRED_PROVIDERS)
+def test_legacy_provider_fields_remain_tenant_isolated(db, monkeypatch, provider):
+    from app.config import get_settings
+    settings = get_settings()
+    fields = cred.PROVIDERS[provider]["fields"]
+    values = {name: f"tenant-secret-{name}" for name in fields}
+    secret = json.dumps({part: values[name] for name, part in fields.items()}) if any(fields.values()) else next(iter(values.values()))
+    db.add(TenantCredential(account_id=ACC_A, provider=provider, secret=secret,
+                           fingerprint=cred.fingerprint(secret), status="valid"))
+    db.commit()
+    cred.invalidate_account(ACC_A)
+    cred.invalidate_account(ACC_B)
+    for name in fields:
+        assert name in cred.TENANT_SCOPED_FIELDS
+        monkeypatch.setattr(settings, name, f"platform-secret-{name}")
+    _as(ADMIN_A)
+    for name in fields:
+        assert getattr(settings, name) == values[name]
+    _as(ADMIN_B)
+    for name in fields:
+        assert getattr(settings, name) is None

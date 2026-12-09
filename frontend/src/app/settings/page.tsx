@@ -45,7 +45,6 @@ interface GlobalStatus {
  google_sa_configured: boolean;
  serpapi_configured: boolean;
  telegram_configured: boolean;
- originality_configured: boolean;
  wp_configured: boolean;
  wp_seo_plugin: string;
  matbao_search_configured: boolean;
@@ -128,14 +127,6 @@ const SERVICES: ServiceConfig[] = [
  testEndpoint: "/test/google-sa",
  description: "GSC API access, Google Indexing API",
  color: "amber", statusField: "google_sa_configured",
- },
- {
- key: "originality", name: "Originality.ai", icon: <FileSearch size={18} />,
- envKeys: ["ORIGINALITY_API_KEY"],
- testEndpoint: "/test/originality",
- description: "AI content detection và plagiarism check",
- setupUrl: "https://originality.ai",
- color: "rose", statusField: "originality_configured",
  },
  {
  key: "perplexity", name: "Perplexity (Sonar)", icon: <Search size={18} />,
