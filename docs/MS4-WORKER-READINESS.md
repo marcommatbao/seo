@@ -1,5 +1,33 @@
 # MS4 — Worker readiness diagnostics
 
+## Controlled jobs and rolling restart — 2026-12-09
+
+Revision `6e8ddee` deployed successfully in job `cmxfvbvq001670i5fhl60ugo5`.
+Previous redeploy `cmxfuq2ak00x20i5fx8gbs1ll` failed the overly strict broker
+consumer preflight; Vibe Host retained the old healthy runtime. Removed the
+CLIENT LIST gate, retained bounded dedicated backlog/unacked checks and CAS.
+Independent combined worker/GEO regression verification: **148 passed**.
+
+Live evidence:
+- Job `e83b64c5-5fbb-43f3-8187-171988678594`: consumed once; terminal
+  `unverifiable`, capture `19303b56-d815-4d9e-ba7d-2cd03e6f72a1`, reason
+  `robots_origin`. Same idempotency-key POST returned the same job/capture and
+  attempts=1; no duplicate execution was observed.
+- Canonical-origin job `34196f25-a15b-4338-a058-ef0a6ee80447`: consumed once;
+  capture `02c6dc42-1e5f-4a95-8c02-f73262dcc009`, reason `body_limit`.
+- Replacement worker `bl3@f4dbd2e83a22` responds ready/run_job=true; original
+  worker was `bl3@1a3c9966cb0a`. Prior job/capture readback survives replacement.
+- Post-restart job `49052e88-ca38-489a-8a57-b9ba18dbc262`: consumed once,
+  capture `56006489-7b66-462b-a4ee-5a34fc20a671`, reason `robots_unknown`.
+
+These establish real broker delivery, terminal handling, persisted readback,
+idempotency, replacement startup and processing after restart. They do NOT
+establish a successfully verified backlink, live in-flight interrupted-job lease
+recovery, live cancellation, or peak memory under successful fetch load. Those
+remain acceptance gaps; **full MS4 is not closed**. Do not relax robots/body
+limits to manufacture a successful fetch. Periodic schedules/Beat stay off.
+
+
 ## Worker activation — 2026-12-09
 
 Implemented/pushed revision `35282a5`; redeployed the existing Vibe Host backend
