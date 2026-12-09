@@ -24,6 +24,7 @@ def test_empty():
 
 def test_priority_backlog():
     r, c = fake()
+    r.client_list.return_value = [{'cmd': 'brpop', 'flags': 'b'}]
     r.llen.side_effect = lambda k: int(k == c._q_for_pri(gate.QUEUE, 6))
     with pytest.raises(ValueError): gate.verify(r, c)
 
@@ -31,6 +32,7 @@ def test_priority_backlog():
 @pytest.mark.parametrize('queue,accepted', [('bl3_evidence', False), ('low_priority', True)])
 def test_unacked(queue, accepted):
     r, c = fake()
+    r.client_list.return_value = [{'cmd': 'brpop', 'flags': 'b'}]
     r.hlen.return_value = r.zcard.return_value = 1
     r.hscan.return_value = (0, {b'tag': json.dumps([{'properties': {'delivery_info': {'exchange': queue, 'routing_key': queue}}}, queue, queue]).encode()})
     if accepted: gate.verify(r, c)
@@ -45,10 +47,11 @@ def test_unrelated_backlog():
 
 
 @pytest.mark.parametrize('command', ['brpop', 'blpop', 'blmove', 'brpoplpush', 'blmpop', 'BRPOP'])
-def test_unknown_consumer(command):
+def test_rolling_blocking_worker_allowed(command):
     r, c = fake()
     r.client_list.return_value = [{'id': 'other', 'cmd': command, 'flags': 'b'}]
-    with pytest.raises(ValueError): gate.verify(r, c)
+    gate.verify(r, c)
+    r.client_list.assert_not_called()
 
 
 def test_unknown_delivery():
@@ -98,7 +101,7 @@ def test_subprocess_timeout_sanitized(monkeypatch):
         assert kwargs['timeout'] == 8
         raise subprocess.TimeoutExpired('private', 8)
     monkeypatch.setattr(subprocess, 'run', fail)
-    with pytest.raises(ValueError, match='^BL3 broker preflight failed; details suppressed.$'): gate.run()
+    with pytest.raises(SystemExit, match='^BL3 broker preflight failed; reason=HARD_TIMEOUT$'): gate.run()
 
 
 @pytest.mark.parametrize('command,flags', [
@@ -118,3 +121,34 @@ def test_installed_kombu_defaults_without_opening_channel():
     assert c.unacked_index_key == 'unacked_index'
     assert c.priority_steps == [0, 3, 6, 9]
     assert c._q_for_pri(gate.QUEUE, 3) == gate.QUEUE + c.sep + '3'
+
+
+@pytest.mark.parametrize('code,reason', list(gate.REASON_CODES.items()) + [(99, 'PREFLIGHT_PROCESS_ERROR')])
+def test_reason_reaches_launcher(monkeypatch, code, reason):
+    import subprocess
+    import deploy_start, deploy_worker
+    monkeypatch.setenv('START_BL3_WORKER', 'true')
+    monkeypatch.setenv('BL3_QUEUE', 'bl3_evidence')
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: Mock(returncode=code))
+    monkeypatch.setattr(deploy_worker, 'supervise', lambda *a: pytest.fail('launch'))
+    with pytest.raises(SystemExit, match=f'^BL3 broker preflight failed; reason={reason}$'):
+        deploy_start.main()
+
+
+def test_process_error_sanitized(monkeypatch):
+    import subprocess
+    def fail(*a, **kw):
+        raise OSError('redis://secret:password@private')
+    monkeypatch.setattr(subprocess, 'run', fail)
+    with pytest.raises(SystemExit, match='^BL3 broker preflight failed; reason=PREFLIGHT_PROCESS_ERROR$'):
+        gate.run()
+
+
+def test_subprocess_success(monkeypatch):
+    import subprocess
+    def succeed(*a, **kw):
+        assert kw['timeout'] == 8
+        assert kw['stdout'] == kw['stderr'] == subprocess.DEVNULL
+        return Mock(returncode=0)
+    monkeypatch.setattr(subprocess, 'run', succeed)
+    assert gate.run() is None

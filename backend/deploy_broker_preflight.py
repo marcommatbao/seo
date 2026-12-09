@@ -11,6 +11,22 @@ QUEUE = 'bl3_evidence'
 MAX_ENTRIES = 1000
 MAX_BYTES = 1024 * 1024
 
+REASON_CODES = {
+    20: 'INSPECTION_TIMEOUT',
+    21: 'DEDICATED_BACKLOG',
+    22: 'INVENTORY_LIMIT',
+    23: 'ORPHAN_DELIVERY',
+    24: 'RESERVED_OR_UNKNOWN_DELIVERY',
+    25: 'INCONSISTENT_INVENTORY',
+    26: 'UNSUPPORTED_TRANSPORT',
+    27: 'BROKER_OR_SETTINGS_ERROR',
+}
+
+
+class PreflightError(ValueError):
+    pass
+
+
 
 def verify(client, channel, deadline=None):
     deadline = time.monotonic() + 5 if deadline is None else deadline
@@ -18,29 +34,18 @@ def verify(client, channel, deadline=None):
 
     def check():
         if time.monotonic() >= deadline:
-            raise ValueError('inspection budget exceeded')
+            raise PreflightError('INSPECTION_TIMEOUT')
 
     def empty_queues():
         for priority in channel.priority_steps:
             check()
             if client.llen(prefix + channel._q_for_pri(QUEUE, priority)):
-                raise ValueError('dedicated queue backlog')
+                raise PreflightError('DEDICATED_BACKLOG')
 
     empty_queues()
-    # CLIENT LIST exposes command but not BRPOP arguments. Unknown blocking
-    # consumers cannot establish provenance and therefore cannot be admitted.
-    clients = client.client_list()
-    if len(clients) > MAX_ENTRIES:
-        raise ValueError('consumer inventory exceeds budget')
-    for consumer in clients:
-        check()
-        # Ordinary API/cache/Connect clients are allowed. A blocked flag alone
-        # also covers unrelated stream/sorted-set reads, not list consumers.
-        if str(consumer.get('cmd', '')).lower() in ('brpop', 'blpop', 'blmove', 'brpoplpush', 'blmpop'):
-            raise ValueError('unknown blocking consumer provenance')
     key = prefix + channel.unacked_key
     if client.hlen(key) > MAX_ENTRIES or client.zcard(prefix + channel.unacked_index_key) > MAX_ENTRIES:
-        raise ValueError('delivery inventory exceeds budget')
+        raise PreflightError('INVENTORY_LIMIT')
     cursor, seen, size = 0, set(), 0
     while True:
         check()
@@ -48,11 +53,11 @@ def verify(client, channel, deadline=None):
         for tag, raw in entries.items():
             check()
             if client.zscore(prefix + channel.unacked_index_key, tag) is None:
-                raise ValueError('orphan delivery')
+                raise PreflightError('ORPHAN_DELIVERY')
             seen.add(tag)
             size += len(raw)
             if len(seen) > MAX_ENTRIES or size > MAX_BYTES:
-                raise ValueError('delivery inventory exceeds budget')
+                raise PreflightError('INVENTORY_LIMIT')
             try:
                 message, exchange, routing = json.loads(raw)
                 info = message['properties']['delivery_info']
@@ -65,12 +70,12 @@ def verify(client, channel, deadline=None):
                 if exchange not in ('', routing) or info.get('routing_key') != routing or info.get('exchange') != exchange or not routing:
                     raise ValueError()
             except Exception:
-                raise ValueError('matching or unknown delivery provenance') from None
+                raise PreflightError('RESERVED_OR_UNKNOWN_DELIVERY') from None
         if not cursor:
             break
     # Orphan reservation indexes cannot establish queue provenance.
     if client.zcard(prefix + channel.unacked_index_key) != len(seen) or client.hlen(key) != len(seen):
-        raise ValueError('inconsistent delivery inventory')
+        raise PreflightError('INCONSISTENT_INVENTORY')
     empty_queues()
     check()
 
@@ -85,15 +90,18 @@ def _run():
         url = get_settings().CELERY_BROKER_URL
         connection = Connection(url)
         if connection.transport.driver_type != 'redis' or connection.transport_options:
-            raise ValueError('unsupported broker transport')
+            raise PreflightError('UNSUPPORTED_TRANSPORT')
         # Read library defaults and its actual priority-key builder without
         # instantiating Channel: __init__ may restore deliveries/write keys.
         channel = Channel.__new__(Channel)
         client = Redis.from_url(url, socket_timeout=1, socket_connect_timeout=1,
                                 retry_on_timeout=False)
         verify(client, channel)
+    except PreflightError as error:
+        raise SystemExit(next(code for code, reason in REASON_CODES.items()
+                              if reason == str(error))) from None
     except Exception:
-        raise ValueError('BL3 broker preflight failed; provenance/empty broker state not proven; details suppressed.') from None
+        raise SystemExit(27) from None
     finally:
         if client is not None:
             client.close()
@@ -105,11 +113,19 @@ def run():
     import sys
     from pathlib import Path
     try:
-        subprocess.run([sys.executable, str(Path(__file__).resolve())],
-                       check=True, timeout=8, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+        result = subprocess.run([sys.executable, str(Path(__file__).resolve())],
+                                check=False, timeout=8, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        reason = 'HARD_TIMEOUT'
     except Exception:
-        raise ValueError('BL3 broker preflight failed; details suppressed.') from None
+        reason = 'PREFLIGHT_PROCESS_ERROR'
+    else:
+        if result.returncode == 0:
+            return
+        reason = REASON_CODES.get(result.returncode, 'PREFLIGHT_PROCESS_ERROR')
+    # Preserve only an allowlisted reason through the launcher's Exception handler.
+    raise SystemExit(f'BL3 broker preflight failed; reason={reason}') from None
 
 
 if __name__ == '__main__':

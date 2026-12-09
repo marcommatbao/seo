@@ -96,14 +96,17 @@ reservation-index consistency. Matching deliveries, malformed/ambiguous routing,
 or orphan reservations fail. Unrelated legacy queue backlog is left untouched;
 unrelated direct-routing unacked deliveries can pass. No purge or restoration.
 
-**Shared Redis scope:** ordinary nonblocking API/cache/Connect clients and
-trusted producers are allowed; unrelated clients do not need to stop. The gate
-rejects unknown blocking **list** consumers (`BRPOP`, `BLPOP`, `BLMOVE`,
-`BRPOPLPUSH`, `BLMPOP`): CLIENT LIST exposes commands but not queue arguments, so
-their list/queue provenance cannot be established. A blocked flag alone (for
-example a stream or sorted-set read) does not identify a list consumer. Inventory
-bounds still fail closed, as do relevant/unknown reserved deliveries and any
-dedicated priority-queue backlog. Do not purge or bypass these checks.
+**Shared Redis scope:** trusted existing same-stack BL3 workers may overlap
+rolling replacements, including while blocked awaiting work. `CLIENT LIST`
+cannot prove consumer identity or queue arguments and is not an admission gate.
+Ordinary API/cache/Connect clients and trusted producers are allowed. Dedicated
+priority-queue backlog, matching/unknown unacked deliveries and inconsistent
+reservation indexes still fail closed. Do not purge or bypass these checks.
+The restart check requires an empty dedicated queue and no running/reserved task.
+Job claim/cancel CAS and lease idempotency remain unchanged and necessary during
+worker overlap and restart recovery; preflight does not replace those guarantees.
+Failures reach the launcher with an enumerated `reason` only, without URLs,
+credentials or raw errors. The subprocess retains its hard 8-second timeout.
 
 Queue provenance is **point-in-time only**. Ordinary producers remain trusted;
 this gate is not a broker ACL and gives no absolute race guarantee. Clients can

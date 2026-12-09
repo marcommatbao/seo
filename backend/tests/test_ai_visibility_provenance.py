@@ -146,3 +146,44 @@ def test_geo_monitor_route_is_no_longer_hidden():
     src = Path(__file__).resolve().parents[2].joinpath("frontend/src/lib/hidden-modules.ts").read_text()
     block = src.split("HIDDEN_ROUTES")[1].split("];")[0]
     assert '"/geo-monitor"' not in block
+
+
+@pytest.mark.parametrize("failure", ["missing_key", "client_init", "request"])
+def test_gemini_unavailable_safe_and_excluded_from_metrics(svc, monkeypatch, caplog, failure):
+    import json
+    from app.services import ai_visibility_service as mod
+    secret_error = "private-provider-error api-key=never-return-this"
+    monkeypatch.setattr(mod, "get_settings", lambda: SimpleNamespace(
+        GEMINI_API_KEY=None, GEMINI_MODEL="test-model"))
+    if failure == "client_init":
+        def broken_client():
+            raise RuntimeError(secret_error)
+        monkeypatch.setattr(svc, "_get_gemini_client", broken_client)
+    elif failure == "request":
+        async def broken_request(**kwargs):
+            raise RuntimeError(secret_error)
+        monkeypatch.setattr(svc, "_get_gemini_client", lambda: SimpleNamespace(
+            aio=SimpleNamespace(models=SimpleNamespace(generate_content=broken_request))))
+    rows = asyncio.run(svc._check_all_providers(
+        "q", "Mắt Bão", "matbao.net", engines={"gemini"}))
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["measurement_status"] == "unavailable"
+    assert row["error_reason"] == (
+        "provider_not_configured" if failure == "missing_key" else "provider_request_failed")
+    assert row["is_mentioned"] is None and row["is_cited"] is None
+    assert row["citation_url"] is None and row["citation_position"] is None
+    assert row["snippet"] == "" and row["real_call_verified"] is False
+    assert row["checked_at"]
+    assert secret_error not in json.dumps(rows) and secret_error not in caplog.text
+    empty = svc._calculate_metrics(rows, ["q"])
+    assert empty["scores_available"] is False
+    for key in ("valid_count", "mention_valid_count", "citation_valid_count"):
+        assert empty["measurement_coverage"][key] == 0
+    assert empty["measurement_coverage"]["error_count"] == 1
+    observed = {"prompt": "q", "platform": "openai", "is_mentioned": True,
+                "is_cited": True, "citation_position": 1, "citation_url": "https://matbao.net"}
+    baseline = svc._calculate_metrics([observed], ["q"])
+    mixed = svc._calculate_metrics([observed, row], ["q"])
+    for key in ("visibility_score", "geo_score", "total_mentions", "total_citations", "distribution"):
+        assert mixed[key] == baseline[key]

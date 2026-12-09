@@ -304,8 +304,8 @@ class AIVisibilityService:
             except Exception as _e:
                 logger.warning("DataForSEO AIO fallback failed: %s", _e)
 
-        if not aio_cache:
-            logger.info("No AIO API configured — falling back to Gemini estimation per-prompt")
+        if _want_aio and not aio_cache:
+            logger.info("No AIO provider observations resolved — reporting unavailable per-prompt")
 
         # Step 2: Check each prompt across providers
         all_results = []
@@ -714,12 +714,20 @@ class AIVisibilityService:
 
     async def _check_gemini(self, prompt: str, brand: str, domain: Optional[str]) -> Optional[dict]:
         """Check brand visibility in Gemini response."""
-        client = self._get_gemini_client()
-        if not client:
-            return None
+        def unavailable(reason: str) -> dict:
+            return {
+                "prompt": prompt, "platform": "gemini",
+                "measurement_status": "unavailable", "error_reason": reason,
+                "is_mentioned": None, "is_cited": None,
+                "citation_url": None, "citation_position": None,
+                "snippet": "", "real_call_verified": False,
+            }
 
-        settings = get_settings()
         try:
+            client = self._get_gemini_client()
+            if not client:
+                return unavailable("provider_not_configured")
+            settings = get_settings()
             from google.genai import types
             response = await client.aio.models.generate_content(
                 model=settings.GEMINI_MODEL,
@@ -744,9 +752,9 @@ class AIVisibilityService:
                 "citation_position": position,
                 "snippet": text[:300],
             }
-        except Exception as e:
-            logger.error(f"Gemini error: {e}")
-            return None
+        except Exception:
+            logger.warning("Gemini visibility observation unavailable: provider_request_failed")
+            return unavailable("provider_request_failed")
 
     # ── Google AI Overview (DataForSEO) ──────────────────────────────
 
