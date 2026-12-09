@@ -24,3 +24,12 @@ build is checked by Vibe Host deployment before promotion.
 Historical import prepared from four original response files (50 questions,
 100 observations) using app.geo_evaluations.prepare_import. Main performs
 preview → create → readback in the existing live backend, never a paid rescan.
+
+Live rollout 2026-12-09: revision `2ee4a52`; backend job
+`cmxfxtbkh02dw0i5f28jmt4rb` and frontend job `cmxfxtskk02ec0i5fjududef5`
+both succeeded. Historical report `58370511-5f7f-4daf-a893-a138632fa11e`
+("AI Visibility — 50 câu — 09/12/2026") previewed, saved and exact readback
+verified with four batches/100 observations, listed under workspaces 1 and 2.
+Gemini mentions=6/50; AIO mentions measured=6/50 (44 unknown), citations
+measured=1/50 (49 unknown), AIO presence=49/50. Page HTTP 200 and deployed
+bundle contains report tab. Browser click-through remains unverified.
