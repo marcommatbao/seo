@@ -439,3 +439,54 @@ async def get_ads_intelligence(
         "keywords": keywords_list,
         "scan_timeline": list(scan_groups.values()),
     }
+
+
+from app.models.ai_visibility import GEOSavedPromptSet
+from app.schemas.geo_prompt_sets import SavedPromptSetCreate
+
+
+def _prompt_set_workspace(workspace_id: int = Depends(require_workspace_access)):
+    if workspace_id <= 0:
+        raise HTTPException(status_code=422, detail="workspace_id must be positive")
+    return workspace_id
+
+
+def _prompt_set_view(row):
+    return {"id": row.id, "workspace_id": row.workspace_id,
+            "name": row.name, "prompts": row.prompts}
+
+
+@router.get("/prompt-sets")
+def list_prompt_sets(workspace_id: int = Depends(_prompt_set_workspace), db: Session = Depends(get_db)):
+    return [_prompt_set_view(row) for row in db.query(GEOSavedPromptSet).filter_by(
+        workspace_id=workspace_id).order_by(GEOSavedPromptSet.name, GEOSavedPromptSet.id).all()]
+
+
+@router.post("/prompt-sets", status_code=201)
+def create_prompt_set(request: SavedPromptSetCreate,
+                      workspace_id: int = Depends(_prompt_set_workspace), db: Session = Depends(get_db)):
+    from uuid import uuid4
+    row = GEOSavedPromptSet(id=str(uuid4()), workspace_id=workspace_id,
+                            name=request.name, prompts=request.prompts)
+    db.add(row)
+    try:
+        db.commit()
+        db.refresh(row)
+    except Exception:
+        db.rollback()
+        raise
+    return _prompt_set_view(row)
+
+
+@router.delete("/prompt-sets/{set_id}")
+def delete_prompt_set(set_id: str, workspace_id: int = Depends(_prompt_set_workspace), db: Session = Depends(get_db)):
+    row = db.query(GEOSavedPromptSet).filter_by(id=set_id, workspace_id=workspace_id).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Prompt set not found")
+    db.delete(row)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"deleted": set_id}

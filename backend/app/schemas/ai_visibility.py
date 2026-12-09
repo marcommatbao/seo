@@ -7,7 +7,8 @@ Pydantic schemas for AI Visibility endpoints.
 from __future__ import annotations
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+from app.schemas.geo_prompt_sets import validate_scan_prompts
 
 
 # ── Request ───────────────────────────────────────────────────────────
@@ -24,6 +25,8 @@ class AIVisibilityScanRequest(BaseModel):
     # Gemini). Set full_scan=true to ALSO query OpenAI (ChatGPT) + Perplexity
     # (~2× the API calls/cost).
     full_scan: bool = False
+
+    _validate_custom_prompts = field_validator("prompts")(validate_scan_prompts)
 
 
 # ── Response ──────────────────────────────────────────────────────────

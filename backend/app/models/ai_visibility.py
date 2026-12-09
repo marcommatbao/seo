@@ -152,3 +152,13 @@ class AIVisibilityHeatmap(Base):
     your_brand_count = Column(Integer, default=0)     # your brand mentions for this topic
 
     created_at = Column(DateTime, server_default=func.now())
+
+
+class GEOSavedPromptSet(Base):
+    """User-managed library only; never scheduled or scanned automatically."""
+    __tablename__ = "geo_saved_prompt_sets"
+
+    id = Column(String(36), primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    prompts = Column(JSON, nullable=False)

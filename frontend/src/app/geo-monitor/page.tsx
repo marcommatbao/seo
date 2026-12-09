@@ -1,5 +1,8 @@
 "use client";
 
+import { PromptSetLibrary } from "@/components/geo-prompt-sets/PromptSetLibrary";
+import { wording as promptSetWording } from "@/components/geo-prompt-sets/wording";
+import { parsePrompts, validScanPrompts } from "@/components/geo-prompt-sets/contracts";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -187,6 +190,10 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
 
   const handleScan = async () => {
     if (!scanForm.brand_name.trim()) return;
+    if (!validScanPrompts(parsePrompts(scanForm.prompts))) {
+      setScanError(promptSetWording.scanInvalid);
+      return;
+    }
     setScanning(true);
     setScanError(null);
     try {
@@ -198,7 +205,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
           brand_name: scanForm.brand_name.trim(),
           domain: scanForm.domain.trim() || null,
           industry: scanForm.industry.trim() || null,
-          prompts: scanForm.prompts.split(",").map(s => s.trim()).filter(Boolean),
+          prompts: parsePrompts(scanForm.prompts),
           competitors: scanForm.competitors.split(",").map(s => s.trim()).filter(Boolean),
           auto_generate_prompts: true,
           full_scan: fullScan,
@@ -285,7 +292,8 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
             <input value={scanForm.prompts} onChange={e => setScanForm({ ...scanForm, prompts: e.target.value })}
               placeholder="dịch vụ hosting tốt nhất, mua tên miền ở đâu..." className="w-full bg-[#111315] border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:border-purple-500/50 focus:outline-none" />
           </div>
-          <div>
+          <div className="space-y-3">
+            <PromptSetLibrary key={workspaceId} workspaceId={workspaceId} prompts={scanForm.prompts} onLoad={prompts => setScanForm(current => ({ ...current, prompts }))} />
             <label className="text-[10px] text-gray-500 uppercase mb-1 block">Đối thủ (phẩy cách)</label>
             <input value={scanForm.competitors} onChange={e => setScanForm({ ...scanForm, competitors: e.target.value })}
               placeholder="Tenten, BKNS, Hostinger" className="w-full bg-[#111315] border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:border-purple-500/50 focus:outline-none" />
@@ -785,7 +793,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                   <label key={i} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${isSelected ? "bg-purple-500/10 border-purple-500/40" : "bg-[#111315] border-gray-800 hover:border-gray-700"}`}>
                     <input type="checkbox" checked={isSelected} className="mt-0.5 w-4 h-4 rounded-sm border-gray-600 bg-[#1A1D21] checked:bg-purple-500 focus:ring-0 focus:ring-offset-0 text-purple-500"
                       onChange={(e) => {
-                        let arr = scanForm.prompts.split(",").map(s => s.trim()).filter(Boolean);
+                        let arr = parsePrompts(scanForm.prompts);
                         if (e.target.checked) { if (!arr.includes(p)) arr.push(p); }
                         else { arr = arr.filter(x => x !== p); }
                         setScanForm({ ...scanForm, prompts: arr.join(", ") });
