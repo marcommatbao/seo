@@ -1,5 +1,6 @@
 "use client";
 
+import { EvaluationReports } from "@/components/geo-evaluations/EvaluationReports";
 import { PromptSetLibrary } from "@/components/geo-prompt-sets/PromptSetLibrary";
 import { wording as promptSetWording } from "@/components/geo-prompt-sets/wording";
 import { parsePrompts, validScanPrompts } from "@/components/geo-prompt-sets/contracts";
@@ -44,10 +45,11 @@ const formatHistory = (rows: GeoHistory[]) => rows.map(item => ({
 }));
 
 
-type Tab = "visibility" | "topics" | "analysis" | "ads";
+type Tab = "evaluations" | "visibility" | "topics" | "analysis" | "ads";
 type Workspace = { id: number; name: string; site_url?: string };
 
 const tab_cfg: Record<Tab, { label: string; icon: React.ReactNode; color: string }> = {
+  evaluations: { label: "Báo cáo đánh giá", icon: <Eye size={14} />, color: "purple" },
   visibility: { label: "Visibility Overview", icon: <Eye size={14} />, color: "purple" },
   topics: { label: "Topics & Sources", icon: <Hash size={14} />, color: "cyan" },
   analysis: { label: "GEO Analysis", icon: <Brain size={14} />, color: "pink" },
@@ -116,6 +118,7 @@ export default function GEOMonitorPage() {
         })}
       </div>
 
+      {activeTab === "evaluations" && <EvaluationReports key={selectedWs} workspaceId={selectedWs} />}
       <div className={activeTab === "visibility" ? "" : "hidden"}><VisibilityTab key={selectedWs} workspaceId={selectedWs} onScanComplete={() => setScanKey(k => k + 1)} /></div>
       <div className={activeTab === "topics" ? "" : "hidden"}><TopicsTab key={`${selectedWs}:${scanKey}`} workspaceId={selectedWs} /></div>
       <div className={activeTab === "analysis" ? "" : "hidden"}><AnalysisTab key={selectedWs} workspaceId={selectedWs} /></div>

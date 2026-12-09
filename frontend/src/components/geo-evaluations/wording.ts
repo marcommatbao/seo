@@ -1,0 +1,21 @@
+// Proposed Vietnamese wording — BA review pending.
+export const wording = {
+  returnedSources: 'Nguồn trả về (không đồng nghĩa trích dẫn thương hiệu)',
+  columns: ['Nền tảng', 'Quan sát / dự kiến', 'Nhắc thương hiệu', 'Trích dẫn', 'Có AI Overview'],
+  summaryCaption: 'Số có / số đã đo; chưa xác định gồm cả quan sát thiếu.',
+  notApplicable: 'Không áp dụng', unknown: 'Chưa xác định', yes: 'Có', no: 'Không', unmeasured: 'chưa đo',
+  history: 'Lịch sử', choose: 'Chọn báo cáo', create: 'Tạo báo cáo từ dữ liệu đã có',
+  native: 'Chọn snapshot còn đủ dữ liệu', nativeEmpty: 'Chưa có snapshot. Có thể nhập response cũ bằng JSON đã chuẩn hóa.',
+  missingDate: 'Chưa có ngày', eligible: 'Còn đủ dòng quan sát', incomplete: 'Thiếu dữ liệu gốc; cần nhập JSON',
+  saveNative: 'Lưu các snapshot đã chọn', savedAt: 'Lưu lúc', sources: 'Nguồn và ngày đo',
+  missingDomain: 'Chưa có domain', missingBatchDate: 'Chưa có ngày batch', chooseOther: 'Chọn báo cáo khác',
+  sameCohort: 'Cùng nhóm đo. Số liệu của báo cáo', search: 'Tìm câu hỏi', workspace: 'Workspace', platform: 'Nền tảng', all: 'Tất cả',
+  matches: 'quan sát khớp bộ lọc', missingModel: 'Chưa có model', missingMeasurementDate: 'Chưa có ngày đo',
+  mention: 'Nhắc', citation: 'Trích dẫn', missingSnippet: 'Chưa có đoạn trích', openCitation: 'Mở nguồn trích dẫn',
+  title: 'Báo cáo đánh giá', name: 'Tên báo cáo', import: 'Nhập tệp JSON', preview: 'Kiểm tra dữ liệu', save: 'Lưu báo cáo',
+  empty: 'Chưa có báo cáo. Chọn snapshot còn đủ dữ liệu hoặc nhập JSON đã chuẩn hóa từ kết quả scan.',
+  note: 'Chỉ dùng kết quả đã có. Không chạy scan. Mỗi chỉ số có mẫu số riêng; chưa xác định không được tính là không có.',
+  error: 'Không đọc hoặc lưu được báo cáo. Kiểm tra quyền trên tất cả workspace và định dạng tệp rồi thử lại.',
+  saved: 'Đã lưu và đọc lại báo cáo.', loading: 'Đang đọc dữ liệu…', partial: 'Dữ liệu nhập từ response cũ; ngày trống nghĩa là chưa có ngày nguồn. Snippet có thể đã bị cắt trong response.',
+  compare: 'So sánh báo cáo', incomparable: 'Không thể so sánh: khác nhóm câu hỏi, workspace, nền tảng, model hoặc độ phủ đo.',
+};

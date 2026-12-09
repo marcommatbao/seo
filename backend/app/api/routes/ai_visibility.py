@@ -494,3 +494,7 @@ def delete_prompt_set(set_id: str, workspace_id: int = Depends(_prompt_set_works
         db.rollback()
         raise
     return {"deleted": set_id}
+
+# Registration through the existing router, including immutable dataset models.
+from app.geo_evaluations.routes import router as geo_evaluations_router
+router.include_router(geo_evaluations_router)
