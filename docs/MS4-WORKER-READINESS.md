@@ -1,5 +1,36 @@
 # MS4 — Worker readiness diagnostics
 
+## Worker activation — 2026-12-09
+
+Implemented/pushed revision `35282a5`; redeployed the existing Vibe Host backend
+`cmx2sunyq00281b9a47swsdct` (job `cmxfsmbg5004g0i5fj9hyz83e`: succeeded).
+No duplicate stack/service was created. Existing 0.5 CPU / 1024 MiB limits retained.
+
+Read-back `/api/v1/health/detailed`: Redis `ok`, Celery `ok`, `reason_code=ready`,
+`worker_count=1`, `run_job=true`. Runtime worker `bl3@1a3c9966cb0a` consumes
+`bl3_evidence` with its dedicated app. `periodic_enabled=false`; Beat remains
+unverified and was not started. Runtime logs include three failed preflight
+attempts before the successful worker banner; do not call startup clean on the
+basis of the final readiness alone. The readback proves the final running state,
+not the cause of the preceding transient gate failures.
+
+Independent isolated validation: **111 passed in 17.85s** (startup/preflight,
+readiness and BL3 job regression tests). Local import smoke ~73 MiB peak RSS is
+not a representative live-job peak measurement.
+
+Remaining MS4 acceptance: authorized bounded real-job terminal/capture readback,
+duplicate dispatch/cancel checks and coordinated restart recovery. No live job
+was dispatched for this checkpoint; general queues are intentionally not consumed.
+
+Operations on the same Vibe Host project:
+- Enable: `set_env START_BL3_WORKER=true`, retain `BL3_QUEUE=bl3_evidence` and
+  `BL3_PERIODIC_TICK_ENABLED=false`, then `redeploy_project` and wait for the job.
+- Disable/rollback: `set_env START_BL3_WORKER=false`, then redeploy the same project;
+  do not purge queues or switch back to the legacy queue.
+- Logs: `get_runtime_logs(projectId="cmx2sunyq00281b9a47swsdct", filter="bl3")`.
+- The worker shares the backend lifecycle; no separate always-on beta or TTL
+  exemption was introduced. Platform restart/stop allowance remains unverified.
+
 ## Live checkpoint — 2026-12-09
 
 Read-only authenticated check through the existing frontend proxy:
