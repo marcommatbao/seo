@@ -1,4 +1,5 @@
 """Existing Celery execution, isolated core injectable for offline tests."""
+from .queue_config import queue_name
 import asyncio
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -63,7 +64,7 @@ def execute(job_id, session_factory, fetch=fetch_and_analyze, authorize=authoriz
 
 
 def register_tasks(app):
-    @app.task(name='app.backlink_catalog.fetch_worker.run_job',
+    @app.task(name='app.backlink_catalog.fetch_worker.run_job', queue=queue_name(),
               soft_time_limit=40, time_limit=50, acks_late=True, reject_on_worker_lost=True)
     def run_job(job_id):
         from app.models.database import SessionLocal
@@ -76,10 +77,10 @@ def register_tasks(app):
             from app.models.database import SessionLocal
             def send(job_id):
                 app.send_task('app.backlink_catalog.fetch_worker.run_job',
-                              args=[job_id], queue='low_priority')
+                              args=[job_id], queue=queue_name())
             return service.tick(SessionLocal, send, authorized)
         schedule = dict(app.conf.beat_schedule or {})
         schedule['bl3-periodic-tick'] = dict(
             task='app.backlink_catalog.fetch_worker.periodic_tick', schedule=60.0,
-            options={'queue': 'low_priority'})
+            options={'queue': queue_name()})
         app.conf.beat_schedule = schedule

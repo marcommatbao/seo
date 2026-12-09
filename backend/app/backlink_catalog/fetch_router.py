@@ -1,4 +1,5 @@
 """Workspace guards supplied by the existing catalog router."""
+from .queue_config import queue_name
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,7 +14,7 @@ def send_job(job_id):
     from app.celery_app import celery_app
     if celery_app is None:
         raise RuntimeError('queue_unavailable')
-    celery_app.send_task('app.backlink_catalog.fetch_worker.run_job', args=[job_id], queue='low_priority')
+    celery_app.send_task('app.backlink_catalog.fetch_worker.run_job', args=[job_id], queue=queue_name())
 
 
 def create_fetch_router(get_db, access, writer, body, send=send_job):

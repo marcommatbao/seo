@@ -1,5 +1,40 @@
 # MS4 — Worker readiness diagnostics
 
+## Live checkpoint — 2026-12-09
+
+Read-only authenticated check through the existing frontend proxy:
+`GET https://seo.vibe.tinhgon.xyz/api/v1/health/detailed`.
+
+- Redis: `status=ok`.
+- Celery: `status=error`, `reason_code=no_workers`, `worker_count=0`.
+- `capabilities.run_job=false`, `capabilities.periodic_tick=false`.
+- `periodic_enabled=false`; Beat remains `not_verified`.
+- A bounded backend runtime-log lookup filtered by `worker` returned no lines;
+  this does not prove there is no worker process.
+
+**Acceptance blocked:** no worker answered the control probe. This cannot
+separate stopped/missing workers from disabled or unreachable remote control.
+Redis availability is not evidence of task delivery. Do not dispatch a test job
+and call the result verified, enable schedules, or claim MS4 complete.
+
+Next operations checklist for the existing shared Vibe Host stack only:
+
+1. Inspect actual worker process/service command, broker target identity (without
+   revealing credentials), revision and queue bindings. Confirm whether a worker
+   is absent or its control interface is unavailable.
+2. Identify the supported process/service configuration mechanism and current
+   runtime limits before changing startup. Reuse the existing stack; do not
+   create another beta or assume an API container is a worker.
+3. Restore the scoped worker consumer if needed, leaving periodic schedules off;
+   read readiness again and verify the exact BL3 task plus `low_priority` queue.
+4. Use an authorized test target for one manual job; verify terminal state and
+   persisted capture, duplicate-dispatch idempotency, cancellation and bounded
+   recovery after a coordinated restart.
+
+No worker start/restart, job dispatch, migration, provider call, schedule change
+or runtime configuration write was performed at this checkpoint.
+
+
 Main independently reran isolated tests: **24 readiness tests passed in 0.21s**
 and **57 BL3 regressions passed in 10.24s**. Scoped Python compilation and
 `git diff --check` passed. These results do not establish live broker delivery

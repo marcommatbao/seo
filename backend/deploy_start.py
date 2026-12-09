@@ -35,12 +35,20 @@ def catalog_migration_enabled():
 
 def main():
     try:
+        from deploy_worker import enabled as worker_enabled
+        start_worker = worker_enabled()
         args = command()
         catalog_enabled = catalog_migration_enabled()
         enabled = publication_migration_enabled()
         evidence_enabled = evidence_migration_enabled()
     except ValueError as error:
         raise SystemExit(str(error)) from None
+    if start_worker:
+        try:
+            from deploy_broker_preflight import run
+            run()
+        except Exception:
+            raise SystemExit('BL3 broker preflight failed; details suppressed.') from None
     if catalog_enabled:
         try:
             from deploy_migrations import startup_catalog_005007
@@ -62,6 +70,9 @@ def main():
         except Exception:
             raise SystemExit('Evidence startup migration failed; details suppressed.') from None
         print('evidence009 schema verified', flush=True)
+    if start_worker:
+        from deploy_worker import supervise
+        raise SystemExit(supervise(args))
     os.execv(sys.executable, args)
 
 

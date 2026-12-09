@@ -1,5 +1,7 @@
 """Read-only Celery remote-control diagnostics; no settings or task imports."""
 
+from app.backlink_catalog.queue_config import queue_name
+
 RUN_JOB = "app.backlink_catalog.fetch_worker.run_job"
 PERIODIC_TICK = "app.backlink_catalog.fetch_worker.periodic_tick"
 CONTROL_TIMEOUT = 2
@@ -47,7 +49,7 @@ def inspect_worker_readiness(app, *, periodic_enabled=False):
             run_workers, tick_workers = [], []
             for name in workers:
                 tasks = registered.get(name) or []
-                consumes = any(isinstance(q, dict) and q.get("name") == "low_priority"
+                consumes = any(isinstance(q, dict) and q.get("name") == queue_name()
                                for q in queues.get(name) or [])
                 if consumes and RUN_JOB in tasks:
                     run_workers.append(name)
