@@ -55,3 +55,11 @@ test('explicit refresh only; accessible native dialog and workspace panels', () 
  assert.match(css, /@container content-engine \(max-width: 900px\)/); assert.match(css, /width: min\(900px, calc\(100vw - 32px\)\)/);
  assert.doesNotMatch(source('components/QualityScoreWidget.tsx'), /fetch\(|ai_prob|plagiarism_score|humanize/i);
 });
+
+test('scoring drops base64 image bytes but retains image count and alt without mutating body', () => {
+ const body = '<h2>DNS</h2><img src="data:image/png;base64,' + 'A'.repeat(600000) + '" alt="DNS hướng dẫn"><p>Content</p>';
+ const result = scorePayload(body, 'DNS');
+ assert.ok(result.html.length < 200);
+ assert.match(result.html, /<img src="embedded-image" alt="DNS hướng dẫn">/);
+ assert.ok(body.includes('data:image/png;base64,'));
+});

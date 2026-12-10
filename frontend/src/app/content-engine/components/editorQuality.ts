@@ -11,7 +11,9 @@ export const qualityCopy = {
 };
 export type ArticleMetadata = { title?: string; meta_title?: string; meta_description?: string };
 export function scorePayload(html: string, keyword: string, articleId?: string, metadata?: ArticleMetadata, language = 'vi') {
- return { html, keyword, language: language || 'vi', site_url: null, include_topic_coverage: true,
+ // Score text/structure, never transfer base64 image bytes; retain img and alt.
+ const scoringHTML = html.replace(/\b(src|srcset)\s*=\s*(["'])(data:image\/[^"']*)\2/gi, '$1=$2embedded-image$2');
+ return { html: scoringHTML, keyword, language: language || 'vi', site_url: null, include_topic_coverage: true,
  article_id: articleId && articleId !== 'new-draft' ? articleId : null,
  title: metadata?.title ?? '', meta_title: metadata?.meta_title ?? '', meta_description: metadata?.meta_description ?? '' };
 }
