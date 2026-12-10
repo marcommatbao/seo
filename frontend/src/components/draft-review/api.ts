@@ -11,9 +11,9 @@ export const checks = {
 export type Checklist = Record<keyof typeof checks, boolean>;
 export type ReviewInput = { decision: 'needs_changes' | 'approved'; human_confirmed: true; reason: string;
   checklist: Checklist; public_sources: { url: string; last_checked: string }[] };
-export type ReviewRecord = ReviewInput & { id: number; article_id: number; content_hash: string;
+export type ReviewRecord = ReviewInput & { id: number; article_id: string; content_hash: string;
   source_version: number; actor_id: number; created_at: string };
-export type ReviewState = { item_id: number; workspace_id: number; article_id: number; current_hash: string;
+export type ReviewState = { item_id: number; workspace_id: number; article_id: string; current_hash: string;
   hash_algorithm: 'sha256-json-v1'; current_source_version: number; review_status: 'none' | 'valid' | 'stale';
   internal_only: true; grants_publish_permission: false; pilot_ready: boolean;
   latest_review: ReviewRecord | null; history: ReviewRecord[] };
@@ -30,7 +30,7 @@ export function draftReviewApi(workspace: number, item: number, signal: AbortSig
     const s = r.data;
     if (!s || s.workspace_id !== workspace || s.item_id !== item || s.internal_only !== true ||
       s.grants_publish_permission !== false || s.hash_algorithm !== 'sha256-json-v1' ||
-      !/^[a-f0-9]{64}$/.test(s.current_hash) || !Number.isInteger(s.article_id) ||
+      !/^[a-f0-9]{64}$/.test(s.current_hash) || typeof s.article_id !== 'string' || !s.article_id ||
       !['none', 'valid', 'stale'].includes(s.review_status) || !Array.isArray(s.history)) throw new Error('unconfirmed');
     return s;
   }

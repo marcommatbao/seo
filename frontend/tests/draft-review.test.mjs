@@ -17,8 +17,8 @@ const { apiFetch } = compile('../src/lib/apiFetch.ts');
 const api = compile('../src/components/draft-review/api.ts', { '../../lib/apiFetch': { apiFetch } });
 const hash = 'a'.repeat(64);
 const input = { decision: 'needs_changes', human_confirmed: true, reason: 'Kiểm tra lại', checklist: Object.fromEntries(Object.keys(api.checks).map(k => [k, false])), public_sources: [{ url: 'https://matbao.net/hosting', last_checked: '2026-12-01' }] };
-const review = { ...input, id: 1, article_id: 8, content_hash: hash, actor_id: 5, source_version: 1, created_at: '2026-12-01' };
-const result = (status = 'none') => ({ item_id: 4, workspace_id: 2, article_id: 8, current_hash: hash, hash_algorithm: 'sha256-json-v1', current_source_version: 1, review_status: status, internal_only: true, grants_publish_permission: false, pilot_ready: false, latest_review: status === 'none' ? null : { ...review, content_hash: status === 'stale' ? 'b'.repeat(64) : hash }, history: status === 'none' ? [] : [{ ...review, content_hash: status === 'stale' ? 'b'.repeat(64) : hash }] });
+const review = { ...input, id: 1, article_id: 'd7da678d-53ef-4ae6-a0e5-ec341c3c226a', content_hash: hash, actor_id: 5, source_version: 1, created_at: '2026-12-01' };
+const result = (status = 'none') => ({ item_id: 4, workspace_id: 2, article_id: 'd7da678d-53ef-4ae6-a0e5-ec341c3c226a', current_hash: hash, hash_algorithm: 'sha256-json-v1', current_source_version: 1, review_status: status, internal_only: true, grants_publish_permission: false, pilot_ready: false, latest_review: status === 'none' ? null : { ...review, content_hash: status === 'stale' ? 'b'.repeat(64) : hash }, history: status === 'none' ? [] : [{ ...review, content_hash: status === 'stale' ? 'b'.repeat(64) : hash }] });
 const respond = data => ({ ok: true, json: async () => data });
 test('GET none/valid/stale never auto POSTs', async () => {
   for (const status of ['none', 'valid', 'stale']) {
