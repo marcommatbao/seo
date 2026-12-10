@@ -212,7 +212,7 @@ def test_budget_and_parameterized_select(sdk):
         assert 'SELECT *' not in sql and 'raw_' not in sql
         assert '@start' in sql and '@sites' in sql and 'LIMIT 100' in sql
         assert cfg.maximum_bytes_billed == s.MAX_BYTES
-        assert cfg.query_parameters[0][2] == list(s.SITES)
+        assert cfg.query_parameters[0][2] == list(s.site_variants())
         assert call.kwargs['job_retry'] is None
     assert c.query.call_args_list[0].kwargs['job_config'].dry_run
     assert job.result.call_args.kwargs['max_results'] == 100
@@ -306,7 +306,7 @@ def test_routes_auth_and_no_provider_on_invalid_requests(monkeypatch):
         app.dependency_overrides[get_current_active_user] = lambda: NS(role='admin', account_id=1)
         assert api.get('/cdp/needs?start=2026-12-01&end=2026-11-01').status_code == 422
         connect.assert_not_called()
-        assert api.get('/cdp/status').json() == {'status': 'not_configured'}
+        assert api.get('/cdp/status').json() == {'status': 'not_configured', 'workspace_id': 1, 'site': 'matbao.in'}
         assert api.get('/cdp/needs?start=invalid&end=2026-11-01').status_code == 422
 
 
@@ -324,3 +324,92 @@ def test_schema_failure_prevents_query_and_row_cap(sdk):
     c.query.side_effect = [NS(total_bytes_processed=100), job]
     result = s.needs(c, date(2026, 11, 1), date(2026, 11, 2))
     assert len(result['rows']) == 100 and result['possibly_truncated']
+
+
+@pytest.mark.parametrize('workspace_id,host', [(1, 'matbao.in'), (2, 'matbao.net')])
+def test_selected_site_query_isolation(sdk, workspace_id, host):
+    c = client()
+    job = Mock()
+    job.result.return_value = []
+    c.query.side_effect = [NS(total_bytes_processed=0), job]
+    s.needs(c, date(2026, 11, 1), date(2026, 11, 30), workspace_id)
+    expected = [host, f'https://{host}', f'https://{host}/',
+                f'http://{host}', f'http://{host}/', f'sc-domain:{host}']
+    for call in c.query.call_args_list:
+        assert call.kwargs['job_config'].query_parameters[0][2] == expected
+        assert host not in call.args[0]  # parameter values only
+        assert call.kwargs['location'] == s.LOCATION
+        assert call.kwargs['timeout'] == s.TIMEOUT
+        assert call.kwargs['job_config'].maximum_bytes_billed == s.MAX_BYTES
+
+
+@pytest.mark.parametrize('workspace_id', [0, -1, 3, 'matbao.net', True])
+def test_service_invalid_workspace_no_provider(workspace_id):
+    c = client()
+    with pytest.raises(s.CDPError):
+        s.needs(c, date(2026, 11, 1), date(2026, 11, 2), workspace_id)
+    assert not c.mock_calls
+
+
+@pytest.mark.parametrize('workspace_id,host', [(1, 'matbao.in'), (2, 'matbao.net')])
+def test_exact_selected_db_root(workspace_id, host):
+    for root in s.site_variants(workspace_id)[:-1]:
+        assert s.valid_site(root, workspace_id)
+    other = 'matbao.net' if workspace_id == 1 else 'matbao.in'
+    for bad in [other, f'https://{other}/', f'sc-domain:{host}',
+                f'https://www.{host}', f'https://{host}:443',
+                f'https://{host}/path', f'https://{host}/?q=1',
+                f'https://{host}/#a', f'https://{host}@evil.org',
+                f'https://{host}.evil.org', f'\nhttps://{host}/']:
+        assert not s.valid_site(bad, workspace_id)
+
+
+def test_workspace_routes_metadata_and_denials(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.cdp import routes as r
+    from app.middleware.auth_middleware import get_current_active_user
+    app = FastAPI()
+    app.include_router(r.router)
+    db = Mock()
+    ws = NS(account_id=None, site_url='https://matbao.net/')
+    db.query.return_value.filter.return_value.first.return_value = ws
+    user = NS(role='admin', account_id=None)
+    app.dependency_overrides[r.get_db] = lambda: db
+    app.dependency_overrides[get_current_active_user] = lambda: user
+    guard = Mock()
+    monkeypatch.setattr(r, 'assert_workspace_access', guard)
+    c = client()
+    connect = Mock(return_value=c)
+    monkeypatch.setattr(s, 'connect', connect)
+    monkeypatch.setattr(s, 'discover', Mock(return_value={'status': 'ready', 'tables': {}}))
+    read = Mock(return_value={'status': 'empty', 'rows': []})
+    monkeypatch.setattr(s, 'needs', read)
+    with TestClient(app) as api:
+        paths = ['/cdp/status', '/cdp/schema', '/cdp/needs?start=2026-11-01&end=2026-11-30']
+        for path in paths:
+            sep = '&' if '?' in path else '?'
+            result = api.get(path + sep + 'workspace_id=2')
+            assert result.status_code == 200
+            assert result.json()['workspace_id'] == 2
+            assert result.json()['site'] == 'matbao.net'
+            guard.assert_called_with(2, user, db)
+        read.assert_called_once_with(c, date(2026, 11, 1), date(2026, 11, 30), 2)
+        for path in paths:
+            sep = '&' if '?' in path else '?'
+            for invalid in ['0', '-1', '3', 'bad']:
+                connect.reset_mock()
+                assert api.get(path + sep + 'workspace_id=' + invalid).status_code in (403, 422)
+                connect.assert_not_called()
+            for owner, principal, root in [(2, 1, 'matbao.net'),
+                    (1, 2, 'matbao.net'), (1, 1, 'matbao.in'),
+                    (1, 1, 'https://matbao.net.evil.org')]:
+                ws.account_id, user.account_id, ws.site_url = owner, principal, root
+                connect.reset_mock()
+                assert api.get(path + sep + 'workspace_id=2').status_code == 403
+                connect.assert_not_called()
+        ws.account_id, user.account_id, ws.site_url = 1, 1, 'matbao.net'
+        guard.side_effect = HTTPException(404)
+        connect.reset_mock()
+        assert api.get('/cdp/status?workspace_id=2').status_code == 404
+        connect.assert_not_called()

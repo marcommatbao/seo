@@ -1,12 +1,15 @@
 # Phase 1: internal BigQuery CDP evidence
 
 Fixed source: `tough-anagram-490809-k3.cdp_share_seo`, location
-`asia-southeast1`. Only account 1, workspace 1 whose DB site_url is exactly
-matbao.in (or its root HTTP/HTTPS URL) can use this admin-only integration.
+`asia-southeast1`. Only account 1 with confirmed mapping `{1: matbao.in, 2: matbao.net}` can use
+this admin-only integration. The selected workspace DB site_url must exactly match
+its mapped bare host or root HTTP/HTTPS URL. Cross-site roots are rejected.
 The authenticated principal must also belong to internal account 1; established
 legacy NULL workspace/user ownership maps to account 1, including the existing
 superadmin. Other explicit account ownership remains denied. No request accepts SQL, project, table, site or
-workspace overrides.
+arbitrary workspace overrides. Optional `workspace_id` defaults to 1 and accepts
+only 1 or 2 on all three endpoints; status/schema/needs include `workspace_id` and
+`site` metadata, including sanitized provider failure responses.
 
 ## Credential prerequisite (main/operator)
 
@@ -27,7 +30,7 @@ Required identity: `genseo-reader@tough-anagram-490809-k3.iam.gserviceaccount.co
 project_id `tough-anagram-490809-k3`, type service_account, Google OAuth token URI.
 Grant dataset Data Viewer and project Job User. No existing GSC key, unrelated JSON env
 variable, user ADC or SDK credential fallback is used. No secret is returned
-or logged. This workspace currently has no live authentication configured.
+or logged. Credential configuration and live availability are verified separately by the operator.
 Install the pinned backend dependency through normal deployment tooling;
 implementation/tests do not require installing the SDK locally.
 
@@ -35,12 +38,12 @@ implementation/tests do not require installing the SDK locally.
 
 Prefix: `/api/v1/geo/visibility/cdp`.
 
-- `GET /status`: validates local credential configuration only. `configured`
+- `GET /status?workspace_id=2`: validates local credential configuration only. `configured`
   explicitly means provider permissions have **not** been verified.
-- `GET /schema`: calls only `get_table` on the six approved names below.
+- `GET /schema?workspace_id=2`: calls only `get_table` on the six approved names below.
   Main can use this after mounting credentials to verify location/schema
   without submitting any query job or scanning table data. No list/dataset scan.
-- `GET /needs?start=2026-11-01&end=2026-11-30`: inclusive weekly DATE bounds,
+- `GET /needs?start=2026-11-01&end=2026-11-30&workspace_id=2`: inclusive weekly DATE bounds,
   maximum interval 90 days; returns internal weekly needs evidence only.
 
 Approved metadata: nhu_cau_chat_theo_tuan, van_de_khach_hay_gap,
@@ -53,8 +56,8 @@ after discovery. Issues/GSC are also not queried in this phase: their approved
 schemas have no date field for arbitrary requested period filtering.
 
 Only weekly needs SELECT is implemented, with explicit columns and parameterized
-site variants/period. Site variants are exact matbao.in root HTTP/HTTPS properties,
-bare host, and sc-domain:matbao.in; subdomains, suffix matches and caller variants
+site variants/period. Site variants are exact selected-host root HTTP/HTTPS properties,
+bare host, and sc-domain property (matbao.in for workspace 1, matbao.net for 2); subdomains, suffix matches and caller variants
 are excluded. Discovery checks table location before a SELECT.
 
 Each read first dry-runs with cache disabled; missing estimate or estimate over

@@ -4,7 +4,6 @@ import os
 import re
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlsplit
 
 PROJECT = 'tough-anagram-490809-k3'
 DATASET = 'cdp_share_seo'
@@ -29,8 +28,18 @@ SPECS = {
     TABLES[2]: {'site': STRING, 'tu_khoa': STRING, 'trang': STRING,
                 'click': NUMBER, 'hien_thi': NUMBER, 'ctr': NUMBER, 'vi_tri_tb': NUMBER},
 }
-SITES = ('matbao.in', 'https://matbao.in', 'https://matbao.in/',
-         'http://matbao.in', 'http://matbao.in/', 'sc-domain:matbao.in')
+# Only confirmed pairs; never derive hosts from caller input or DB values.
+WORKSPACE_SITES = {1: 'matbao.in', 2: 'matbao.net'}
+
+
+def site_variants(workspace_id=1):
+    if type(workspace_id) is not int or workspace_id not in WORKSPACE_SITES:
+        raise CDPError('schema_mismatch')
+    host = WORKSPACE_SITES[workspace_id]
+    return (host, f'https://{host}', f'https://{host}/',
+            f'http://{host}', f'http://{host}/', f'sc-domain:{host}')
+
+
 PII = re.compile(r'@|(?:\+?\d[\s().-]*){7,}|\b(?:user[_ -]?id|cookie|session[_ -]?id)\b', re.I)
 
 
@@ -39,15 +48,10 @@ class CDPError(Exception):
         self.status = status
 
 
-def valid_site(value):
-    if value == 'matbao.in':
-        return True
-    try:
-        u = urlsplit(value)
-        return (u.scheme in ('https', 'http') and u.netloc == 'matbao.in'
-                and u.path in ('', '/') and not u.query and not u.fragment)
-    except (TypeError, ValueError):
+def valid_site(value, workspace_id=1):
+    if type(workspace_id) is not int or workspace_id not in WORKSPACE_SITES:
         return False
+    return isinstance(value, str) and value in site_variants(workspace_id)[:-1]
 
 
 def connect():
@@ -128,7 +132,8 @@ def safe_text(value, url=False):
     return value
 
 
-def needs(client, start, end):
+def needs(client, start, end, workspace_id=1):
+    sites = site_variants(workspace_id)  # Validate before provider operations.
     if not isinstance(start, date) or not isinstance(end, date) or not 0 <= (end-start).days <= 90:
         raise CDPError('schema_mismatch')
     from google.cloud import bigquery
@@ -138,7 +143,7 @@ def needs(client, start, end):
     sql = (f'SELECT {columns} FROM `{PROJECT}.{DATASET}.{table}` '
            'WHERE website IN UNNEST(@sites) AND tuan BETWEEN @start AND @end '
            'ORDER BY tuan DESC LIMIT 100')
-    parameters = [bigquery.ArrayQueryParameter('sites', 'STRING', list(SITES)),
+    parameters = [bigquery.ArrayQueryParameter('sites', 'STRING', list(sites)),
                   bigquery.ScalarQueryParameter('start', 'DATE', start),
                   bigquery.ScalarQueryParameter('end', 'DATE', end)]
     def config(dry):
