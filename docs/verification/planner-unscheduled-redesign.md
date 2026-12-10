@@ -22,3 +22,8 @@ Phạm vi: CalendarTab, CSS Module, wording và test discovery. Giữ nguyên Fu
 ## Chưa xác minh / bàn giao
 
 Chưa chạy browser hoặc chụp ảnh 1440/768/375; chưa kiểm tra bằng mắt, zoom lớn, bàn phím thực hoặc screen reader. Main cần review ảnh với CSS thật trước publish. Chưa chạy full production build. Không bật server/backend stack, không deploy, không commit, không truy cập provider hoặc dữ liệu live.
+
+
+## Main live verification — 2026-12-10
+
+Revision c51ea16 deployed to existing frontend; job cmxha0j3p01080i5ffnpwwaw4 succeeded. Authenticated Chromium at viewport 1440/768/375, reduced motion, verified 3 cards and 3 Vietnamese Đang viết statuses, no raw writing text and no section horizontal overflow. Actual cards/screenshots inspected at 1440 and 375; desktop shows 3 columns, narrow layout stacks. Click Xem brief opens AI Brief Generator. Capture waits for loaded item buttons, not only empty section (initial async empty state is not final evidence). Private screenshots /tmp/planner-polished-{width}.png; no customer content was changed. Keyboard/screen-reader and full-page mobile layout remain outside this scoped verification.
