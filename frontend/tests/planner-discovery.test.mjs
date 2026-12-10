@@ -15,23 +15,24 @@ const words=compile('../src/app/content-planner/wording.ts');
 const Calendar=compile('../src/app/content-planner/components/CalendarTab.tsx',{
  react:{...React,useMemo:f=>f(),useRef:()=>({current:null})},
  '@fullcalendar/react':()=>null,'@fullcalendar/daygrid':{},'@fullcalendar/interaction':{},
- '../wording':words,'../ContentPlanner.module.css':{},
+ '../wording':words,'../ContentPlanner.module.css':{__esModule:true,default:new Proxy({}, {get:(_,key)=>key})},
 }).default;
 function nodes(tree, predicate) {
  if (!tree || typeof tree!=='object') return [];
  return [...(predicate(tree)?[tree]:[]),...React.Children.toArray(tree.props?.children).flatMap(x=>nodes(x,predicate))];
 }
-const items=[1,2,3].map(id=>({id:String(id),title:`Pilot ${id}`,status:'idea',plan_id:'pilot',workspace_id:2,publish_date:null,deadline:null}));
+const items=[1,2,3].map(id=>({id:String(id),title:`Pilot ${id}`,status:'writing',article_id:id,plan_id:'pilot',workspace_id:2,publish_date:null,deadline:null}));
 test('renders all three filtered unscheduled titles, status and named actions; excludes dated items',()=>{
  const calls=[];const tree=Calendar({items:[...items,{...items[0],id:'dated',title:'Scheduled',publish_date:'2026-12-12'},{...items[0],id:'deadline',title:'Deadline',deadline:'2026-12-13'}],month:'2026-12',onItemClick:(...a)=>calls.push(a),onShowList:()=>calls.push('list')});
  const html=renderToStaticMarkup(tree);
  for(const item of items) assert.ok(html.includes(item.title));
- assert.ok(!html.includes('Scheduled'));assert.ok(!html.includes('Deadline'));assert.ok(html.includes('idea'));assert.ok(html.includes('Chưa lên lịch'));
+ assert.ok(!html.includes('Scheduled'));assert.ok(!html.includes('Deadline'));assert.ok(html.includes('Đang viết'));assert.ok(!html.includes('>writing<'));assert.ok(!html.includes('>idea<'));assert.equal(nodes(tree,n=>n.type==='li').length,3);assert.match(html,/unscheduledCount">3</);assert.match(html,/unscheduledTitleButton/);assert.ok(html.includes('Chưa lên lịch'));
  const buttons=nodes(tree,n=>n.type==='button');
  buttons.find(n=>n.props['aria-label']==='Xem brief: Pilot 1').props.onClick();
  buttons.find(n=>n.props['aria-label']==='Căn cứ & đánh giá: Pilot 1').props.onClick();
- assert.equal(calls[0][1],'brief');assert.equal(calls[1][1],'evidence');
- buttons.find(n=>n.props.children==='Pilot 1').props.onClick();assert.equal(calls[2][1],undefined);
+ assert.deepEqual(calls[0],[items[0],'brief']);assert.deepEqual(calls[1],[items[0],'evidence']);
+ buttons.find(n=>n.props.children==='Pilot 1').props.onClick();assert.deepEqual(calls[2],[items[0]]);
+ buttons.find(n=>n.props.className==='unscheduledListLink').props.onClick();assert.equal(calls[3],'list');
 });
 test('empty filtered scope keeps section and list navigation discoverable',()=>{
  const html=renderToStaticMarkup(Calendar({items:[],month:'2026-12'}));
@@ -58,6 +59,7 @@ test('native selects use scoped dark menus with readable contrast',()=>{
 });
 test('modal actually renders initial brief/evidence tab; default is info',()=>{
  const Modal=compile('../src/app/content-planner/components/ContentItemModal.tsx',{
+ '@/components/draft-review/DraftReviewPanel':()=>React.createElement('p',null,'Draft review'),
  '@/components/ContentPlanner/BriefGeneratorForm':()=>React.createElement('p',null,'Stored brief'),
  '@/components/content-evidence/EvidencePanel':()=>React.createElement('p',null,'Source S1'),
  '@/components/content-evidence/wording':{wording:{title:'Căn cứ & đánh giá'}},
@@ -78,4 +80,14 @@ test('AIEditor receives manual brief document containing visible heading and sou
  }).default;
  const html=renderToStaticMarkup(React.createElement(Editor,{brief:{outline:[{heading:'Manual heading',notes:'Source S1 <script>alert(1)</script>'}]}}));
  assert.ok(html.includes('Manual heading'));assert.ok(html.includes('Source S1'));assert.ok(!html.includes('<script>'));
+});
+
+test('long titles wrap in scoped cards and responsive CSS keeps accessible controls',()=>{
+ const title='Một tiêu đề bài viết rất dài '.repeat(15);
+ const html=renderToStaticMarkup(Calendar({items:[{...items[0],title}],month:'2026-12'}));
+ assert.ok(html.includes(title));assert.match(html,/class="unscheduledTitleButton"/);
+ const css=fs.readFileSync(new URL('../src/app/content-planner/ContentPlanner.module.css',import.meta.url),'utf8');
+ for(const rule of [/min-width: 768px/,/min-width: 1200px/,/repeat\(2, minmax\(0, 1fr\)\)/,/repeat\(3, minmax\(0, 1fr\)\)/,/overflow-wrap: anywhere/,/-webkit-line-clamp: 3/,/min-height: 44px/,/button:focus-visible/,/prefers-reduced-motion: reduce/]) assert.match(css,rule);
+ const lum=h=>{const c=h.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
+ for(const foreground of ['ababab','e2e2e2','63b0bd']) assert.ok((lum(foreground)+.05)/(lum('222222')+.05)>=4.5);
 });

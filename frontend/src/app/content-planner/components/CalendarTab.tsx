@@ -4,6 +4,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { toast } from "sonner";
+import { CalendarClock, FileText, Shield, ArrowUpRight } from "lucide-react";
 import { ContentItem } from "../page";
 import { plannerWording as wording } from "../wording";
 import type { ContentItemTab } from "./ContentItemModal";
@@ -52,6 +53,7 @@ export default function CalendarTab({
  onItemClick, onShowList, onDateClick, onUpdateItem, onDeleteItem,
 }: Props) {
  const calRef = useRef<any>(null);
+ const unscheduledItems = items.filter(item => !item.publish_date && !item.deadline);
 
  const events = useMemo(() =>
  items
@@ -92,22 +94,43 @@ export default function CalendarTab({
 
  return (
  <div className={styles.calendarWrapper}>
- {events.length === 0 && <p className="text-sm text-gray-300 mb-3">{wording.calendarEmpty}</p>}
- <button type="button" className={styles.btnBulk} onClick={onShowList}>{wording.list}</button>
- <section aria-labelledby="planner-unscheduled" className="my-4 p-4 border border-gray-700 rounded-lg">
- <h2 id="planner-unscheduled" className="text-white font-semibold">{wording.unscheduled} ({items.filter(i => !i.publish_date && !i.deadline).length})</h2>
- <p className="text-sm text-gray-300 my-2">{wording.unscheduledHelp}</p>
- <ul className="space-y-3">
- {items.filter(i => !i.publish_date && !i.deadline).map(item => (
- <li key={item.id} className="flex flex-wrap items-center gap-3">
- <button type="button" className="text-left text-gray-200 underline" onClick={() => onItemClick(item)}>{item.title}</button>
- <span className="text-xs text-gray-300">{item.status}</span>
- <button type="button" className={styles.btnBulk} aria-label={`${wording.brief}: ${item.title}`} onClick={() => onItemClick(item, "brief")}>{wording.brief}</button>
- <button type="button" className={styles.btnBulk} aria-label={`${wording.evidence}: ${item.title}`} onClick={() => onItemClick(item, "evidence")}>{wording.evidence}</button>
+ <section aria-labelledby="planner-unscheduled" className={styles.unscheduledSection}>
+ <header className={styles.unscheduledHeader}>
+ <div className={styles.unscheduledIntro}>
+ <h2 id="planner-unscheduled" className={styles.unscheduledHeading}>
+ <CalendarClock size={20} aria-hidden="true" />
+ {wording.unscheduled}
+ <span className={styles.unscheduledCount}>{unscheduledItems.length}</span>
+ </h2>
+ <p className={styles.unscheduledHelp}>
+ {unscheduledItems.length === 0 ? wording.unscheduledEmpty : events.length === 0 ? wording.calendarEmpty : wording.unscheduledHelp}
+ </p>
+ </div>
+ <button type="button" className={styles.unscheduledListLink} onClick={onShowList}>
+ {wording.list}<ArrowUpRight size={16} aria-hidden="true" />
+ </button>
+ </header>
+ {unscheduledItems.length > 0 && <ul className={styles.unscheduledGrid}>
+ {unscheduledItems.map(item => (
+ <li key={item.id} className={styles.unscheduledCard}>
+ <div className={styles.unscheduledMetadata}>
+ <span>{wording.article}</span>
+ <span className={styles.unscheduledStatus}>{wording.statusLabels[item.status as keyof typeof wording.statusLabels] || wording.unknownStatus}</span>
+ </div>
+ <h3 className={styles.unscheduledTitle}>
+ <button type="button" className={styles.unscheduledTitleButton} onClick={() => onItemClick(item)}>{item.title}</button>
+ </h3>
+ <footer className={styles.unscheduledActions}>
+ <button type="button" className={styles.unscheduledBrief} aria-label={`${wording.brief}: ${item.title}`} onClick={() => onItemClick(item, "brief")}>
+ <FileText size={16} aria-hidden="true" />{wording.brief}
+ </button>
+ <button type="button" className={styles.unscheduledEvidence} aria-label={`${wording.evidence}: ${item.title}`} onClick={() => onItemClick(item, "evidence")}>
+ <Shield size={16} aria-hidden="true" />{wording.evidenceShort}
+ </button>
+ </footer>
  </li>
  ))}
- </ul>
- {!items.some(i => !i.publish_date && !i.deadline) && <p className="text-sm text-gray-300">{wording.unscheduledEmpty}</p>}
+ </ul>}
  </section>
  <FullCalendar
  ref={calRef}

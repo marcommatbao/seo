@@ -1995,3 +1995,40 @@
   color: var(--text, #e2e2e2);
   background-color: var(--surface, #1a1a1a);
 }
+
+/* Unscheduled editorial cards: scoped independently of utility generation. */
+.unscheduledSection {
+  --unscheduled-surface: var(--surface, #1a1a1a);
+  --unscheduled-raised: var(--surface-2, #222222);
+  --unscheduled-text: var(--text, #e2e2e2);
+  --unscheduled-muted: #ababab;
+  --unscheduled-border: var(--border-strong, rgba(255,255,255,.13));
+  --unscheduled-accent: var(--accent-hover, #63b0bd);
+  --unscheduled-tint: var(--accent-dim, rgba(79,152,163,.15));
+  margin-bottom: 24px;
+  color: var(--unscheduled-text);
+}
+.unscheduledHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.unscheduledIntro { min-width: 0; }
+.unscheduledHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.unscheduledHeading > svg { color: var(--unscheduled-accent); flex-shrink: 0; }
+.unscheduledCount { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 1px 7px; border: 1px solid var(--unscheduled-border); border-radius: 999px; background: var(--unscheduled-raised); font-size: 12px; line-height: 20px; }
+.unscheduledHelp { margin: 6px 0 0; color: var(--unscheduled-muted); font-size: 13px; line-height: 1.5; }
+.unscheduledGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; list-style: none; margin: 0; padding: 0; }
+.unscheduledCard { display: flex; flex-direction: column; min-width: 0; padding: 20px; background: var(--unscheduled-surface); border: 1px solid var(--unscheduled-border); border-radius: var(--radius-lg, 12px); }
+.unscheduledMetadata { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--unscheduled-muted); font-size: 12px; line-height: 1.5; }
+.unscheduledStatus { padding: 3px 9px; border: 1px solid var(--unscheduled-border); border-radius: 999px; color: var(--unscheduled-text); background: var(--unscheduled-raised); }
+.unscheduledTitle { margin: 12px 0 20px; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.unscheduledTitleButton { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.unscheduledActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--unscheduled-border); }
+.unscheduledBrief, .unscheduledEvidence, .unscheduledListLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius, 8px); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.5; text-decoration: none; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease; }
+.unscheduledBrief { color: var(--unscheduled-text); background: var(--unscheduled-tint); border-color: var(--unscheduled-accent); }
+.unscheduledEvidence, .unscheduledListLink { color: var(--unscheduled-muted); background: transparent; }
+.unscheduledListLink { flex-shrink: 0; }
+.unscheduledBrief:hover, .unscheduledEvidence:hover, .unscheduledListLink:hover { color: var(--unscheduled-text); background: var(--unscheduled-raised); border-color: var(--unscheduled-accent); }
+.unscheduledTitleButton:hover { color: var(--unscheduled-accent); }
+.unscheduledSection button:focus-visible { outline: 2px solid var(--unscheduled-accent); outline-offset: 4px; }
+@media (min-width: 768px) { .unscheduledGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .unscheduledGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .unscheduledHeader { flex-wrap: wrap; gap: 8px; } .unscheduledCard { padding: 16px; } .unscheduledListLink { padding-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .unscheduledSection button { transition: none; } }
