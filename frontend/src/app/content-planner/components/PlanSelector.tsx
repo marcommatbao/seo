@@ -14,6 +14,7 @@ export default function PlanSelector({
 }: Props) {
  return (
  <select
+ aria-label="Kế hoạch nội dung"
  className={styles.planSelector}
  value={currentPlanId ?? ""}
  onChange={e =>

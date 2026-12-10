@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import { BriefData } from './useBriefGenerator';
+import { briefDocument } from './briefDocument';
 
 interface AIEditorProps {
  brief: BriefData | null;
@@ -12,31 +13,6 @@ interface AIEditorProps {
 }
 
 export default function AIEditor({ brief, rawStreamChunk, isGenerating }: AIEditorProps) {
- // Translate the structured BriefData into an HTML string for the editor
- const buildHtmlFromBrief = (data: BriefData) => {
- let html = '';
- if (data.title_suggestions?.[0]) html += `<h1>${data.title_suggestions[0]}</h1>`;
- 
- if (data.outline && data.outline.length > 0) {
- data.outline.forEach(node => {
- const level = node.type === 'H2' ? 'h2' : (node.type === 'H3' ? 'h3' : 'p');
- html += `<${level}>${node.text || node.type}</${level}>`;
- 
- if (node.notes) {
- html += `<p><em>${node.notes}</em></p>`;
- }
- 
- if (node.children) {
- node.children.forEach((child: any) => {
- const childLevel = child.type === 'H3' ? 'h3' : 'p';
- html += `<${childLevel}>${child.text || child.type}</${childLevel}>`;
- });
- }
- });
- }
- return html;
- };
-
  const editor = useEditor({
  immediatelyRender: false,
  extensions: [
@@ -48,7 +24,7 @@ export default function AIEditor({ brief, rawStreamChunk, isGenerating }: AIEdit
  limit: null,
  }),
  ],
- content: brief ? buildHtmlFromBrief(brief) : '',
+ content: brief ? briefDocument(brief) : '',
  editorProps: {
  attributes: {
  class: 'prose prose-invert prose-sm sm:prose-base focus:outline-none min-h-[500px] w-full max-w-none text-gray-300',
@@ -59,7 +35,7 @@ export default function AIEditor({ brief, rawStreamChunk, isGenerating }: AIEdit
  // Effect to update editor content when brief is fully generated
  useEffect(() => {
  if (editor && brief && !isGenerating) {
- editor.commands.setContent(buildHtmlFromBrief(brief));
+ editor.commands.setContent(briefDocument(brief));
  }
  }, [brief, editor, isGenerating]);
 

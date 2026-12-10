@@ -14,6 +14,7 @@ import KanbanTab from "./components/KanbanTab";
 import ListView from "./components/ListView";
 import AnalyticsTab from "./components/AnalyticsTab";
 import TopicalMapTab from "./components/TopicalMapTab";
+import type { ContentItemTab } from "./components/ContentItemModal";
 import ContentItemModal from "./components/ContentItemModal";
 import PlanSelector from "./components/PlanSelector";
 import KpiBar from "./components/KpiBar";
@@ -143,6 +144,7 @@ export default function ContentPlannerPage() {
  = useState(false);
  const [error, setError]
  = useState<string | null>(null);
+ const [initialTab, setInitialTab] = useState<ContentItemTab>("info");
  const [modalOpen, setModalOpen]
  = useState(false);
  const [editingItem, setEditingItem]
@@ -287,7 +289,7 @@ export default function ContentPlannerPage() {
  } finally {
  setLoading(false);
  }
- }, [currentPlanId, wsId]);
+ }, [currentPlanId, wsId, filters, setError]);
 
  useEffect(() => { fetchPlans(); }, [fetchPlans, wsId]);
  useEffect(() => { fetchItems(); }, [fetchItems, wsId, filters]);
@@ -376,10 +378,12 @@ export default function ContentPlannerPage() {
  const openCreate = (
  defaults?: Partial<ContentItem>
  ) => {
+ setInitialTab("info");
  setEditingItem(defaults ?? null);
  setModalOpen(true);
  };
- const openEdit = (item: ContentItem) => {
+ const openEdit = (item: ContentItem, tab: ContentItemTab = "info") => {
+ setInitialTab(tab);
  setEditingItem(item);
  setModalOpen(true);
  };
@@ -416,7 +420,7 @@ export default function ContentPlannerPage() {
  }
 
  return (
- <div className="min-h-screen bg-[#111315] text-gray-300 font-sans pb-8">
+ <div className={`${styles.plannerControls} min-h-screen bg-[#111315] text-gray-300 font-sans pb-8`}>
  {/* ── OVERDUE BANNER ──────────────────────────────── */}
  {overdueItems.length > 0 && !overdueDismissed && (() => {
  const oldest = overdueItems[0];
@@ -526,21 +530,21 @@ export default function ContentPlannerPage() {
  <div className="flex flex-wrap items-center justify-between gap-3 mb-4 mt-2">
  {/* Fillters */}
  <div className="flex items-center gap-2">
- <select value={filters.page_type} onChange={e => setFilters(f => ({ ...f, page_type: e.target.value }))}
+ <select aria-label="Loại trang" value={filters.page_type} onChange={e => setFilters(f => ({ ...f, page_type: e.target.value }))}
  className="bg-[#1A1D21] border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-400 focus:outline-none focus:border-emerald-500/50 transition-all">
  <option value="">Tất cả loại</option>
  <option value="blog">Blog</option><option value="service">Service</option>
  <option value="product">Product</option><option value="landing">Landing</option>
  <option value="case_study">Case Study</option><option value="news">News</option>
  </select>
- <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+ <select aria-label="Trạng thái" value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
  className="bg-[#1A1D21] border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-400 focus:outline-none focus:border-emerald-500/50 transition-all">
  <option value="">Tất cả status</option>
  {Object.entries(STATUS_CFG).filter(([k]) => k !== "cancelled").map(([k, v]) => (
  <option key={k} value={k}>{v.label}</option>
  ))}
  </select>
- <select value={filters.priority} onChange={e => setFilters(f => ({ ...f, priority: e.target.value }))}
+ <select aria-label="Độ ưu tiên" value={filters.priority} onChange={e => setFilters(f => ({ ...f, priority: e.target.value }))}
  className="bg-[#1A1D21] border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-400 focus:outline-none focus:border-emerald-500/50 transition-all">
  <option value="">Tất cả ưu tiên</option>
  <option value="low">Low</option><option value="medium">Medium</option>
@@ -651,6 +655,7 @@ export default function ContentPlannerPage() {
  items={items}
  month={currentMonth}
  onMonthChange={setCurrentMonth}
+ onShowList={() => setActiveTab("list")}
  onItemClick={openEdit}
  onDateClick={date =>
  openCreate({ publish_date: date })
@@ -702,6 +707,7 @@ export default function ContentPlannerPage() {
  {/* Modal */}
  {modalOpen && (
  <ContentItemModal
+ initialTab={initialTab}
  item={editingItem}
  workspaceId={wsId}
  planId={currentPlanId ?? undefined}

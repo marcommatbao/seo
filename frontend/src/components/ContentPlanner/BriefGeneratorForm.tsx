@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useBriefGenerator, BriefData } from './useBriefGenerator';
 import AIEditor from './AIEditor';
+import styles from '@/app/content-planner/ContentPlanner.module.css';
 
 export default function BriefGeneratorForm({ workspaceId, itemId, initialKeyword = '' }: { workspaceId: number, itemId: number, initialKeyword?: string }) {
  const { generateBrief, isGenerating, progress, step, brief, error, rawChunk } = useBriefGenerator(workspaceId, itemId);
@@ -67,7 +68,7 @@ export default function BriefGeneratorForm({ workspaceId, itemId, initialKeyword
  const displayBrief = brief || existingBrief;
 
  return (
- <div className="bg-[#111315] rounded-lg p-6 border border-gray-800">
+ <div className={`${styles.plannerControls} bg-[#111315] rounded-lg p-6 border border-gray-800`}>
  <h2 className="text-xl font-bold text-white mb-6">AI Brief Generator</h2>
  
  <form onSubmit={handleSubmit} className="space-y-4 mb-8">

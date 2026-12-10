@@ -10,7 +10,10 @@ import styles from "../ContentPlanner.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
+export type ContentItemTab = "info" | "seo" | "brief" | "evidence" | "team" | "notes";
+
 interface Props {
+ initialTab?: ContentItemTab;
  item: Partial<ContentItem> | null;
  workspaceId: string;
  planId?: string;
@@ -35,10 +38,10 @@ const NEXT_STATUS: Record<string,string> = {
 };
 
 export default function ContentItemModal({
- item, workspaceId, planId, plans, onClose, onSaved,
+ item, workspaceId, planId, plans, onClose, onSaved, initialTab = "info",
 }: Props) {
  const isEdit = !!(item && item.id);
- const [tab, setTab] = useState<"info"|"seo"|"brief"|"evidence"|"team"|"notes">("info");
+ const [tab, setTab] = useState<ContentItemTab>(initialTab);
  const [form, setForm] = useState({
  title: item?.title || "",
  content_type: item?.content_type || "blog_post",
@@ -158,7 +161,7 @@ export default function ContentItemModal({
 
  return (
  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
- <div className="bg-[#1A1D21] border border-gray-800 rounded-2xl max-w-[720px] w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+ <div className={`${styles.plannerControls} bg-[#1A1D21] border border-gray-800 rounded-2xl max-w-[720px] w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden`} onClick={e => e.stopPropagation()}>
 
  {/* Header */}
  <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-800 shrink-0">
