@@ -68,3 +68,10 @@ python3 -m pytest -q \
 Initial test attempts exposed missing test JWT environment and a missing required fixture `site_url`; both were corrected before the successful runs. These were fixture setup errors, not reproductions of the user incident.
 
 Final result: **65 passed**, 12 existing schema/deprecation warnings, in 24.23 seconds. `python3 -m py_compile` for all changed backend modules and the new HTTP test passed. `git diff --check -- backend docs/CONTENT-WORKFLOW-VERIFICATION.md` passed.
+
+
+## Main actual live failure and repair
+
+Main reproduced HTTP500 detail no such group on actual image-bearing draft. Root cause in content_scoring image alt calculation: slicing re.Match via match[1:] raises IndexError no such group. Replaced with explicit group(1) extraction; added HTTPimagealt positive/missingalt regression. Afterbackendf6c1061, firstactualbody request422 due base64imageHTML>500000. Frontendae43f4f strips embeddedimagebytes only from scoringcopy, retains img/alt and savedbodyunchanged. Actual score returnedHTTP200~6seconds/provenancepartial5pages. Afterfrontenddeploy cmxhg0eqs02o10i5fchz3kj97 succeeded, authenticatedbrowser clickedactual Cậpnhậtbenchmark and displayed953averagewords/5pages withpartialwarning; no500/422. This is a measured returned subset, not allTop10 or rankingguarantee.
+
+Mainverification46backendregressions passed,6ChromiumUItests passed,fulltscpassed. Threecolumnslive1920/1440/1366/375 fitviewport withqualityvisible; actualuserdraftbodySHA256unchanged,statusdraft. No draftoverwrite,publication,humanapproval or paidimage/bodygeneration inthisrepair. Existingopen/save linksverifiedearlier; full imageproviderquality/CMSworkflow remainsnotclaimed.
