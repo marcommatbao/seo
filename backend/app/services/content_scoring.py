@@ -47,104 +47,38 @@ def _count_words(text: str) -> int:
 
 
 async def _fetch_serp_benchmark(keyword: str, lang: str = "vi", country: str = "vn") -> dict:
-    """
-    Fetch top SERP results via the shared DataForSEO → SerpAPI → Serper.dev
-    fallback chain (app/services/web_scraper.py::get_serp_data), then scrape
-    the real competitor pages to compute REAL word counts — instead of the
-    old snippet-length guess (`len(snippet.split()) * 12`).
-    """
+    from datetime import datetime, timezone
     from app.services.web_scraper import get_serp_data, scrape_url
-
-    location_code = 2704 if country == "vn" else 2840 if country == "us" else 2704
-
-    serp_data = await get_serp_data(keyword, location_code=location_code, language_code=lang)
-
-    if serp_data.get("_no_provider"):
-        logger.warning("No SERP provider configured — using default benchmarks for '%s'", keyword)
-        return {"avg_word_count": 1500, "results": [], "features": []}
-
-    organic_results = serp_data.get("organic_results", []) or []
-    if not organic_results:
-        logger.warning("SERP fetch returned no organic results for '%s'", keyword)
-        return {
-            "avg_word_count": 1500, "results": [], "features": [],
-            "ai_overview_detected": serp_data.get("has_ai_overview", False),
-            "ai_overview_status": "AI Overview Detected" if serp_data.get("has_ai_overview") else "Not Detected",
-            "competitor_benchmark": [],
-        }
-
+    result = {"avg_word_count": None, "results": [], "features": [], "competitor_benchmark": [],
+              "provenance": {"status": "unavailable", "source": "serp_provider_chain+page_scrape", "successpages": 0,
+                             "fetched_at": datetime.now(timezone.utc).isoformat()}}
     try:
-        # Scrape top 5-10 competitor pages for real word counts (bounded cost/latency,
-        # matches aio_intelligence_service.py's own competitor scrape cap).
-        to_scrape = organic_results[:10]
-        scrape_tasks = [scrape_url(item["url"], max_content_chars=None) for item in to_scrape if item.get("url")]
-        scraped_pages = await asyncio.gather(*scrape_tasks, return_exceptions=True)
-
-        results = []
-        word_counts = []
-        for i, (item, scraped) in enumerate(zip(to_scrape, scraped_pages)):
-            title = item.get("title", "")
-            snippet = item.get("description", "")
-            real_wc = 0
-            if not isinstance(scraped, Exception) and scraped.get("scrape_status") == "done":
-                real_wc = scraped.get("word_count", 0)
-
-            # Fallback to the old snippet-length heuristic only if the real scrape failed
-            wc = real_wc if real_wc > 0 else max(500, len(snippet.split()) * 12)
-            word_counts.append(wc)
-
-            headings_count = (
-                len(scraped.get("headings", []))
-                if not isinstance(scraped, Exception)
-                else 0
-            )
-
-            results.append({
-                "position": item.get("position", i + 1),
-                "title": title,
-                "url": item.get("url", ""),
-                "domain": item.get("domain", "") or _extract_domain(item.get("url", "")),
-                "snippet": snippet,
-                "estimated_word_count": wc,
-                "headings_count": headings_count,
-            })
-
-        features = list(serp_data.get("serp_features") or [])
-        ai_overview_detected = bool(serp_data.get("has_ai_overview"))
-        ai_overview_status = "AI Overview Detected" if ai_overview_detected else "Not Detected"
-        if ai_overview_detected and "ai_overview" not in features:
-            features.append("ai_overview")
-
-        avg_wc = round(sum(word_counts) / len(word_counts)) if word_counts else 1500
-
-        competitor_benchmark = []
-        for r in results[:5]:
-            competitor_benchmark.append({
-                "domain": r["domain"],
-                "url": r["url"],
-                "title": r["title"][:50] + "..." if len(r["title"]) > 50 else r["title"],
-                "content_type": "article",  # heuristic fallback (không xác định được loại trang từ scrape)
-                "word_count": r["estimated_word_count"],
-                "headings_est": r["headings_count"] or max(3, r["estimated_word_count"] // 250),
-                "sitelinks_count": len(r.get("sitelinks", [])),
-            })
-
-        return {
-            "avg_word_count": avg_wc,
-            "results": results[:10],
-            "features": features,
-            "top_titles": [r["title"] for r in results[:5]],
-            "ai_overview_detected": ai_overview_detected,
-            "ai_overview_status": ai_overview_status,
-            "competitor_benchmark": competitor_benchmark,
-        }
-    except Exception as e:
-        logger.error("SERP benchmark fetch error: %s", e)
-        return {
-            "avg_word_count": 1500, "results": [], "features": [],
-            "ai_overview_detected": False, "ai_overview_status": "Error",
-            "competitor_benchmark": []
-        }
+        data = await get_serp_data(keyword, location_code=2704 if country == "vn" else 2840, language_code=lang)
+        items = [r for r in (data.get("organic_results") or [])[:10] if r.get("url")]
+        pages = await asyncio.gather(*(scrape_url(r["url"], max_content_chars=None) for r in items), return_exceptions=True)
+        if "has_ai_overview" in data:
+            result["ai_overview_detected"] = bool(data["has_ai_overview"])
+            result["ai_overview_status"] = "Detected" if data["has_ai_overview"] else "Not Detected"
+        counts = []
+        for i, (item, page) in enumerate(zip(items, pages)):
+            observed = isinstance(page, dict) and page.get("scrape_status") == "done" and isinstance(page.get("word_count"), (int, float)) and page["word_count"] >= 0
+            wc = page["word_count"] if observed else None
+            if observed:
+                counts.append(wc)
+            row = {"position": item.get("position", i + 1), "title": item.get("title", ""),
+                   "url": item["url"], "domain": item.get("domain") or _extract_domain(item["url"]),
+                   "snippet": item.get("description", ""), "word_count": wc, "estimated_word_count": None,
+                   "headings_count": len(page["headings"]) if observed and isinstance(page.get("headings"), list) else None,
+                   "measurement_status": "observed" if observed else "unavailable"}
+            result["results"].append(row)
+            result["competitor_benchmark"].append({**row, "content_type": None, "headings_est": None})
+        result["avg_word_count"] = round(sum(counts) / len(counts)) if counts else None
+        result["features"] = data.get("serp_features") or []
+        result["provenance"].update(status=("observed" if len(counts) == len(items) else "partial") if counts else "unavailable", successpages=len(counts))
+        result["top_titles"] = [r["title"] for r in result["results"][:5]]
+    except Exception:
+        logger.warning("SERP benchmark unavailable")
+    return result
 
 
 def _extract_domain(url: str) -> str:
@@ -222,8 +156,10 @@ async def _compute_topic_coverage(
         if isinstance(res, list):
             all_topics.extend(res)
 
+    topic_source = "scraped_pages"
     # Fallback: extract topics from snippets if page fetch failed
     if len(all_topics) < 5:
+        topic_source = "scraped_pages+serp_snippets" if all_topics else "serp_snippets"
         for r in serp_results[:5]:
             snippet = r.get("snippet", "")
             if snippet:
@@ -273,6 +209,7 @@ async def _compute_topic_coverage(
         score = 2
 
     return {
+        "source": topic_source,
         "score": score,
         "covered": [t[:80] for t in covered[:10]],
         "missing": [t[:80] for t in missing[:10]],
@@ -336,6 +273,8 @@ async def score_content(
     lsi_keywords: Optional[list] = None,
     include_topic_coverage: bool = True,
     meta_description: Optional[str] = None,
+    title: Optional[str] = None,
+    meta_title: Optional[str] = None,
 ) -> dict:
     """
     Score article HTML against real SERP data.
@@ -362,7 +301,7 @@ async def score_content(
 
     # Fetch SERP benchmark (real data)
     serp = await _fetch_serp_benchmark(keyword, language)
-    avg_serp_wc = serp.get("avg_word_count", 1500)
+    avg_serp_wc = serp.get("avg_word_count")
     serp_results = serp.get("results", [])
 
     breakdown = []
@@ -376,11 +315,12 @@ async def score_content(
     # In title/H1
     h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
     h1_text = _strip_html(h1_match.group(1)).lower() if h1_match else ""
-    if kw_lower in h1_text:
+    effective_title = meta_title or (title if title is not None else h1_text)
+    if kw_lower and kw_lower in effective_title.lower():
         kw_score += 5
-        kw_details.append("✓ H1")
+        kw_details.append("✓ Title")
     else:
-        suggestions.append(f"Thêm từ khoá \"{keyword}\" vào thẻ H1")
+        suggestions.append(f"Thêm từ khoá \"{keyword}\" vào tiêu đề bài viết")
 
     # In H2s
     h2_matches = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.IGNORECASE | re.DOTALL)
@@ -414,10 +354,11 @@ async def score_content(
 
     # In meta description (if available in HTML)
     meta_match = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', html, re.IGNORECASE)
-    if meta_match and kw_lower in meta_match.group(1).lower():
+    keyword_meta = meta_description if meta_description is not None else meta_match.group(1) if meta_match else None
+    if keyword_meta is not None and kw_lower and kw_lower in keyword_meta.lower():
         kw_score += 2
         kw_details.append("✓ Meta desc")
-    elif not meta_match:
+    elif keyword_meta is None:
         kw_score += 1  # Don't penalize if no meta in body HTML
 
     breakdown.append({
@@ -431,8 +372,10 @@ async def score_content(
 
     # ── 2. Content Length vs SERP (15 points) ──
     length_score = 0
-    ratio = word_count / max(1, avg_serp_wc)
-    if ratio >= 1.0:
+    ratio = word_count / avg_serp_wc if avg_serp_wc is not None and avg_serp_wc > 0 else None
+    if ratio is None:
+        length_score = 0
+    elif ratio >= 1.0:
         length_score = 15
     elif ratio >= 0.8:
         length_score = 12
@@ -443,16 +386,16 @@ async def score_content(
     else:
         length_score = 1
 
-    if ratio < 0.8:
+    if ratio is not None and ratio < 0.8:
         gap = avg_serp_wc - word_count
         suggestions.append(f"Bài viết ngắn hơn top 10 SERP ~{gap:,} từ (avg SERP: {avg_serp_wc:,}). Nên bổ sung nội dung")
 
     breakdown.append({
         "metric": "Content Length vs SERP",
-        "score": length_score,
+        "score": length_score if ratio is not None else None,
         "max": 15,
-        "details": f"{word_count:,} từ / avg SERP: {avg_serp_wc:,} từ ({ratio:.0%})",
-        "status": "good" if length_score >= 12 else "warning" if length_score >= 8 else "error",
+        "details": f"{word_count:,} từ / avg SERP: {avg_serp_wc:,} từ ({ratio:.0%})" if ratio is not None else "Benchmark unavailable or zero denominator",
+        "status": "unavailable" if ratio is None else "good" if length_score >= 12 else "warning" if length_score >= 8 else "error",
     })
     total += length_score
 
@@ -465,7 +408,7 @@ async def score_content(
     if h1_count == 1:
         heading_score += 5
     elif h1_count == 0:
-        suggestions.append("Thiếu thẻ H1 — Thêm tiêu đề chính cho bài viết")
+        suggestions.append("Body không có H1; cần kiểm tra template CMS có render tiêu đề trước khi thay đổi nội dung")
     else:
         heading_score += 2
         suggestions.append(f"Có {h1_count} thẻ H1. Chỉ nên có đúng 1 thẻ H1")
@@ -610,7 +553,7 @@ async def score_content(
     meta_score = 0
 
     # Title tag or H1 length
-    title_text = h1_text or ""
+    title_text = effective_title or ""
     title_len = len(title_text)
     if 30 <= title_len <= 65:
         meta_score += 4
@@ -621,7 +564,7 @@ async def score_content(
         elif title_len > 65:
             suggestions.append(f"Tiêu đề quá dài ({title_len} ký tự). Google sẽ cắt ngắn")
     else:
-        suggestions.append("Thiếu tiêu đề (H1). Thêm tiêu đề hấp dẫn chứa từ khoá")
+        suggestions.append("Chưa có tiêu đề; kiểm tra metadata và template CMS")
 
     # Meta description (6 points) — REAL check against the article's actual
     # meta description, passed in by the caller. This used to be a flat
@@ -742,6 +685,7 @@ async def score_content(
         except Exception as e:
             logger.warning("NLP bonus scoring error: %s", e)
 
+    local_total = min(100, total - length_score - topic_coverage.get("score", 0) - lsi_coverage.get("score", 0))
     # ── Grade ──
     total = min(100, total)
     if total >= 90:
@@ -755,18 +699,34 @@ async def score_content(
     else:
         grade = "F"
 
+    for metric, data, available in (
+        ("Topic Coverage", topic_coverage, include_topic_coverage and bool(topic_coverage.get("covered") or topic_coverage.get("missing"))),
+        ("LSI / Semantic Keywords", lsi_coverage, bool(lsi_coverage.get("present") or lsi_coverage.get("missing_suggestions"))),
+    ):
+        data["status"] = "observed" if available else "unavailable"
+        data.setdefault("source", "serp_titles+snippets" if metric.startswith("LSI") else None)
+        if not available:
+            data["score"] = data["score_pct"] = None
+            for row in breakdown:
+                if row["metric"] == metric:
+                    row.update(score=None, status="unavailable", details="No comparison data")
     return {
-        "total_score": total,
-        "grade": grade,
+        "total_score": total if ratio is not None else None,
+        "score_kind": "serp_informed_heuristic" if ratio is not None else "local_heuristic_only",
+        "local_heuristic_score": local_total,
+        "local_heuristic_max": 85,
+        "body_h1": {"count": h1_count, "template_status": "unknown"},
+        "grade": grade if ratio is not None else None,
         "breakdown": breakdown,
         "suggestions": suggestions[:12],  # Top 12 suggestions (more with new metrics)
         "serp_benchmark": {
             "avg_word_count": avg_serp_wc,
+            "provenance": serp.get("provenance"),
             "your_word_count": word_count,
             "serp_features": serp.get("features", []),
             "top_results": serp.get("results", [])[:5],
-            "ai_overview_detected": serp.get("ai_overview_detected", False),
-            "ai_overview_status": serp.get("ai_overview_status", "Not Detected"),
+            "ai_overview_detected": serp.get("ai_overview_detected"),
+            "ai_overview_status": serp.get("ai_overview_status", "Unavailable"),
             "competitor_benchmark": serp.get("competitor_benchmark", []),
         },
         "topic_coverage": topic_coverage,

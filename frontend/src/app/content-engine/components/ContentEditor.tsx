@@ -27,9 +27,12 @@ const API = process.env.NEXT_PUBLIC_API_URL
  ?? "";
 
 // ── Types ──────────────────────────────
+import type { ArticleMetadata } from "./editorQuality";
+
 interface Props {
  articleId: string;
  workspaceId: string;
+ articleMetadata?: ArticleMetadata;
  initialContent?: any; // TipTap JSON or HTML string
  primaryKeyword?: string;
  secondaryKeywords?: string[];
@@ -111,7 +114,7 @@ function mdToHtml(md: string): string {
 
 
 export default function ContentEditor({
- articleId, workspaceId,
+ articleId, workspaceId, articleMetadata,
  initialContent, primaryKeyword = "",
  secondaryKeywords = [],
  targetWordCount = 1500,
@@ -1677,6 +1680,7 @@ export default function ContentEditor({
  wordCount={wordCount}
  articleId={articleId}
  workspaceId={workspaceId}
+ articleMetadata={articleMetadata}
  briefData={briefData}
  />
  )}

@@ -82,6 +82,8 @@ class ArticleRetryResponse(pydantic.BaseModel):
 class ArticlePreviewResponse(pydantic.BaseModel):
     article_id: str
     title: str
+    meta_title: str = ""
+    meta_description: str = ""
     html_content: str
     word_count: int
     eeat_score: float
@@ -1916,6 +1918,8 @@ async def get_preview(
         return ArticlePreviewResponse(
             article_id=str(article_id),
             title=article.title or "Chưa có tiêu đề",
+            meta_title=article.meta_title or "",
+            meta_description=article.meta_description or "",
             html_content=html_content,
             word_count=article.word_count or 0,
             eeat_score=article.eeat_score or 0,

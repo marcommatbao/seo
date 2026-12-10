@@ -5,6 +5,7 @@ import React, {
 import { Editor } from "@tiptap/react";
 import styles from "../ContentEngine.module.css";
 import QualityScoreWidget from "./QualityScoreWidget";
+import { qualityCopy, verifiedBenchmark, scorePayload, type ArticleMetadata } from "./editorQuality";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -17,53 +18,56 @@ interface Props {
  articleId?: string;
  workspaceId?: string;
  initialNLPScore?: SerpScoreResult | null;
+ articleMetadata?: ArticleMetadata;
 }
 
 // ── SERP Score Types ──
 interface SerpScoreBreakdown {
  metric: string;
- score: number;
+ score: number | null;
  max: number;
  details: string;
- status: "good" | "warning" | "error";
+ status: "good" | "warning" | "error" | "unavailable";
 }
 
 interface TopicCoverage {
- score: number;
+ score: number | null;
  covered: string[];
  missing: string[];
- score_pct: number;
+ score_pct: number | null;
  max: number;
 }
 
 interface LSICoverage {
- score: number;
+ score: number | null;
  present: string[];
  missing_suggestions: string[];
- score_pct: number;
+ score_pct: number | null;
  max: number;
 }
 
 interface SerpScoreResult {
  success: boolean;
- total_score: number;
- grade: string;
+ total_score: number | null;
+ grade: string | null;
  breakdown: SerpScoreBreakdown[];
  suggestions: string[];
  serp_benchmark: {
- avg_word_count: number;
+ avg_word_count: number | null;
+ provenance?: { status?: string; source?: string; successpages?: number; fetched_at?: string };
  your_word_count: number;
  serp_features: string[];
- top_results: any[];
+ top_results: unknown[];
  ai_overview_detected?: boolean;
  ai_overview_status?: string;
  competitor_benchmark?: {
  domain: string;
  url: string;
  title: string;
- content_type: string;
- word_count: number;
- headings_est: number;
+ content_type: string | null;
+ word_count: number | null;
+ measurement_status?: string;
+ headings_est: number | null;
  sitelinks_count: number;
  }[];
  };
@@ -215,130 +219,63 @@ export default function SEOSidebar({
  targetWordCount, wordCount,
  articleId, workspaceId,
  briefData,
- initialNLPScore,
+ initialNLPScore, articleMetadata,
 }: Props & { briefData?: any }) {
  const [activeSection, setActiveSection] =
  useState<"seo" | "readability" | "structure" | "serp" | "links" | "copilot" | "schema">(
- "serp"
+ "seo"
  );
 
  // ── SERP Score State ──
  const [serpScore, setSerpScore] = useState<SerpScoreResult | null>(initialNLPScore ?? null);
  const [serpLoading, setSerpLoading] = useState(false);
- const [serpHistory, setSerpHistory] = useState<any[]>([]);
-
- // Fetch SERP history
+ const [sidebarExpanded, setSidebarExpanded] = useState(true);
  useEffect(() => {
- if (articleId) {
- fetch(`${API}/api/v1/content/serp-history/${articleId}`)
- .then(res => res.json())
- .then(data => {
- if (data.success && data.history) {
- setSerpHistory(data.history);
- }
- })
- .catch(console.error);
- }
- }, [articleId]);
+   const media = window.matchMedia("(max-width: 1199px)");
+   const sync = () => setSidebarExpanded(!media.matches);
+   sync(); media.addEventListener("change", sync);
+   return () => media.removeEventListener("change", sync);
+ }, []);
 
- // Sync initialNLPScore when parent passes it after generation
- React.useEffect(() => {
- if (initialNLPScore) setSerpScore(initialNLPScore);
- }, [initialNLPScore]);
- const serpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+ const requestRef = useRef<AbortController | null>(null);
+ const [serpError, setSerpError] = useState<string | null>(null);
+ useEffect(() => {
+   requestRef.current?.abort();
+   setSerpScore(initialNLPScore ?? null);
+   setSerpError(null); setSerpLoading(false);
+   return () => { requestRef.current?.abort(); };
+ }, [articleId, workspaceId, initialNLPScore]);
 
- // Debounced SERP Score fetch
+ // Provider requests only follow an explicit refresh. Hydration uses cached data.
  const fetchSerpScore = useCallback(async () => {
- if (!primaryKeyword || !editor) return;
- const html = editor.getHTML();
- if (!html || html.length < 50) return;
-
- setSerpLoading(true);
- try {
- const res = await fetch(`${API}/api/v1/content/score`, {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({
- html,
- keyword: primaryKeyword,
- language: "vi",
- site_url: null,
- include_topic_coverage: true,
- article_id: articleId || null,
- }),
- });
- if (res.ok) {
- const data = await res.json();
- setSerpScore(data);
- // Refresh history if article is saved
- if (articleId) {
- fetch(`${API}/api/v1/content/serp-history/${articleId}`)
- .then(r => r.json())
- .then(d => {
- if (d.success && d.history) setSerpHistory(d.history);
- });
- }
- }
- } catch (e) {
- console.error("SERP score error:", e);
- } finally {
- setSerpLoading(false);
- }
- }, [primaryKeyword, editor]);
-
- // Offline NLP Dictionary (flattened from API)
- const nlpDictionary = useMemo(() => {
- if (!serpScore?.lsi_coverage && !serpScore?.topic_coverage) return null;
- return {
- allLsi: Array.from(new Set([
- ...(serpScore?.lsi_coverage?.present || []),
- ...(serpScore?.lsi_coverage?.missing_suggestions || [])
- ])),
- allTopics: Array.from(new Set([
- ...(serpScore?.topic_coverage?.covered || []),
- ...(serpScore?.topic_coverage?.missing || [])
- ]))
- };
- }, [serpScore]);
-
+   if (!primaryKeyword || !editor || !workspaceId) {
+     setSerpError("Cần workspace và từ khoá để cập nhật benchmark."); return;
+   }
+   const html = editor.getHTML();
+   if (!editor.getText().trim()) { setSerpError("Chưa có nội dung để kiểm tra."); return; }
+   requestRef.current?.abort();
+   const controller = new AbortController(); requestRef.current = controller;
+   setSerpLoading(true); setSerpError(null);
+   try {
+     const res = await fetch(`${API}/api/v1/content/score?workspace_id=${encodeURIComponent(workspaceId)}`, {
+       method: "POST", signal: controller.signal,
+       headers: { "Content-Type": "application/json" },
+       body: JSON.stringify(scorePayload(html, primaryKeyword, articleId, articleMetadata)),
+     });
+     if (!res.ok) throw new Error(`Không cập nhật được benchmark (HTTP ${res.status}).`);
+     const data = await res.json();
+     if (data.success !== true) throw new Error("Chưa nhận được kết quả benchmark hợp lệ.");
+     if (!controller.signal.aborted) setSerpScore(data);
+   } catch (error) {
+     if (!controller.signal.aborted) setSerpError(error instanceof Error ? error.message : "Không cập nhật được benchmark.");
+   } finally { if (!controller.signal.aborted) setSerpLoading(false); }
+ }, [primaryKeyword, editor, articleId, workspaceId, articleMetadata]);
 
  // Extract text + HTML from editor
  const { plainText, htmlContent } = useMemo(() => ({
  plainText: editor.getText(),
  htmlContent: editor.getHTML(),
  }), [editor.state.doc]); // recompute on doc change
-
- // Offline NLP real-time scoring
- const nlpData = useMemo(() => {
- if (!nlpDictionary) return null;
- const textLower = plainText.toLowerCase();
-
- // 1. Match LSI
- const lsiPresent = nlpDictionary.allLsi.filter(kw => textLower.includes(kw.toLowerCase()));
- const lsiMissing = nlpDictionary.allLsi.filter(kw => !lsiPresent.includes(kw));
-
- // 2. Match Topics (word boundary or straight include)
- const topicsPresent = nlpDictionary.allTopics.filter(kw => {
- const words = kw.toLowerCase().split(/\s+/);
- return textLower.includes(kw.toLowerCase()) || words.every(w => textLower.includes(w));
- });
- const topicsMissing = nlpDictionary.allTopics.filter(kw => !topicsPresent.includes(kw));
-
- // Scores
- const lsiScorePct = nlpDictionary.allLsi.length ? (lsiPresent.length / nlpDictionary.allLsi.length) * 100 : 0;
- const lsiScore = Math.round((lsiScorePct / 100) * 10);
-
- const topicScorePct = nlpDictionary.allTopics.length ? (topicsPresent.length / nlpDictionary.allTopics.length) * 100 : 0;
- let topicScore = 2;
- if (topicScorePct >= 70) topicScore = 15;
- else if (topicScorePct >= 50) topicScore = 10;
- else if (topicScorePct >= 30) topicScore = 6;
-
- return {
- lsi: { present: lsiPresent, missing: lsiMissing, score_pct: lsiScorePct, score: lsiScore, max: 10 },
- topic: { covered: topicsPresent, missing: topicsMissing, score_pct: topicScorePct, score: topicScore, max: 15 }
- };
- }, [plainText, nlpDictionary]);
 
  // SEO analyses
  const kwData = useMemo(
@@ -373,7 +310,7 @@ export default function SEOSidebar({
  else if (kwData.count > 0) score += 10;
 
  // Headings (max 25)
- if (headings.hasH1) score += 10;
+ if (headings.hasH1 || articleMetadata?.title || articleMetadata?.meta_title) score += 10;
  if (headings.hasH2) score += 10;
  if (headings.h3Count > 0) score += 5;
 
@@ -385,13 +322,9 @@ export default function SEOSidebar({
  return Math.min(100, score);
  }, [
  wordCount, targetWordCount,
- kwData, headings, readability,
+ kwData, headings, readability, articleMetadata,
  ]);
 
- const scoreColor =
- seoScore >= 75 ? "#10b981"
- : seoScore >= 50 ? "#facc15"
- : "#e05c6e";
 
  // Checklist items
  const checks = useMemo(() => {
@@ -402,7 +335,7 @@ export default function SEOSidebar({
  const hasKwInStart = kwPhrase && first100Words.includes(kwPhrase);
  
  // Check keyword in headings
- const hasKwInHeadings = kwPhrase && headings.h1Text.toLowerCase().includes(kwPhrase);
+ const hasKwInHeadings = kwPhrase && (articleMetadata?.meta_title || articleMetadata?.title || headings.h1Text).toLowerCase().includes(kwPhrase);
 
  // Analyze Images
  const imgMatches = htmlContent.match(/<img[^>]+>/g) || [];
@@ -440,14 +373,14 @@ export default function SEOSidebar({
  {
  ok: hasKwInHeadings,
  warn: false,
- label: hasKwInHeadings ? "H1: ✓ Có chứa từ khoá" : "H1: Chưa chứa từ khoá",
+ label: hasKwInHeadings ? "Tiêu đề: Có chứa từ khoá" : "Tiêu đề: Chưa chứa từ khoá",
  },
  {
- ok: headings.h1Count === 1,
- warn: headings.h1Count > 1,
+ ok: headings.h1Count === 1 || !!articleMetadata?.title || !!articleMetadata?.meta_title,
+ warn: headings.h1Count !== 1,
  label: headings.h1Count === 1
  ? "H1: ✓ Có đúng 1 thẻ H1"
- : `H1: ${headings.h1Count} (cần đúng 1)`,
+ : `H1 trong body: ${headings.h1Count}; kiểm tra template CMS trước khi thêm`,
  },
  {
  ok: headings.hasH2,
@@ -476,59 +409,21 @@ export default function SEOSidebar({
  ];
  }, [
  wordCount, targetWordCount, kwData,
- headings, readability, htmlContent, primaryKeyword, plainText,
+ headings, readability, htmlContent, primaryKeyword, plainText, articleMetadata,
  ]);
 
  const okCount = checks.filter(c => c.ok).length;
  const totalChecks = checks.length;
 
  return (
+ <details className={styles.qualityDisclosure} open={sidebarExpanded} onToggle={event => setSidebarExpanded(event.currentTarget.open)}>
+ <summary>Kiểm tra bài viết và benchmark</summary>
  <aside className={styles.seoSidebar}>
 
- {/* Score ring */}
- <div className={styles.scoreRing}>
- <svg
- width="80" height="80"
- viewBox="0 0 80 80"
- >
- <circle
- cx="40" cy="40" r="34"
- fill="none"
- stroke="#222"
- strokeWidth="8"
- />
- <circle
- cx="40" cy="40" r="34"
- fill="none"
- stroke={scoreColor}
- strokeWidth="8"
- strokeLinecap="round"
- strokeDasharray={`${
- 2 * Math.PI * 34
- }`}
- strokeDashoffset={`${
- 2 * Math.PI * 34 *
- (1 - seoScore / 100)
- }`}
- transform="rotate(-90 40 40)"
- style={{
- transition: "stroke-dashoffset 0.5s ease",
- }}
- />
- </svg>
- <div className={styles.scoreInner}>
- <span
- className={styles.scoreNum}
- style={{ color: scoreColor }}
- >
- {seoScore}
- </span>
- <span className={styles.scoreLabel}>
- SEO
- </span>
- </div>
- </div>
-
+ <h2 className={styles.qualityHeading}>{qualityCopy.structure}</h2>
+ <p className={styles.qualityNote}>{verifiedBenchmark(serpScore?.serp_benchmark) ? "Có benchmark nguồn; xem thẻ SERP để đối chiếu." : qualityCopy.unverified}</p>
+ <p className={styles.qualityNote}>Điểm quy tắc: {seoScore}/100. {qualityCopy.heuristicLimit}</p>
+ <p className={styles.qualityNote}>Độ dễ đọc là ước tính Flesch cho tiếng Anh, chưa được hiệu chỉnh cho tiếng Việt.</p>
  {/* Quick stats */}
  <div className={styles.seoStats}>
  <div className={styles.seoStat}>
@@ -598,16 +493,16 @@ export default function SEOSidebar({
  <>
  {/* SERP Preview */}
  <div style={{ background: "#fff", color: "#3c4043", padding: "12px", borderRadius: "8px", marginBottom: "16px", marginTop: "8px", border: "1px solid #dfe1e5", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
- <p style={{ margin: "0 0 6px 0", fontSize: "11px", color: "#1a73e8", fontWeight: 500 }}>⚡ Google SERP Preview</p>
+ <p style={{ margin: "0 0 6px 0", fontSize: "11px", color: "#1a73e8", fontWeight: 500 }}>Xem thử hiển thị (không phải kết quả Google)</p>
  <div style={{ fontSize: "12px", color: "#202124", display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
  <span style={{ display: "inline-block", width: "24px", height: "24px", background: "#f1f3f4", borderRadius: "50%" }} />
- <span><span style={{ color: "#202124" }}>yourwebsite.com</span><br/><span style={{ color: "#5f6368", fontSize: "11px" }}>https://yourwebsite.com/bai-viet</span></span>
+ <span><span style={{ color: "#202124" }}>Địa chỉ trang chưa được cung cấp</span><br/><span style={{ color: "#5f6368", fontSize: "11px" }}></span></span>
  </div>
  <p style={{ margin: "4px 0", color: "#1a0dab", fontSize: "18px", fontWeight: 400, fontFamily: "arial,sans-serif", cursor: "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
- {headings.h1Text || briefData?.title_suggestions?.[0] || String(primaryKeyword || "Tiêu đề bài viết").replace(/^./, (str) => str.toUpperCase())}
+ {articleMetadata?.meta_title || articleMetadata?.title || headings.h1Text || briefData?.title_suggestions?.[0] || String(primaryKeyword || "Tiêu đề bài viết").replace(/^./, (str) => str.toUpperCase())}
  </p>
  <p style={{ margin: 0, color: "#4d5156", fontSize: "13px", lineHeight: "1.4", fontFamily: "arial,sans-serif", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
- {briefData?.meta_description || plainText.split(" ").slice(0, 30).join(" ") || "Thêm mô tả meta hoặc viết nội dung để xem trước tại đây..."}
+ {articleMetadata?.meta_description || briefData?.meta_description || plainText.split(" ").slice(0, 30).join(" ") || "Thêm mô tả meta hoặc viết nội dung để xem trước tại đây..."}
  </p>
  </div>
 
@@ -688,12 +583,9 @@ export default function SEOSidebar({
  {activeSection === "serp" && (
  <SerpScorePanel
  serpScore={serpScore}
- nlpData={nlpData}
  serpLoading={serpLoading}
  onRefresh={fetchSerpScore}
- editor={editor}
- primaryKeyword={primaryKeyword}
- serpHistory={serpHistory}
+ error={serpError}
  />
  )}
  </div>
@@ -814,10 +706,10 @@ export default function SEOSidebar({
 
  {/* Quality Check Widget */}
  <QualityScoreWidget
- itemId={articleId}
- workspaceId={workspaceId}
+ text={plainText}
  />
  </aside>
+ </details>
  );
 }
 
@@ -1083,541 +975,41 @@ function CopilotPanel({
 // SERP SCORE PANEL
 // ═══════════════════════════════════════
 
-function SerpScorePanel({
- serpScore,
- nlpData,
- serpLoading,
- onRefresh,
- editor,
- primaryKeyword,
- serpHistory,
-}: {
- serpScore: SerpScoreResult | null;
- nlpData: any;
- serpLoading: boolean;
- onRefresh: () => void;
- editor: Editor;
- primaryKeyword: string;
- serpHistory: any[];
+export function SerpScorePanel({ serpScore, serpLoading, onRefresh, error }: {
+ serpScore: SerpScoreResult | null; serpLoading: boolean; onRefresh: () => void;
+ error?: string | null;
 }) {
- const [improving, setImproving] = React.useState(false);
- const [improveResult, setImproveResult] = React.useState<{changes: string[]; gain: string} | null>(null);
- const [improveError, setImproveError] = React.useState<string | null>(null);
-
- // ▶ Auto-run SERP score when keyword + content is ready (debounced 3s)
- const autoCheckRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
- React.useEffect(() => {
- if (!primaryKeyword || !editor) return;
- if (autoCheckRef.current) clearTimeout(autoCheckRef.current);
- autoCheckRef.current = setTimeout(() => {
- const html = editor.getHTML();
- if (html && html.length > 200) {
- onRefresh();
- }
- }, 3000); // wait 3s after last change
- return () => {
- if (autoCheckRef.current) clearTimeout(autoCheckRef.current);
- };
- // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [editor?.state?.doc, primaryKeyword]);
-
- // ▶ All hooks MUST be called before any early return
- const dynamicScore = React.useMemo(() => {
- if (!serpScore) return 0;
- const sc = serpScore;
- let base = sc.total_score - (sc.topic_coverage?.score || 0) - (sc.lsi_coverage?.score || 0);
- if (nlpData) {
- base += (nlpData.topic.score + nlpData.lsi.score);
- }
- return Math.min(100, base);
- }, [serpScore, nlpData]);
-
- const gradeColor = (grade: string) => {
- switch (grade) {
- case "A+": return "#10b981";
- case "A": return "#34d399";
- case "B": return "#facc15";
- case "C": return "#f97316";
- default: return "#ef4444";
- }
- };
-
- const statusColor = (status: string) => {
- switch (status) {
- case "good": return "#10b981";
- case "warning": return "#facc15";
- default: return "#ef4444";
- }
- };
-
- const featureEmoji: Record<string, string> = {
- featured_snippet: "⭐",
- people_also_ask: "❓",
- video_carousel: "🎦",
- image_pack: "🖼️",
- knowledge_graph: "📊",
- ai_overview: "🤖",
- };
-
- const handleAutoImprove = async () => {
- if (!serpScore?.suggestions?.length) return;
- setImproving(true);
- setImproveResult(null);
- setImproveError(null);
- try {
- const html = editor.getHTML();
- const res = await fetch(`${API}/api/v1/content/auto-improve`, {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({
- html,
- keyword: primaryKeyword,
- suggestions: serpScore.suggestions,
- language: "vi",
- }),
- });
- const data = await res.json();
- if (data.success && data.improved_html) {
- editor.commands.setContent(data.improved_html);
- setImproveResult({ changes: data.changes_summary || [], gain: data.eeat_score_gain || "" });
- } else {
- setImproveError("AI không thể cải thiện lúc này, thử lại sau.");
- }
- } catch {
- setImproveError("Lỗi kết nối server.");
- }
- setImproving(false);
- };
-
- const [showHistory, setShowHistory] = React.useState(false);
-
- // Compute SVG chart path
- const chartPoints = React.useMemo(() => {
- if (!serpHistory || serpHistory.length < 2) return null;
- const history = [...serpHistory].sort((a, b) => new Date(a.checked_at).getTime() - new Date(b.checked_at).getTime());
- const minScore = Math.min(...history.map(h => h.score));
- const maxScore = 100;
- const width = 200;
- const height = 40;
- 
- return history.map((item, i) => {
- const x = (i / (history.length - 1)) * width;
- const y = height - ((item.score - Math.max(0, minScore - 10)) / (maxScore - Math.max(0, minScore - 10) || 1)) * height;
- return `${x},${y}`;
- }).join(" ");
- }, [serpHistory]);
-
- const lastScoreDiff = React.useMemo(() => {
- if (!serpHistory || serpHistory.length < 2) return null;
- const last = serpHistory[serpHistory.length - 1].score;
- const prev = serpHistory[serpHistory.length - 2].score;
- const diff = last - prev;
- return diff;
- }, [serpHistory]);
-
- // ▶ Early returns are safe now because all hooks are declared above
- if (serpLoading && !serpScore) {
- return (
- <div style={{ padding: "24px 0", textAlign: "center" }}>
- <div style={{
- width: "32px", height: "32px", margin: "0 auto 12px",
- border: "3px solid #333", borderTopColor: "#a78bfa",
- borderRadius: "50%", animation: "spin 1s linear infinite",
- }} />
- <p style={{ color: "#888", fontSize: "12px" }}>Đang phân tích vs SERP...</p>
- </div>
- );
- }
-
- if (!serpScore) {
- return (
- <div style={{ padding: "20px 0", textAlign: "center" }}>
- <div style={{
- width: "28px", height: "28px", margin: "0 auto 10px",
- border: "3px solid #333", borderTopColor: "#7c3aed",
- borderRadius: "50%", animation: serpLoading ? "spin 1s linear infinite" : "none",
- opacity: serpLoading ? 1 : 0.4,
- }} />
- <p style={{ color: "#666", fontSize: "12px", marginBottom: "12px" }}>
- {serpLoading ? "Đang tải…" : "Nhập từ khoá và viết nội dung để xem điểm SERP"}
- </p>
- {!serpLoading && (
- <button
- onClick={onRefresh}
- style={{
- background: "linear-gradient(135deg, #7c3aed, #a78bfa)",
- color: "#fff", border: "none", padding: "8px 16px",
- borderRadius: "8px", fontSize: "12px", cursor: "pointer",
- fontWeight: 600,
- }}
- >
- 🏆 Chấm điểm ngay
- </button>
- )}
- </div>
- );
- }
-
- const sc = serpScore;
- const color = gradeColor(sc.grade);
-
- return (
- <div style={{ padding: "4px 0" }}>
- {/* Grade & Score Ring */}
- <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
- <div style={{ position: "relative", width: "72px", height: "72px", flexShrink: 0 }}>
- <svg width="72" height="72" viewBox="0 0 72 72">
- <circle cx="36" cy="36" r="30" fill="none" stroke="#222" strokeWidth="7" />
- <circle
- cx="36" cy="36" r="30" fill="none"
- stroke={color} strokeWidth="7" strokeLinecap="round"
- strokeDasharray={`${2 * Math.PI * 30}`}
- strokeDashoffset={`${2 * Math.PI * 30 * (1 - sc.total_score / 100)}`}
- transform="rotate(-90 36 36)"
- style={{ transition: "stroke-dashoffset 0.8s ease" }}
- />
- </svg>
- <div style={{
- position: "absolute", inset: 0, display: "flex",
- flexDirection: "column", alignItems: "center", justifyContent: "center",
- }}>
- <span style={{ fontSize: "18px", fontWeight: 800, color }}>{dynamicScore}</span>
- <span style={{ fontSize: "10px", color: "#888" }}>{sc.grade}</span>
- </div>
- </div>
- <div style={{ flex: 1 }}>
- <p style={{ fontSize: "11px", color: "#aaa", margin: "0 0 4px" }}>
- vs Top 10 SERP cho "{sc.keyword}"
- </p>
- <p style={{ fontSize: "10px", color: "#666", margin: "0 0 6px" }}>
- Bài: {sc.serp_benchmark.your_word_count.toLocaleString()} từ · SERP avg: {sc.serp_benchmark.avg_word_count.toLocaleString()} từ
- </p>
- <button
- onClick={onRefresh}
- disabled={serpLoading}
- style={{
- background: "none", border: "1px solid #333", color: "#888",
- padding: "3px 10px", borderRadius: "6px", fontSize: "10px",
- cursor: "pointer", opacity: serpLoading ? 0.5 : 1,
- }}
- >
- {serpLoading ? "⏳" : "🔄"} Refresh
- </button>
- </div>
- </div>
-
- {/* History Chart */}
- {serpHistory && serpHistory.length >= 2 && (
- <div style={{ marginBottom: "16px", cursor: "pointer" }} onClick={() => setShowHistory(!showHistory)}>
- <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
- <span style={{ fontSize: "10px", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px" }}>Tiến triển SERP</span>
- {lastScoreDiff !== null && (
- <span style={{ fontSize: "10px", color: lastScoreDiff > 0 ? "#10b981" : (lastScoreDiff < 0 ? "#ef4444" : "#888") }}>
- {lastScoreDiff > 0 ? `↑ +${lastScoreDiff}` : (lastScoreDiff < 0 ? `↓ ${lastScoreDiff}` : "Không đổi")} điểm
- </span>
- )}
- </div>
- <svg width="100%" height="40" viewBox="0 0 200 40" preserveAspectRatio="none" style={{ overflow: "visible" }}>
- {chartPoints && (
- <polyline
- fill="none"
- stroke="#7c3aed"
- strokeWidth="2"
- points={chartPoints}
- />
- )}
- {chartPoints && chartPoints.split(" ").map((pt, i) => {
- const [x, y] = pt.split(",");
- return <circle key={i} cx={x} cy={y} r="3" fill="#a78bfa" />;
- })}
- </svg>
- 
- {showHistory && (
- <div style={{ marginTop: "12px", background: "#1a1a1a", padding: "8px", borderRadius: "6px" }}>
- <table style={{ width: "100%", fontSize: "10px", color: "#ccc", textAlign: "left", borderCollapse: "collapse" }}>
- <thead>
- <tr style={{ borderBottom: "1px solid #333" }}>
- <th style={{ padding: "4px" }}>Thời gian</th>
- <th style={{ padding: "4px" }}>Điểm</th>
- <th style={{ padding: "4px" }}>Grade</th>
- </tr>
- </thead>
- <tbody>
- {[...serpHistory].reverse().map((h, i) => (
- <tr key={i} style={{ borderBottom: "1px solid #222" }}>
- <td style={{ padding: "4px" }}>{new Date(h.checked_at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}</td>
- <td style={{ padding: "4px", color: gradeColor(h.grade) }}>{h.score}</td>
- <td style={{ padding: "4px", color: gradeColor(h.grade) }}>{h.grade}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- )}
- </div>
- )}
-
- {/* Metric Breakdown */}
- <div style={{ marginBottom: "16px" }}>
- <p style={{ fontSize: "10px", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "8px" }}>
- Metric Breakdown
- </p>
- {sc.breakdown.map((m, i) => (
- <div key={i} style={{ marginBottom: "8px" }}>
- <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3px" }}>
- <span style={{ fontSize: "11px", color: "#ccc" }}>{m.metric}</span>
- <span style={{ fontSize: "11px", fontWeight: 700, color: statusColor(m.status) }}>
- {m.score}/{m.max}
- </span>
- </div>
- <div style={{ height: "4px", background: "#1a1a1a", borderRadius: "2px", overflow: "hidden" }}>
- <div style={{
- height: "100%", borderRadius: "2px",
- background: statusColor(m.status),
- width: `${(m.score / m.max) * 100}%`,
- transition: "width 0.6s ease",
- }} />
- </div>
- <p style={{ fontSize: "9px", color: "#666", margin: "2px 0 0" }}>{m.details}</p>
- </div>
- ))}
- </div>
-
- {/* SERP Features & AI Overview */}
- {(sc.serp_benchmark.serp_features.length > 0 || sc.serp_benchmark.ai_overview_detected) && (
- <div style={{ marginBottom: "14px" }}>
- <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
- <p style={{ fontSize: "10px", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", margin: 0 }}>
- SERP Features
- </p>
- {sc.serp_benchmark.ai_overview_detected && (
- <span style={{ fontSize: "9px", background: "rgba(124, 58, 237, 0.2)", color: "#c4b5fd", padding: "2px 6px", borderRadius: "4px", border: "1px solid rgba(124, 58, 237, 0.4)" }}>
- 🤖 {sc.serp_benchmark.ai_overview_status}
- </span>
- )}
- </div>
- <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
- {sc.serp_benchmark.serp_features.map((f, i) => (
- <span key={i} style={{
- fontSize: "10px", padding: "2px 8px", borderRadius: "10px",
- background: "#1a1a2e", border: "1px solid #333", color: "#a78bfa",
- }}>
- {featureEmoji[f] || "📌"} {f.replace(/_/g, " ")}
- </span>
- ))}
- </div>
- </div>
- )}
-
- {/* Competitor Benchmark (Top 5) */}
- {sc.serp_benchmark.competitor_benchmark && sc.serp_benchmark.competitor_benchmark.length > 0 && (
- <div style={{ marginBottom: "16px" }}>
- <p style={{ fontSize: "10px", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>
- 📊 Top 5 Competitor Benchmark
- </p>
- <div style={{ background: "#111", borderRadius: "6px", overflow: "hidden", border: "1px solid #222" }}>
- <table style={{ width: "100%", fontSize: "9px", color: "#ccc", textAlign: "left", borderCollapse: "collapse" }}>
- <thead>
- <tr style={{ background: "#1a1a1a", borderBottom: "1px solid #333" }}>
- <th style={{ padding: "6px", width: "40%" }}>Domain</th>
- <th style={{ padding: "6px", textAlign: "right" }}>Words</th>
- <th style={{ padding: "6px", textAlign: "right" }}>Headings</th>
- <th style={{ padding: "6px", textAlign: "center" }}>Type</th>
- </tr>
- </thead>
- <tbody>
- {sc.serp_benchmark.competitor_benchmark.map((cmp, i) => (
- <tr key={i} style={{ borderBottom: i < 4 ? "1px solid #222" : "none" }}>
- <td style={{ padding: "6px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "80px" }} title={cmp.title}>
- <a href={cmp.url} target="_blank" rel="noopener noreferrer" style={{ color: "#60a5fa", textDecoration: "none" }}>
- {cmp.domain}
- </a>
- </td>
- <td style={{ padding: "6px", textAlign: "right" }}>{cmp.word_count.toLocaleString()}</td>
- <td style={{ padding: "6px", textAlign: "right" }}>~{cmp.headings_est}</td>
- <td style={{ padding: "6px", textAlign: "center" }}>
- <span style={{ background: "#222", padding: "2px 4px", borderRadius: "3px", fontSize: "8px", textTransform: "capitalize" }}>
- {cmp.content_type || "article"}
- </span>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </div>
- )}
-
- {/* Suggestions */}
- {sc.suggestions.length > 0 && (
- <div>
- <p style={{ fontSize: "10px", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>
- 💡 Gợi ý cải thiện ({sc.suggestions.length})
- </p>
- <div style={{ maxHeight: "180px", overflowY: "auto", marginBottom: "10px" }}>
- {sc.suggestions.map((s, i) => (
- <div key={i} style={{
- padding: "6px 8px", marginBottom: "4px",
- background: "#111", borderRadius: "6px",
- borderLeft: "3px solid #facc15",
- fontSize: "11px", color: "#ccc", lineHeight: "1.4",
- }}>
- {s}
- </div>
- ))}
- </div>
-
- {/* AI Auto-Improve button */}
- <button
- onClick={handleAutoImprove}
- disabled={improving}
- style={{
- width: "100%", padding: "8px 12px", borderRadius: "8px",
- background: improving ? "#1a1a2e" : "linear-gradient(135deg, #7c3aed, #2563eb)",
- color: "#fff", border: "none", cursor: improving ? "not-allowed" : "pointer",
- fontSize: "12px", fontWeight: 700, display: "flex", alignItems: "center",
- justifyContent: "center", gap: "6px", opacity: improving ? 0.7 : 1,
- transition: "all 0.2s",
- }}
- >
- {improving ? (
- <><span style={{ display: "inline-block", width: "12px", height: "12px", border: "2px solid #a78bfa", borderTopColor: "transparent", borderRadius: "50%", animation: "spin 1s linear infinite" }} /> Đang cải thiện...</>
- ) : (
- <>✨ AI Tự động sửa ({sc.suggestions.length} gợi ý)</>
- )}
- </button>
-
- {/* Error */}
- {improveError && (
- <p style={{ fontSize: "10px", color: "#ef4444", marginTop: "6px", textAlign: "center" }}>{improveError}</p>
- )}
-
- {/* Success result */}
- {improveResult && (
- <div style={{ marginTop: "8px", background: "#0a1f0a", border: "1px solid #10b981", borderRadius: "8px", padding: "8px 10px" }}>
- <p style={{ fontSize: "10px", color: "#10b981", fontWeight: 700, margin: "0 0 4px" }}>
- ✅ Đã áp dụng {improveResult.gain && `— Ước tính ${improveResult.gain}`}
- </p>
- {improveResult.changes.map((c, i) => (
- <p key={i} style={{ fontSize: "10px", color: "#6ee7b7", margin: "2px 0" }}>• {c}</p>
- ))}
- <p style={{ fontSize: "9px", color: "#555", marginTop: "4px" }}>Nhấn 🔄 Refresh để xem điểm mới</p>
- </div>
- )}
- </div>
- )}
-
- {/* ── Topic Coverage ── */}
- {nlpData && (nlpData.topic.covered.length + nlpData.topic.missing.length > 0) && (
- <details style={{ marginTop: "14px" }} open>
- <summary style={{ fontSize: "10px", color: "#888", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "8px" }}>
- 🗂️ Topic Coverage vs Đối thủ &nbsp;
- <span style={{ color: nlpData.topic.score_pct >= 70 ? "#10b981" : nlpData.topic.score_pct >= 40 ? "#facc15" : "#ef4444", fontWeight: 700 }}>
- {nlpData.topic.score_pct.toFixed(0)}%
- </span>
- </summary>
- {/* Coverage bar */}
- <div style={{ height: "6px", background: "#1a1a1a", borderRadius: "3px", marginBottom: "8px", overflow: "hidden" }}>
- <div style={{
- height: "100%", borderRadius: "3px",
- background: nlpData.topic.score_pct >= 70 ? "#10b981" : nlpData.topic.score_pct >= 40 ? "#facc15" : "#ef4444",
- width: `${nlpData.topic.score_pct}%`,
- transition: "width 0.6s ease",
- }} />
- </div>
- {/* Covered topics */}
- {nlpData.topic.covered.length > 0 && (
- <div style={{ marginBottom: "6px" }}>
- <p style={{ fontSize: "9px", color: "#10b981", margin: "0 0 4px", fontWeight: 600 }}>✅ Đã cover ({nlpData.topic.covered.length})</p>
- {nlpData.topic.covered.slice(0, 8).map((t: string, i: number) => (
- <div key={i} style={{ fontSize: "10px", color: "#6ee7b7", padding: "2px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
- ✓ {t}
- </div>
- ))}
- </div>
- )}
- {/* Missing topics */}
- {nlpData.topic.missing.length > 0 && (
- <div>
- <p style={{ fontSize: "9px", color: "#ef4444", margin: "0 0 4px", fontWeight: 600 }}>❌ Chưa cover ({nlpData.topic.missing.length})</p>
- {nlpData.topic.missing.slice(0, 8).map((t: string, i: number) => (
- <div key={i} style={{ fontSize: "10px", color: "#fca5a5", padding: "2px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
- ✗ {t}
- </div>
- ))}
- </div>
- )}
- </details>
- )}
-
- {/* ── LSI / Semantic Keywords ── */}
- {nlpData && (nlpData.lsi.present.length + nlpData.lsi.missing.length > 0) && (
- <details style={{ marginTop: "12px" }} open>
- <summary style={{ fontSize: "10px", color: "#888", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "8px" }}>
- 🔑 LSI / Semantic Keywords &nbsp;
- <span style={{ color: nlpData.lsi.score_pct >= 60 ? "#10b981" : nlpData.lsi.score_pct >= 30 ? "#facc15" : "#ef4444", fontWeight: 700 }}>
- {nlpData.lsi.score_pct.toFixed(0)}%
- </span>
- </summary>
- <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
- {nlpData.lsi.present.map((kw: string, i: number) => (
- <span key={`p-${i}`} style={{
- fontSize: "9px", padding: "2px 7px", borderRadius: "10px",
- background: "#052e16", border: "1px solid #10b981", color: "#6ee7b7",
- transition: "all 0.3s ease",
- }}>
- ✓ {kw}
- </span>
- ))}
- {nlpData.lsi.missing.map((kw: string, i: number) => (
- <span
- key={`m-${i}`}
- title="Click để copy"
- onClick={() => navigator.clipboard?.writeText(kw)}
- style={{
- fontSize: "9px", padding: "2px 7px", borderRadius: "10px",
- background: "#1c0a0a", border: "1px dashed #ef4444", color: "#fca5a5",
- cursor: "pointer", transition: "all 0.3s ease",
- }}
- >
- + {kw}
- </span>
- ))}
- </div>
- <p style={{ fontSize: "9px", color: "#555", marginTop: "6px" }}>Đỏ = chưa có (Gõ phím để đổi màu theo thời gian thực!). Click để copy.</p>
- </details>
- )}
-
- {/* Top 5 SERP results */}
- {sc.serp_benchmark.top_results.length > 0 && (
- <details style={{ marginTop: "12px" }}>
- <summary style={{ fontSize: "10px", color: "#888", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.5px" }}>
- 📊 Top {sc.serp_benchmark.top_results.length} SERP ({sc.keyword})
- </summary>
- <div style={{ marginTop: "6px" }}>
- {sc.serp_benchmark.top_results.map((r: any, i: number) => (
- <div key={i} style={{
- padding: "5px 6px", borderBottom: "1px solid #1a1a1a",
- display: "flex", alignItems: "center", gap: "6px",
- }}>
- <span style={{
- fontSize: "10px", fontWeight: 700, color: i < 3 ? "#10b981" : "#666",
- minWidth: "18px",
- }}>#{r.position}</span>
- <div style={{ flex: 1, overflow: "hidden" }}>
- <p style={{ fontSize: "10px", color: "#aaa", margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
- {r.title}
- </p>
- <p style={{ fontSize: "9px", color: "#555", margin: 0 }}>{r.domain}</p>
- </div>
- <span style={{ fontSize: "9px", color: "#666" }}>~{r.estimated_word_count?.toLocaleString()}w</span>
- </div>
- ))}
- </div>
- </details>
- )}
- </div>
- );
+ const dialogRef = useRef<HTMLDialogElement>(null);
+ const triggerRef = useRef<HTMLButtonElement>(null);
+ const benchmark = verifiedBenchmark(serpScore?.serp_benchmark);
+ const close = () => { dialogRef.current?.close(); triggerRef.current?.focus(); };
+ useEffect(() => () => { dialogRef.current?.close(); }, []);
+ return <section className={styles.benchmarkPanel} aria-label="Benchmark SERP" aria-busy={serpLoading}>
+   <h3 className={styles.qualityHeading}>Benchmark SERP</h3>
+   <p role="status">{serpLoading ? qualityCopy.loading : benchmark ? `${benchmark.average.toLocaleString()} từ trung bình · ${benchmark.pages} trang đã lấy nội dung` : qualityCopy.unverified}</p>
+   {benchmark && <p className={styles.qualityNote}>Nguồn: {benchmark.source} · {benchmark.fetchedAt}. {serpScore?.serp_benchmark?.provenance?.status === "partial" ? "Dữ liệu một phần; có trang chưa lấy được nội dung." : ""} Chỉ phản ánh các trang lấy được; không dự đoán thứ hạng.</p>}
+   {error && <p role="alert" className={styles.qualityError}>{error} {serpScore ? "Đang giữ kết quả cũ." : ""}</p>}
+   <button type="button" onClick={onRefresh} disabled={serpLoading} className={styles.qualityCheckBtn}>{serpLoading ? qualityCopy.loading : qualityCopy.refresh}</button>
+   <p className={styles.qualityNote}>Chỉ cập nhật khi bạn yêu cầu; có thể sử dụng dịch vụ tìm kiếm đã cấu hình.</p>
+   {benchmark && <button type="button" ref={triggerRef} className={styles.qualityCheckBtn} onClick={() => dialogRef.current?.showModal()}>Xem chi tiết SERP</button>}
+   <dialog ref={dialogRef} className={styles.benchmarkDialog} aria-labelledby="serp-detail-title" onCancel={close} onClose={() => triggerRef.current?.focus()}>
+     <div className={styles.benchmarkDialogHeader}><h2 id="serp-detail-title">Chi tiết benchmark SERP</h2><button type="button" autoFocus onClick={close} className={styles.qualityCheckBtn}>Đóng</button></div>
+     <p className={styles.qualityNote}>Số liệu nguồn cần được đối chiếu. Không dùng điểm quy tắc để tự duyệt bài.</p>
+     <div className={styles.benchmarkTableWrap}><table className={styles.benchmarkTable}>
+       <caption>Các trang trong phản hồi benchmark; số từ không rõ hiển thị “Chưa đo”.</caption>
+       <thead><tr><th scope="col">Trang</th><th scope="col">Loại nội dung</th><th scope="col">Số từ</th></tr></thead>
+       <tbody>{(serpScore?.serp_benchmark?.competitor_benchmark ?? []).map((page, i) => <tr key={`${page.url}:${i}`}>
+         <th scope="row">{page.title || page.domain}<br/>{/^https?:\/\//i.test(page.url) ? <a href={page.url} target="_blank" rel="noopener noreferrer">{page.domain || page.url}</a> : page.domain}</th>
+         <td>{page.content_type || "Chưa xác định"}</td><td>{page.measurement_status === "observed" && typeof page.word_count === "number" && Number.isFinite(page.word_count) && page.word_count >= 0 ? page.word_count.toLocaleString() : "Chưa đo"}</td>
+       </tr>)}</tbody>
+     </table></div>
+     {serpScore?.breakdown?.length ? <details><summary>Quy tắc kiểm tra từ máy chủ (không phải dự đoán thứ hạng)</summary>
+       <table className={styles.benchmarkTable}><thead><tr><th scope="col">Tiêu chí</th><th scope="col">Điểm</th><th scope="col">Giải thích</th></tr></thead>
+       <tbody>{serpScore.breakdown.map((row, i) => <tr key={i}><th scope="row">{row.metric}</th><td>{typeof row.score === "number" && Number.isFinite(row.score) ? `${row.score}/${row.max}` : "Chưa kiểm tra"}</td><td>{row.details}</td></tr>)}</tbody></table>
+     </details> : null}
+     {!serpScore?.serp_benchmark?.competitor_benchmark?.length && <p>Chưa có chi tiết từng trang.</p>}
+   </dialog>
+ </section>;
 }
 
 // ═══════════════════════════════════════
@@ -1858,7 +1250,7 @@ function InternalLinksPanel({
  </p>
  {isApproximate && (
  <span style={{
- fontSize: "9px", padding: "2px 5px", borderRadius: "4px",
+ fontSize: "14px", padding: "2px 5px", borderRadius: "4px",
  background: "rgba(250,204,21,0.15)", border: "1px solid rgba(250,204,21,0.4)",
  color: "#facc15", whiteSpace: "nowrap", flexShrink: 0,
  }}>
@@ -1867,7 +1259,7 @@ function InternalLinksPanel({
  )}
  {isInserted && (
  <span style={{
- fontSize: "9px", padding: "2px 5px", borderRadius: "4px",
+ fontSize: "14px", padding: "2px 5px", borderRadius: "4px",
  background: "rgba(16,185,129,0.15)", border: "1px solid rgba(16,185,129,0.4)",
  color: "#10b981", whiteSpace: "nowrap", flexShrink: 0,
  }}>

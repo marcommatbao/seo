@@ -366,50 +366,11 @@ export default function ContentItemModal({
 
  {/* Quality Check Results */}
  {qualityResult && (
- <div className="px-6 py-3 border-t border-gray-800 bg-[#111315] shrink-0">
- <div className="flex items-center gap-4 flex-wrap">
- <div className="flex items-center gap-2">
- <span className="text-[10px] text-gray-500 uppercase tracking-wider font-medium">AI Score</span>
- <span style={{
- color: qualityResult.ai_score >= 0.8 ? '#ef4444' : qualityResult.ai_score >= 0.5 ? '#facc15' : '#10b981',
- fontWeight: 700, fontSize: '13px',
- }}>
- {(qualityResult.ai_score * 100).toFixed(0)}%
- </span>
- </div>
- <div className="w-px h-5 bg-gray-700" />
- <div className="flex items-center gap-2">
- <span className="text-[10px] text-gray-500 uppercase tracking-wider font-medium">Plagiarism</span>
- <span style={{
- color: qualityResult.plagiarism_score > 20 ? '#ef4444' : qualityResult.plagiarism_score > 5 ? '#facc15' : '#10b981',
- fontWeight: 700, fontSize: '13px',
- }}>
- {qualityResult.plagiarism_score.toFixed(1)}%
- </span>
- </div>
- <div className="w-px h-5 bg-gray-700" />
- <div className="flex items-center gap-2">
- <span className="text-[10px] text-gray-500 uppercase tracking-wider font-medium">Verdict</span>
- <span style={{
- color: qualityResult.verdict === 'safe' ? '#10b981' : qualityResult.verdict === 'warning' ? '#facc15' : '#ef4444',
- fontWeight: 700, fontSize: '13px',
- }}>
- {qualityResult.verdict === 'safe' ? '🟢 An toàn' : qualityResult.verdict === 'warning' ? '🟡 Cần sửa' : '🔴 Nguy hiểm'}
- </span>
- </div>
- {qualityResult.flagged_count > 0 && (
- <>
- <div className="w-px h-5 bg-gray-700" />
- <span className="text-[10px] text-red-400">⚠ {qualityResult.flagged_count} câu bị flagged</span>
- </>
- )}
- {qualityResult.error && (
- <>
- <div className="w-px h-5 bg-gray-700" />
- <span className="text-[10px] text-amber-400 truncate max-w-[200px]" title={qualityResult.error}>⚠ {qualityResult.error}</span>
- </>
- )}
- </div>
+ <div className="px-6 py-3 border-t border-gray-800 bg-[#111315] shrink-0" role="status">
+ <p className="text-sm text-gray-200">Kiểm tra nội bộ — không xác định nguồn gốc AI hoặc chứng minh không đạo văn.</p>
+ <p className="text-xs text-gray-400">Độ tương đồng trong tập so sánh: {typeof qualityResult.internal_similarity === "number" ? `${qualityResult.internal_similarity.toFixed(1)}%` : "Chưa có dữ liệu so sánh"}</p>
+ <p className="text-xs text-gray-400">Độ dễ đọc tham khảo: {typeof qualityResult.readability?.readability_score === "number" ? qualityResult.readability.readability_score : "Chưa đủ dữ liệu"}</p>
+ {qualityResult.error && <p className="text-xs text-amber-300">Chưa hoàn tất kiểm tra. Hãy thử lại hoặc rà soát thủ công.</p>}
  </div>
  )}
 

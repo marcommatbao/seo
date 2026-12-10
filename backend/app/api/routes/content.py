@@ -555,6 +555,7 @@ async def content_score(
     """
     # Ownership check happens BEFORE the broad try/except below so a 404/403
     # here surfaces with its real status code instead of being rewrapped as 500.
+    _title = _meta_title = None
     _meta_description = request.meta_description
     if request.article_id:
         from app.models.database import SessionLocal as _SL
@@ -562,6 +563,9 @@ async def content_score(
         _db = _SL()
         try:
             article = _db.query(Article).filter(Article.id == request.article_id).first()
+            if article is not None:
+                assert_workspace_access(article.workspace_id, current_user)
+                _title, _meta_title = article.title, article.meta_title
             # Read the real meta description while the session is still open.
             if article is not None and _meta_description is None:
                 _meta_description = article.meta_description or ""
@@ -580,9 +584,10 @@ async def content_score(
             site_url=request.site_url,
             include_topic_coverage=request.include_topic_coverage,
             meta_description=_meta_description,
+            title=_title, meta_title=_meta_title,
         )
 
-        if request.article_id:
+        if request.article_id and result.get("total_score") is not None:
             from app.models.database import SessionLocal
             from app.models.article import SerpScoreHistory
             from datetime import datetime, timezone
@@ -648,6 +653,7 @@ async def rescore_article(
             language="vi",
             include_topic_coverage=request.include_topic_coverage,
             meta_description=article.meta_description or "",
+            title=article.title, meta_title=article.meta_title,
         )
 
         # Persist score to DB

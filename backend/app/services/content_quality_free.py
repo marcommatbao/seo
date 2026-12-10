@@ -186,7 +186,7 @@ Trả về JSON (không giải thích gì thêm):
         flagged = [
             {
                 "text":    f.get("text", "")[:150],
-                "ai_prob": 0.8,
+                "ai_prob": None,
                 "reason":  f.get("reason", ""),
             }
             for f in data.get(
@@ -261,6 +261,7 @@ def check_internal_similarity(
         )
         similarity = intersection / union if union else 0
 
+        max_sim = max(max_sim, similarity)
         if similarity >= threshold:
             similar.append({
                 "item_id":    item.get("id"),
@@ -355,48 +356,22 @@ async def run_full_quality_check(
     existing_items: list[dict] = None,
     use_gptzero:    bool = True,
 ) -> dict:
-    """
-    Chạy toàn bộ checks miễn phí.
-    Ưu tiên: GPTZero → Gemini fallback
+    """Local readability and corpus similarity only; no AI-origin inference.
+
+    use_gptzero is retained for caller compatibility and intentionally ignored.
     """
     clean_text = re.sub(r'<[^>]+>', '', content)
 
-    # AI Detection — chọn provider
-    if use_gptzero and _gptzero_key():
-        ai_result = await check_with_gptzero(
-            clean_text
-        )
-    else:
-        # Fallback: Gemini (free)
-        ai_result = await check_with_gemini(
-            clean_text
-        )
-
-    # Internal plagiarism
-    int_sim, similar = check_internal_similarity(
-        clean_text,
-        existing_items or [],
-    )
-    ai_result.internal_similarity = int_sim
-    ai_result.similar_items       = similar
-
-    # Readability
-    readability = calc_readability(clean_text)
-    ai_result.avg_sentence_length = readability.get(
-        "avg_sentence_len", 0
-    )
-    ai_result.complex_word_pct = readability.get(
-        "complex_word_pct", 0
-    )
-
+    int_sim, similar = check_internal_similarity(clean_text, existing_items or [])
     return {
-        "ai_score":           ai_result.ai_score,
-        "human_score":        ai_result.human_score,
-        "verdict":            ai_result.verdict,
-        "flagged_sentences":  ai_result.flagged_sentences,
-        "internal_similarity":int_sim,
-        "similar_items":      similar,
-        "readability":        readability,
-        "source":             ai_result.source,
-        "error":              ai_result.error,
+        "ai_score": None, "human_score": None, "verdict": "unavailable",
+        "flagged_sentences": [],
+        "internal_similarity": int_sim if existing_items else None,
+        "similar_items": similar, "readability": calc_readability(clean_text),
+        "source": "local_deterministic", "error": None,
+        "provenance": {
+            "ai_origin": {"status": "unavailable", "source": None},
+            "readability": {"status": "observed" if calc_readability(clean_text) else "unavailable", "source": "local_heuristic"},
+            "similarity": {"status": "observed" if existing_items else "unavailable", "source": "local_shingle_jaccard", "comparison_count": len(existing_items or [])},
+        },
     }

@@ -1185,7 +1185,7 @@ async def run_quality_check(
     quality_result = await run_full_quality_check(
         clean_text,
         existing_items=existing_items,
-        use_gptzero=bool(__import__("app.config", fromlist=["get_settings"]).get_settings().GPTZERO_API_KEY)
+        use_gptzero=False
     )
 
     # Lưu kết quả vào item (nếu model có các columns)
@@ -1202,7 +1202,7 @@ async def run_quality_check(
 
     _log_activity(
         db, item_id, "quality_checked",
-        new_value=f"AI:{quality_result['ai_score']:.0%} Plag_int:{quality_result['internal_similarity']:.0f}%",
+        new_value="Local readability/similarity checked; AI origin unavailable",
     )
     db.commit()
 
@@ -1214,6 +1214,9 @@ async def run_quality_check(
         "flagged_count":     len(quality_result["flagged_sentences"]),
         "flagged_sentences": quality_result["flagged_sentences"],
         "error":             quality_result["error"],
+        "provenance": quality_result["provenance"],
+        "readability": quality_result["readability"],
+        "source": quality_result["source"],
     }
 
 

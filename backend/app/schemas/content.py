@@ -99,32 +99,41 @@ class ContentRequest(BaseModel):
 class NLPScoreBreakdown(BaseModel):
     """Single metric row in the NLP content score breakdown."""
     metric: str = ""
-    score: int = 0
+    score: Optional[int] = None
     max: int = 0
     details: str = ""
     status: str = "error"  # "good" | "warning" | "error"
 
 
 class NLPTopicCoverage(BaseModel):
-    score: int = 0
+    status: str = "unavailable"
+    source: Optional[str] = None
+    score: Optional[int] = None
     covered: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
-    score_pct: float = 0.0
+    score_pct: Optional[float] = None
     max: int = 15
 
 
 class NLPLSICoverage(BaseModel):
-    score: int = 0
+    status: str = "unavailable"
+    source: Optional[str] = None
+    score: Optional[int] = None
     present: list[str] = Field(default_factory=list)
     missing_suggestions: list[str] = Field(default_factory=list)
-    score_pct: float = 0.0
+    score_pct: Optional[float] = None
     max: int = 10
 
 
 class NLPContentScore(BaseModel):
     """Full NLP content score result returned by score_content()."""
-    total_score: int = 0
-    grade: str = "F"
+    total_score: Optional[int] = None
+    grade: Optional[str] = None
+    score_kind: str = "local_heuristic_only"
+    local_heuristic_score: Optional[int] = None
+    local_heuristic_max: int = 85
+    serp_benchmark: dict = Field(default_factory=dict)
+    body_h1: dict = Field(default_factory=dict)
     breakdown: list[NLPScoreBreakdown] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
     topic_coverage: NLPTopicCoverage = Field(default_factory=NLPTopicCoverage)

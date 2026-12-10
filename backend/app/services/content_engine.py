@@ -521,7 +521,7 @@ class ContentEngine:
                 )
                 data["nlp_content_score"] = nlp_score
                 logger.info(
-                    "NLP content score: %d/100 (grade %s)",
+                    "NLP content score: %s/100 (grade %s)",
                     nlp_score.get("total_score", 0),
                     nlp_score.get("grade", "?"),
                 )
@@ -578,7 +578,12 @@ class ContentEngine:
                 tc = raw_nlp.get("topic_coverage", {})
                 lsi = raw_nlp.get("lsi_coverage", {})
                 nlp_score_obj = NLPContentScore(
-                    total_score=raw_nlp.get("total_score", 0),
+                    score_kind=raw_nlp.get("score_kind", "local_heuristic_only"),
+                    local_heuristic_score=raw_nlp.get("local_heuristic_score"),
+                    local_heuristic_max=raw_nlp.get("local_heuristic_max", 85),
+                    serp_benchmark=raw_nlp.get("serp_benchmark", {}),
+                    body_h1=raw_nlp.get("body_h1", {}),
+                    total_score=raw_nlp.get("total_score"),
                     grade=raw_nlp.get("grade", "F"),
                     breakdown=[
                         NLPScoreBreakdown(**b) for b in raw_nlp.get("breakdown", [])
@@ -589,14 +594,16 @@ class ContentEngine:
                         score=tc.get("score", 0),
                         covered=tc.get("covered", []),
                         missing=tc.get("missing", []),
-                        score_pct=float(tc.get("score_pct", 0)),
+                        score_pct=tc.get("score_pct"),
+                        status=tc.get("status", "unavailable"), source=tc.get("source"),
                         max=tc.get("max", 15),
                     ),
                     lsi_coverage=NLPLSICoverage(
                         score=lsi.get("score", 0),
                         present=lsi.get("present", []),
                         missing_suggestions=lsi.get("missing_suggestions", []),
-                        score_pct=float(lsi.get("score_pct", 0)),
+                        score_pct=lsi.get("score_pct"),
+                        status=lsi.get("status", "unavailable"), source=lsi.get("source"),
                         max=lsi.get("max", 10),
                     ),
                     word_count=raw_nlp.get("word_count", word_count),

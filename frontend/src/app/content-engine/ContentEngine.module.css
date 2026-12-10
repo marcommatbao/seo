@@ -1305,3 +1305,39 @@
   color: white !important;
   border-color: var(--primary) !important;
 }
+
+/* Editor quality: keep writing space, reveal source details in a native modal. */
+.qualityDisclosure { width: 320px; min-width: 0; flex-shrink: 0; overflow-y: auto; }
+.qualityDisclosure > summary { cursor: pointer; padding: 16px; min-height: 44px; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.seoSidebar { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; line-height: 1.5; }
+.seoSidebar p, .seoSidebar button, .seoSidebar summary, .seoSidebar label, .seoSidebar td, .seoSidebar th, .seoCheckLabel, .seoStatLabel, .seoTab, .structTag { font-size: 14px; }
+.qualityHeading { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+.qualityNote { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.benchmarkPanel { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.benchmarkPanel p { margin: 0; }
+.benchmarkDialog { width: min(900px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 14px; }
+.benchmarkDialog::backdrop { background: rgb(0 0 0 / 65%); }
+.benchmarkDialogHeader { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.benchmarkDialogHeader h2 { font-size: 20px; }
+.benchmarkTableWrap { overflow-x: auto; }
+.benchmarkTable { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.benchmarkTable caption { text-align: left; margin-bottom: 16px; }
+.benchmarkTable th, .benchmarkTable td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.benchmarkTable td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.benchmarkTable a { color: var(--primary); }
+.qualityCheckBtn { min-height: 44px; font-size: 14px; }
+.qualityDisclosure :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (min-width: 1200px) { .qualityDisclosure > summary { display: none; } }
+@media (max-width: 1600px) {
+ .editorLayout { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+ .briefSidebar { width: 100%; max-height: 220px; }
+ .editorMain { min-height: 600px; flex-basis: calc(100% - 352px); }
+}
+@media (max-width: 1199px) {
+ .editorLayout { display: flex; flex-direction: column; flex-wrap: nowrap; overflow-y: auto; }
+ .editorMain { flex: none; width: 100%; min-height: 600px; }
+ .qualityDisclosure { width: 100%; overflow: visible; }
+ .seoSidebar { width: 100%; max-width: none; }
+ .editorScroll { padding: 16px; }
+ .briefSidebar { flex: none; }
+}

@@ -101,6 +101,7 @@ function ContentEngineContent() {
  const [view, setView] = useState<"generator" | "editor">(idFromUrl ? "editor" : "generator");
  const [loadingEditor, setLoadingEditor] = useState<boolean>(!!idFromUrl || !!plannerIdParam);
  const [loadError, setLoadError] = useState("");
+ const [articleMetadata, setArticleMetadata] = useState<{title?: string; meta_title?: string; meta_description?: string}>({});
  const [briefData, setBriefData] = useState<any>(null);
  const editorSave = useRef<(() => Promise<void>) | null>(null);
  const [saving, setSaving] = useState(false);
@@ -137,7 +138,7 @@ function ContentEngineContent() {
    if (previousContext.current === context) return;
    previousContext.current = context;
    editorSave.current = null; setSaving(false); setLoadingEditor(!!idFromUrl || !!plannerIdParam);
-   setArticleId(null); setBriefData(null); setFetchedHtml(null);
+   setArticleId(null); setArticleMetadata({}); setBriefData(null); setFetchedHtml(null);
    setFeaturedImageUrl(""); setPlannerItemId(null);
    setView(idFromUrl ? "editor" : "generator");
    setEditorContext(context);
@@ -173,6 +174,7 @@ function ContentEngineContent() {
  if (controller.signal.aborted) return;
  setBriefData(brief);
  if (article) {
+ setArticleMetadata({ title: article.title, meta_title: article.meta_title, meta_description: article.meta_description });
  setArticleId(article.article_id);
  setFetchedHtml(article.html_content || "");
  setBriefData({ ...brief, article_id: article.article_id, primary_keyword: brief?.primary_keyword || article.primary_keyword || "", title_suggestions: brief?.title_suggestions || [article.title || ""] });
@@ -725,6 +727,7 @@ function ContentEngineContent() {
  key={`${wsId}:${idFromUrl || briefData?.primary_keyword || "editor"}`}
  articleId={articleId || briefData?.article_id || "new-draft"}
  workspaceId={wsId}
+ articleMetadata={articleMetadata}
  initialContent={initialHtml}
  primaryKeyword={briefData?.primary_keyword}
  secondaryKeywords={briefData?.secondary_keywords || []}

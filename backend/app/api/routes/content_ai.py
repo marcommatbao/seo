@@ -216,6 +216,31 @@ async def _workspace_brief_stream(account_id, **kwargs):
             await source.aclose()
 
 
+def _image_account_id(workspace_id, current_user):
+    if not workspace_id:
+        raise HTTPException(400, "Cần chọn website để dùng khoá tạo ảnh")
+    assert_workspace_access(workspace_id, current_user)
+    db = SessionLocal()
+    try:
+        return scan_account_id(workspace_id, db)
+    finally:
+        db.close()
+
+
+async def _workspace_image_stream(account_id, source):
+    try:
+        while True:
+            try:
+                with tenant_scope(account_id=account_id):
+                    chunk = await anext(source)
+            except StopAsyncIteration:
+                break
+            yield chunk
+    finally:
+        with tenant_scope(account_id=account_id):
+            await source.aclose()
+
+
 # ── Brief generate — standalone SSE ────
 
 @router.post("/brief/generate")
@@ -917,9 +942,8 @@ async def enhance_article_images(
     base64 data URI — không lưu ổ đĩa cục bộ (container không có volume bền
     vững cho data/media/, ảnh sẽ mất khi redeploy).
     """
-    # 0 = chưa chọn workspace: ảnh lưu base64 trong bài, không đụng dữ liệu workspace nào.
-    if payload.workspace_id:
-        assert_workspace_access(payload.workspace_id, current_user)
+    # Resolve an authorized workspace owner before accessing provider credentials.
+    account_id = _image_account_id(payload.workspace_id, current_user)
     from app.services.imagen_service import generate_image
 
     headings = [h.strip() for h in payload.headings if h.strip()]
@@ -966,7 +990,7 @@ async def enhance_article_images(
         yield _sse_event("complete", {"results": results, "total": len(results)})
 
     return StreamingResponse(
-        _pipeline(),
+        _workspace_image_stream(account_id, _pipeline()),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     )
@@ -989,9 +1013,8 @@ async def generate_section_image(
     Tạo 1 ảnh cho 1 heading. Không dùng Gemini — build prompt trực tiếp từ heading text.
     Trả về URL qua SSE (WordPress Media Library nếu có, base64 data URI nếu không).
     """
-    # 0 = chưa chọn workspace: ảnh lưu base64 trong bài, không đụng dữ liệu workspace nào.
-    if payload.workspace_id:
-        assert_workspace_access(payload.workspace_id, current_user)
+    # Resolve an authorized workspace owner before accessing provider credentials.
+    account_id = _image_account_id(payload.workspace_id, current_user)
     from app.services.imagen_service import generate_image
 
     async def _pipeline():
@@ -1025,7 +1048,7 @@ async def generate_section_image(
             yield _sse_event("error", {"message": str(e)[:200]})
 
     return StreamingResponse(
-        _pipeline(),
+        _workspace_image_stream(account_id, _pipeline()),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     )
@@ -1126,7 +1149,7 @@ async def inline_quality_check(payload: InlineQualityCheckRequest):
     quality_result = await run_full_quality_check(
         clean_text,
         existing_items=[],
-        use_gptzero=bool(__import__("app.config", fromlist=["get_settings"]).get_settings().GPTZERO_API_KEY),
+        use_gptzero=False,
     )
 
     return {
@@ -1137,6 +1160,9 @@ async def inline_quality_check(payload: InlineQualityCheckRequest):
         "flagged_count":     len(quality_result["flagged_sentences"]),
         "flagged_sentences": quality_result["flagged_sentences"],
         "error":             quality_result["error"],
+        "source": quality_result["source"],
+        "provenance": quality_result["provenance"],
+        "readability": quality_result["readability"],
     }
 
 
@@ -1275,28 +1301,28 @@ async def generate_thumbnail(
 ):
     """Generate a featured image thumbnail with Imagen 4, using article content for an accurate prompt."""
     # workspace_id is a multipart Form field here too (see /upload-thumbnail note above).
-    if workspace_id:
-        assert_workspace_access(workspace_id, current_user)
+    account_id = _image_account_id(workspace_id, current_user)
     from app.services.imagen_service import generate_image
 
     if not keyword:
         raise HTTPException(400, "Cần truyền keyword")
 
-    prompt = await _article_to_thumbnail_prompt(keyword, article_text)
-    img_result = await generate_image(prompt=prompt, index=0)
-    if img_result.error:
-        raise HTTPException(500, img_result.error)
+    with tenant_scope(account_id=account_id):
+        prompt = await _article_to_thumbnail_prompt(keyword, article_text)
+        img_result = await generate_image(prompt=prompt, index=0)
+        if img_result.error:
+            raise HTTPException(500, img_result.error)
 
-    from app.services.image_persistence import persist_generated_image
-    import uuid as _uuid, time as _time
-    fname = f"{int(_time.time())}_{_uuid.uuid4().hex[:8]}.jpg"
-    url = await persist_generated_image(
-        img_result.image_bytes,
-        workspace_id=workspace_id,
-        filename=fname,
-        alt_text=keyword,
-        mime_type=img_result.mime_type,
-    )
+        from app.services.image_persistence import persist_generated_image
+        import uuid as _uuid, time as _time
+        fname = f"{int(_time.time())}_{_uuid.uuid4().hex[:8]}.jpg"
+        url = await persist_generated_image(
+            img_result.image_bytes,
+            workspace_id=workspace_id,
+            filename=fname,
+            alt_text=keyword,
+            mime_type=img_result.mime_type,
+        )
     return {"url": url}
 
 
