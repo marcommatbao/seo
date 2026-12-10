@@ -78,7 +78,7 @@ test('unlinked/conflict/denied states explain next action and block editing', ()
 test('none/valid/stale show history, revision, editor route and unchecked human form', () => {
   for (const status of ['none', 'valid', 'stale']) {
     const html = render('ready', result(status));
-    assert.ok(html.includes(hash)); assert.ok(html.includes('/content-engine?id=8'));
+    assert.ok(html.includes(hash)); assert.ok(html.includes('/content-engine?id=d7da678d-53ef-4ae6-a0e5-ec341c3c226a'));
     assert.ok(html.includes('không cấp quyền xuất bản')); assert.ok(html.includes('Lịch sử duyệt'));
     assert.ok(html.includes('Ngày kiểm tra gần nhất')); assert.ok(!html.includes('checked=""'));
     assert.match(html, /disabled=""[^>]*>Lưu kết quả/);
