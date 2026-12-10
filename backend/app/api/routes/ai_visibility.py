@@ -498,3 +498,7 @@ def delete_prompt_set(set_id: str, workspace_id: int = Depends(_prompt_set_works
 # Registration through the existing router, including immutable dataset models.
 from app.geo_evaluations.routes import router as geo_evaluations_router
 router.include_router(geo_evaluations_router)
+
+# Internal aggregate CDP evidence: no publishing or generation integration.
+from app.cdp.routes import router as cdp_router
+router.include_router(cdp_router)

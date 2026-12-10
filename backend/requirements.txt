@@ -64,3 +64,6 @@ msal==1.39.0
 # MFA / 2FA (TOTP — Google Authenticator compatible)
 pyotp==2.10.0
 qrcode[pil]==8.2
+
+# Read-only internal CDP connector (uses explicit service-account file only)
+google-cloud-bigquery==3.38.0
