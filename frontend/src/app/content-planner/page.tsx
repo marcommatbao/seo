@@ -1,6 +1,6 @@
 "use client";
 import React, {
- useState, useEffect, useCallback, useMemo
+ useState, useEffect, useCallback, useMemo, useRef
 } from "react";
 import {
  Calendar, Zap, AlertTriangle, Lightbulb, FileEdit, PenTool, Eye, CalendarClock, CheckCircle, XCircle, CalendarPlus, Sparkles
@@ -22,6 +22,7 @@ import KpiBar from "./components/KpiBar";
 // We need AutoPopulateModal - we can re-create or copy it from content-calendar
 import AutoPopulateModal from "./components/AutoPopulateModal";
 
+import { isUnscheduled, latestFirst } from "./backlog";
 import styles from "./ContentPlanner.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL
@@ -130,6 +131,10 @@ export default function ContentPlannerPage() {
 
  const [activeTab, setActiveTab]
  = useState<Tab>("calendar");
+ const [unscheduledScope, setUnscheduledScope] = useState<string | null>(null);
+ const [itemsComplete, setItemsComplete] = useState(false);
+ const [loadedScope, setLoadedScope] = useState("");
+ const itemsRequest = useRef(0);
  const [items, setItems]
  = useState<ContentItem[]>([]);
  const [plans, setPlans]
@@ -263,6 +268,7 @@ export default function ContentPlannerPage() {
 
  // ── Fetch items ────────────────────
  const fetchItems = useCallback(async () => {
+ const request = ++itemsRequest.current;
  setLoading(true);
  setError(null);
  try {
@@ -273,7 +279,7 @@ export default function ContentPlannerPage() {
  if (currentPlanId) {
  params.set("plan_id", currentPlanId);
  }
- if (filters.page_type) params.set("page_type", filters.page_type);
+ if (filters.page_type) params.set("content_type", filters.page_type);
  if (filters.status) params.set("status", filters.status);
  if (filters.priority) params.set("priority", filters.priority);
  const res = await fetch(
@@ -283,11 +289,14 @@ export default function ContentPlannerPage() {
  `Lỗi ${res.status}: ${res.statusText}`
  );
  const data = await res.json();
+ if (request !== itemsRequest.current) return;
  setItems(data.items ?? []);
+ setLoadedScope(JSON.stringify([wsId, currentPlanId, filters]));
+ setItemsComplete(typeof data.total === "number" && data.total <= (data.items ?? []).length);
  } catch (err: any) {
- setError(err.message);
+ if (request === itemsRequest.current) setError(err.message);
  } finally {
- setLoading(false);
+ if (request === itemsRequest.current) setLoading(false);
  }
  }, [currentPlanId, wsId, filters, setError]);
 
@@ -652,10 +661,13 @@ export default function ContentPlannerPage() {
 
  {activeTab === "calendar" && (
  <CalendarTab
- items={items}
+ key={`${wsId}:${currentPlanId ?? "all"}`}
+ scopeKey={JSON.stringify([wsId, currentPlanId])}
+ complete={itemsComplete}
+ items={loadedScope === JSON.stringify([wsId, currentPlanId, filters]) ? items : []}
  month={currentMonth}
  onMonthChange={setCurrentMonth}
- onShowList={() => setActiveTab("list")}
+ onShowList={() => { setUnscheduledScope(JSON.stringify([wsId, currentPlanId])); setActiveTab("list"); }}
  onItemClick={openEdit}
  onDateClick={date =>
  openCreate({ publish_date: date })
@@ -679,7 +691,11 @@ export default function ContentPlannerPage() {
 
  {activeTab === "list" && (
  <ListView
- items={items}
+ key={JSON.stringify([wsId, currentPlanId, filters, unscheduledScope])}
+ unscheduledOnly={unscheduledScope === JSON.stringify([wsId, currentPlanId])}
+ onClearScope={() => setUnscheduledScope(null)}
+ complete={itemsComplete}
+ items={loadedScope === JSON.stringify([wsId, currentPlanId, filters]) ? (unscheduledScope === JSON.stringify([wsId, currentPlanId]) ? latestFirst(items.filter(isUnscheduled)) : items) : []}
  loading={loading}
  onItemClick={openEdit}
  onCreateItem={() => openCreate()}

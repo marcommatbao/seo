@@ -1,10 +1,11 @@
 "use client";
 import React, {
- useState, useCallback, useMemo
+ useState, useCallback, useMemo, useEffect
 } from "react";
 import {
  useReactTable,
  getCoreRowModel,
+ getPaginationRowModel,
  getSortedRowModel,
  getFilteredRowModel,
  flexRender,
@@ -14,13 +15,19 @@ import {
  RowSelectionState,
 } from "@tanstack/react-table";
 import { toast } from "sonner";
+import { FileText, Shield, X, Search } from "lucide-react";
+import type { ContentItemTab } from "./ContentItemModal";
+import { plannerWording as wording } from "../wording";
 import { ContentItem } from "../page";
 import styles from "../ContentPlanner.module.css";
 
 interface Props {
+ unscheduledOnly?: boolean;
+ complete?: boolean;
+ onClearScope?: () => void;
  items: ContentItem[];
  loading: boolean;
- onItemClick: (item: ContentItem) => void;
+ onItemClick: (item: ContentItem, tab?: ContentItemTab) => void;
  onCreateItem: () => void;
  onUpdateItem: (
  id: string, payload: Partial<ContentItem>
@@ -52,13 +59,13 @@ const STATUS_COLORS: Record<string,string> = {
 };
 
 export default function ListView({
- items, loading, onItemClick,
+ items, loading, onItemClick, unscheduledOnly = false, complete = true, onClearScope,
  onCreateItem, onUpdateItem,
  onDeleteItem, onBulkUpdate,
 }: Props) {
  const [sorting, setSorting]
  = useState<SortingState>(
- [{ id: "created_at", desc: true }]
+ []
  );
  const [globalFilter, setGlobalFilter]
  = useState("");
@@ -96,23 +103,29 @@ export default function ListView({
  id: "select",
  size: 40,
  header: ({ table }) => (
+ <label className={styles.selectionTarget} onClick={e => e.stopPropagation()}>
  <input
  type="checkbox"
- checked={table.getIsAllRowsSelected()}
+ aria-label="Chọn tất cả bài trên trang"
+ checked={table.getIsAllPageRowsSelected()}
  onChange={
- table.getToggleAllRowsSelectedHandler()
+ table.getToggleAllPageRowsSelectedHandler()
  }
  className={styles.checkbox}
  />
+ </label>
  ),
  cell: ({ row }) => (
+ <label className={styles.selectionTarget} onClick={e => e.stopPropagation()}>
  <input
  type="checkbox"
+ aria-label={`Chọn ${row.original.title}`}
  checked={row.getIsSelected()}
  onChange={row.getToggleSelectedHandler()}
  onClick={e => e.stopPropagation()}
  className={styles.checkbox}
  />
+ </label>
  ),
  }),
 
@@ -382,6 +395,14 @@ export default function ListView({
  },
  }),
 
+ columnHelper.display({
+ id: "evidenceActions",
+ header: wording.evidenceShort,
+ cell: ({ row }) => <div className={styles.backlogToolbar}>
+ <button type="button" className={styles.unscheduledListLink} aria-label={`${wording.brief}: ${row.original.title}`} onClick={e => { e.stopPropagation(); onItemClick(row.original, "brief"); }}><FileText size={16} />{wording.brief}</button>
+ <button type="button" className={styles.unscheduledListLink} aria-label={`${wording.evidence}: ${row.original.title}`} onClick={e => { e.stopPropagation(); onItemClick(row.original, "evidence"); }}><Shield size={16} />{wording.evidenceShort}</button>
+ </div>,
+ }),
  // Actions
  columnHelper.display({
  id: "actions",
@@ -430,17 +451,25 @@ export default function ListView({
  onGlobalFilterChange: setGlobalFilter,
  onColumnFiltersChange: setColumnFilters,
  onRowSelectionChange: setRowSelection,
+ initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+ getPaginationRowModel: getPaginationRowModel(),
  getCoreRowModel: getCoreRowModel(),
  getSortedRowModel: getSortedRowModel(),
  getFilteredRowModel: getFilteredRowModel(),
  });
 
- const selectedIds = Object.keys(rowSelection);
+ // Bulk updates are always restricted to selected rows visible on this page.
+ const pageRows = table.getRowModel().rows;
+ const selectedIds = pageRows.filter(row => row.getIsSelected()).map(row => row.id);
+ const selectionScope = pageRows.map(row => row.id).join("|");
+ useEffect(() => { setRowSelection({}); setBulkOpen(false); }, [selectionScope, globalFilter, columnFilters, sorting]);
+
 
  async function handleBulkAction(
  field: string, value: any
  ) {
  setBulkOpen(false);
+ if (!selectedIds.length) return;
  try {
  await onBulkUpdate(selectedIds, {
  [field]: value
@@ -456,24 +485,32 @@ export default function ListView({
 
  return (
  <div className={styles.listView}>
+ {unscheduledOnly && <div className={styles.backlogToolbar}>
+ <span className={styles.typeChip}>{wording.unscheduled}</span>
+ <button type="button" className={styles.unscheduledListLink} onClick={onClearScope}><X size={16} />{wording.clearScope}</button>
+ {sorting.length === 0 && <span>{wording.latest}</span>}
+ </div>}
+ {!complete && <p className={styles.unscheduledHelp}>{wording.partialCoverage}</p>}
  {/* Toolbar */}
  <div className={styles.listToolbar}>
  <div className={styles.searchBox}>
- <span className={styles.searchIcon}>🔍</span>
+ <Search className={styles.searchIcon} size={16} aria-hidden="true" />
  <input
  type="text"
- placeholder="Tìm title, keyword..."
+ aria-label={wording.search}
+ placeholder={wording.search}
  value={globalFilter}
  onChange={e =>
- setGlobalFilter(e.target.value)
+ { setGlobalFilter(e.target.value); table.setPageIndex(0); setRowSelection({}); }
  }
  className={styles.searchInput}
  />
  {globalFilter && (
  <button
  className={styles.searchClear}
- onClick={() => setGlobalFilter("")}
- >✕</button>
+ aria-label="Xóa tìm kiếm"
+ onClick={() => { setGlobalFilter(""); table.setPageIndex(0); setRowSelection({}); }}
+ ><X size={16} /></button>
  )}
  </div>
  <div className={styles.listActions}>
@@ -514,6 +551,8 @@ export default function ListView({
  <select
  className={styles.filterSelect}
  onChange={e => {
+ table.setPageIndex(0);
+ setRowSelection({});
  const v = e.target.value;
  setColumnFilters(prev => {
  const rest = prev.filter(
@@ -535,6 +574,8 @@ export default function ListView({
  <select
  className={styles.filterSelect}
  onChange={e => {
+ table.setPageIndex(0);
+ setRowSelection({});
  const v = e.target.value;
  setColumnFilters(prev => {
  const rest = prev.filter(
@@ -554,10 +595,15 @@ export default function ListView({
  ))}
  </select>
  <span className={styles.resultCount}>
- {table.getRowModel().rows.length} kết quả
+ {wording.showing(table.getRowModel().rows.length, table.getFilteredRowModel().rows.length)}
  </span>
  </div>
 
+ <nav className={styles.backlogToolbar} aria-label="Phân trang danh sách bài">
+ <button type="button" className={styles.unscheduledListLink} disabled={!table.getCanPreviousPage()} onClick={() => { setRowSelection({}); table.previousPage(); }}>{wording.previous}</button>
+ <span>Trang {table.getState().pagination.pageIndex + 1}/{Math.max(1, table.getPageCount())}</span>
+ <button type="button" className={styles.unscheduledListLink} disabled={!table.getCanNextPage()} onClick={() => { setRowSelection({}); table.nextPage(); }}>{wording.next}</button>
+ </nav>
  {/* Table */}
  <div className={styles.tableWrapper}>
  <table className={styles.table}>

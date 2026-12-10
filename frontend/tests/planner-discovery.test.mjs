@@ -12,9 +12,12 @@ function compile(file, overrides={}) {
  mod._compile(ts.transpileModule(fs.readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file); return mod.exports;
 }
 const words=compile('../src/app/content-planner/wording.ts');
+const backlog=compile('../src/app/content-planner/backlog.ts');
+let previewState={limit:3,expanded:true,toggle:()=>{}};
 const Calendar=compile('../src/app/content-planner/components/CalendarTab.tsx',{
  react:{...React,useMemo:f=>f(),useRef:()=>({current:null})},
  '@fullcalendar/react':()=>null,'@fullcalendar/daygrid':{},'@fullcalendar/interaction':{},
+ '../backlog':backlog, '../useBacklogPreview':{useBacklogPreview:()=>previewState},
  '../wording':words,'../ContentPlanner.module.css':{__esModule:true,default:new Proxy({}, {get:(_,key)=>key})},
 }).default;
 function nodes(tree, predicate) {
@@ -36,7 +39,7 @@ test('renders all three filtered unscheduled titles, status and named actions; e
 });
 test('empty filtered scope keeps section and list navigation discoverable',()=>{
  const html=renderToStaticMarkup(Calendar({items:[],month:'2026-12'}));
- assert.ok(html.includes(words.plannerWording.unscheduledEmpty));assert.ok(html.includes(words.plannerWording.list));
+ assert.ok(html.includes(words.plannerWording.unscheduledEmpty));assert.ok(html.includes(words.plannerWording.viewAll(0)));
 });
 test('page keeps workspace and plan server filters, updates filter dependencies and wires modal tab',()=>{
  const page=fs.readFileSync(new URL('../src/app/content-planner/page.tsx',import.meta.url),'utf8');
@@ -90,4 +93,94 @@ test('long titles wrap in scoped cards and responsive CSS keeps accessible contr
  for(const rule of [/min-width: 768px/,/min-width: 1200px/,/repeat\(2, minmax\(0, 1fr\)\)/,/repeat\(3, minmax\(0, 1fr\)\)/,/overflow-wrap: anywhere/,/-webkit-line-clamp: 3/,/min-height: 44px/,/button:focus-visible/,/prefers-reduced-motion: reduce/]) assert.match(css,rule);
  const lum=h=>{const c=h.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
  for(const foreground of ['ababab','e2e2e2','63b0bd']) assert.ok((lum(foreground)+.05)/(lum('222222')+.05)>=4.5);
+});
+
+const fixture30=Array.from({length:30},(_,i)=>({...items[0],id:String(i+1).padStart(2,'0'),title:`Fixture ${i+1}`,content_type:'blog',priority:'medium',word_count_pct:0,updated_at:`2026-12-${String(i+1).padStart(2,'0')}T00:00:00Z`}));
+test('30 fixture items render only responsive preview slice with full filtered count',()=>{
+ for(const [limit,count] of [[3,3],[2,2],[1,1]]) {
+  previewState={limit,expanded:true,toggle:()=>{}};
+  const html=renderToStaticMarkup(Calendar({items:fixture30,month:'2026-12'}));
+  assert.equal((html.match(/class="unscheduledCard"/g)||[]).length,count);
+  assert.ok(html.includes(`Đang hiển thị ${count}/30 bài`));
+  assert.ok(html.includes('Xem tất cả 30 bài'));assert.ok(html.includes('Fixture 30'));
+ }
+ previewState={limit:3,expanded:false,toggle:()=>{}};
+ const html=renderToStaticMarkup(Calendar({items:fixture30,month:'2026-12'}));
+ assert.ok(html.includes('aria-expanded="false"'));assert.ok(html.includes('aria-controls="planner-backlog-preview"'));
+ assert.ok(!html.includes('class="unscheduledCard"'));
+ previewState={limit:3,expanded:true,toggle:()=>{}};
+});
+test('latest timestamp respects timezone, created fallback, deterministic equal IDs and unknown dates last stable',()=>{
+ const rows=[
+  {id:'unknownB'}, {id:'b',updated_at:'2026-12-02T07:00:00+07:00'},
+  {id:'a',updated_at:'2026-12-02T00:00:00Z'},
+  {id:'fallback',updated_at:'invalid',created_at:'2026-12-01T00:00:00Z'},
+  {id:'unknownA',updated_at:'invalid'},
+ ];
+ assert.deepEqual(backlog.latestFirst(rows).map(x=>x.id),['a','b','fallback','unknownB','unknownA']);
+ assert.equal(rows[0].id,'unknownB');
+ assert.deepEqual([backlog.previewLimit(true,true),backlog.previewLimit(false,true),backlog.previewLimit(false,false)],[3,2,1]);
+});
+test('collapse storage is scoped to workspace and plan and tolerates denied access',()=>{
+ const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+ assert.equal(backlog.readExpanded('[1,1]'),true);
+ backlog.writeExpanded('[1,1]',false);
+ assert.equal(backlog.readExpanded('[1,1]'),false);assert.equal(backlog.readExpanded('[1,2]'),true);assert.equal(backlog.readExpanded('[2,1]'),true);
+ globalThis.localStorage={getItem:()=>{throw Error('denied')},setItem:()=>{throw Error('denied')}};
+ assert.equal(backlog.readExpanded('denied'),true);assert.doesNotThrow(()=>backlog.writeExpanded('denied',false));
+ delete globalThis.localStorage;
+});
+test('List reuses TanStack pagination: renders ten of 30, searchable scope chip, direct brief/evidence',()=>{
+ const List=compile('../src/app/content-planner/components/ListView.tsx',{
+  '../wording':words,'../ContentPlanner.module.css':{},
+ }).default;
+ const html=renderToStaticMarkup(React.createElement(List,{items:fixture30,unscheduledOnly:true,onItemClick:()=>{},onCreateItem:()=>{}}));
+ assert.ok(html.includes('Đang hiển thị 10/30 bài'));assert.ok(html.includes('Trang 1/3'));
+ assert.ok(html.includes('Bỏ lọc chưa lên lịch'));assert.ok(html.includes('Tìm tiêu đề, từ khóa'));
+ assert.ok(html.includes('Fixture 10'));assert.ok(!html.includes('Fixture 11'));
+ assert.ok(html.includes('Xem brief: Fixture 1'));assert.ok(html.includes('Căn cứ &amp; đánh giá: Fixture 1'));
+});
+test('partial loaded coverage never claims all items',()=>{
+ const html=renderToStaticMarkup(Calendar({items:fixture30,month:'2026-12',complete:false}));
+ assert.ok(html.includes(words.plannerWording.partialCoverage));assert.ok(html.includes('Xem 30 bài đã tải'));assert.ok(!html.includes('Xem tất cả'));
+});
+test('scope transfer preserves upstream filters, date exclusions, page resets and bulk safety guards',()=>{
+ const page=fs.readFileSync(new URL('../src/app/content-planner/page.tsx',import.meta.url),'utf8');
+ assert.ok(page.includes('setUnscheduledScope(JSON.stringify([wsId, currentPlanId]))'));
+ assert.ok(page.includes('latestFirst(items.filter(isUnscheduled))'));
+ assert.ok(page.includes('params.set("content_type", filters.page_type)'));
+ for(const row of [{publish_date:'2026-12-01'},{deadline:'2026-12-01'},{publish_date:'2026-12-01',deadline:'2026-12-01'}]) assert.equal(backlog.isUnscheduled(row),false);
+ assert.equal(backlog.isUnscheduled({}),true);
+ const list=fs.readFileSync(new URL('../src/app/content-planner/components/ListView.tsx',import.meta.url),'utf8');
+ assert.ok(list.includes('getToggleAllPageRowsSelectedHandler'));
+ assert.ok(list.includes('pageRows.filter(row => row.getIsSelected()).map(row => row.id)'));
+ assert.ok(list.includes('table.setPageIndex(0)'));assert.ok(list.includes('if (!selectedIds.length) return'));
+ assert.ok(page.includes('key={JSON.stringify([wsId, currentPlanId, filters, unscheduledScope])}'));
+});
+test('responsive hook hydrates without cards, responds to media changes, toggles with denied storage',()=>{
+ let server=true,refs=[],refIndex=0,subscriptions=[];
+ const events=new Map();let desktop=false,tablet=false;
+ const media=new Map(['(min-width: 1200px)','(min-width: 768px)'].map(query=>[query,{get matches(){return query.includes('1200')?desktop:tablet},addEventListener:(_,fn)=>events.set(query,fn),removeEventListener:()=>{}}]));
+ globalThis.window={matchMedia:q=>media.get(q),addEventListener:(e,fn)=>events.set(e,fn),removeEventListener:()=>{},dispatchEvent:e=>events.get(e.type)?.()};
+ globalThis.localStorage={getItem:()=>{throw Error('denied')},setItem:()=>{throw Error('denied')}};
+ const hook=compile('../src/app/content-planner/useBacklogPreview.ts',{
+  './backlog':backlog,
+  react:{useCallback:fn=>fn,useRef:value=>refs[refIndex++]??(refs[refIndex-1]={current:value}),useSyncExternalStore:(subscribe,snapshot,ssr)=>{subscriptions.push(subscribe);return server?ssr():snapshot();}},
+ }).useBacklogPreview;
+ const render=scope=>{refIndex=0;return hook(scope)};
+ assert.deepEqual([render('a').limit,render('a').expanded],[0,false]);
+ server=false;assert.equal(render('a').limit,1);assert.equal(render('a').expanded,true);
+ tablet=true;assert.equal(render('a').limit,2);desktop=true;assert.equal(render('a').limit,3);
+ let notified=0;const cleanup=subscriptions[0](()=>notified++);events.get('(min-width: 1200px)')();assert.equal(notified,1);cleanup();
+ render('a').toggle();assert.equal(render('a').expanded,false);assert.equal(render('b').expanded,true);
+ delete globalThis.window;delete globalThis.localStorage;
+});
+test('real TanStack rows paginate/search and select only current page',()=>{
+ const {createTable,getCoreRowModel,getFilteredRowModel,getPaginationRowModel}=require('@tanstack/react-table');
+ let state={pagination:{pageIndex:0,pageSize:10},globalFilter:'',rowSelection:{}};
+ const table=createTable({data:fixture30,columns:[{accessorKey:'title'}],state,getRowId:r=>r.id,getCoreRowModel:getCoreRowModel(),getFilteredRowModel:getFilteredRowModel(),getPaginationRowModel:getPaginationRowModel(),onStateChange:updater=>{state=typeof updater==='function'?updater(state):updater;table.setOptions(o=>({...o,state}));}});
+ table.toggleAllPageRowsSelected(true);assert.equal(table.getRowModel().rows.filter(r=>r.getIsSelected()).length,10);
+ table.nextPage();assert.equal(table.getRowModel().rows.filter(r=>r.getIsSelected()).length,0);
+ table.setGlobalFilter('Fixture 30');table.setPageIndex(0);
+ assert.deepEqual(table.getRowModel().rows.map(r=>r.original.title),['Fixture 30']);assert.equal(table.getRowModel().rows.filter(r=>r.getIsSelected()).length,0);
 });

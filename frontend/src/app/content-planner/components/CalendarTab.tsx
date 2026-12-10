@@ -4,13 +4,18 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { toast } from "sonner";
-import { CalendarClock, FileText, Shield, ArrowUpRight } from "lucide-react";
+import { CalendarClock, FileText, Shield, ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import { ContentItem } from "../page";
 import { plannerWording as wording } from "../wording";
 import type { ContentItemTab } from "./ContentItemModal";
 import styles from "../ContentPlanner.module.css";
 
+import { isUnscheduled, latestFirst } from "../backlog";
+import { useBacklogPreview } from "../useBacklogPreview";
+
 interface Props {
+ scopeKey?: string;
+ complete?: boolean;
  items: ContentItem[];
  month: string;
  onMonthChange: (m: string) => void;
@@ -49,11 +54,13 @@ function isLight(hex: string) {
 }
 
 export default function CalendarTab({
- items, month, onMonthChange,
+ items, month, onMonthChange, scopeKey = "default", complete = true,
  onItemClick, onShowList, onDateClick, onUpdateItem, onDeleteItem,
 }: Props) {
  const calRef = useRef<any>(null);
- const unscheduledItems = items.filter(item => !item.publish_date && !item.deadline);
+ const unscheduledItems = latestFirst(items.filter(isUnscheduled));
+ const { limit, expanded, toggle } = useBacklogPreview(scopeKey);
+ const preview = expanded ? unscheduledItems.slice(0, limit) : [];
 
  const events = useMemo(() =>
  items
@@ -107,11 +114,19 @@ export default function CalendarTab({
  </p>
  </div>
  <button type="button" className={styles.unscheduledListLink} onClick={onShowList}>
- {wording.list}<ArrowUpRight size={16} aria-hidden="true" />
+ {complete ? wording.viewAll(unscheduledItems.length) : wording.viewLoaded(unscheduledItems.length)}<ArrowUpRight size={16} aria-hidden="true" />
  </button>
  </header>
- {unscheduledItems.length > 0 && <ul className={styles.unscheduledGrid}>
- {unscheduledItems.map(item => (
+ <div className={styles.backlogToolbar}>
+ <button type="button" className={styles.unscheduledListLink} aria-expanded={expanded} aria-controls="planner-backlog-preview" onClick={toggle}>
+ {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{expanded ? wording.collapse : wording.expand}
+ </button>
+ <span>{wording.latest} · {wording.showing(preview.length, unscheduledItems.length)}</span>
+ </div>
+ {!complete && <p className={styles.unscheduledHelp}>{wording.partialCoverage}</p>}
+ <div id="planner-backlog-preview" hidden={!expanded}>
+ {preview.length > 0 && <ul className={styles.unscheduledGrid}>
+ {preview.map(item => (
  <li key={item.id} className={styles.unscheduledCard}>
  <div className={styles.unscheduledMetadata}>
  <span>{wording.article}</span>
@@ -131,6 +146,7 @@ export default function CalendarTab({
  </li>
  ))}
  </ul>}
+ </div>
  </section>
  <FullCalendar
  ref={calRef}
