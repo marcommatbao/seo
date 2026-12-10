@@ -19,6 +19,7 @@ export function useWorkspaceContextSync(
   workspaces: { id: number }[],
   selectedId: number,
   setSelectedId: (id: number) => void,
+  explicitWorkspaceId?: number,
 ) {
   const storeId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setStore = useWorkspaceStore((s) => s.setWorkspace);
@@ -32,14 +33,16 @@ export function useWorkspaceContextSync(
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("workspace")
         : null;
-    if (fromUrl && workspaces.some((w) => w.id === Number(fromUrl))) {
+    if (explicitWorkspaceId && workspaces.some((w) => w.id === explicitWorkspaceId)) {
+      preferred = explicitWorkspaceId;
+    } else if (fromUrl && workspaces.some((w) => w.id === Number(fromUrl))) {
       preferred = Number(fromUrl);
     } else if (storeId && workspaces.some((w) => w.id === storeId)) {
       preferred = storeId;
     }
     if (preferred && preferred !== selectedId) setSelectedId(preferred);
     seeded.current = true;
-  }, [workspaces, storeId, selectedId, setSelectedId]);
+  }, [workspaces, storeId, selectedId, setSelectedId, explicitWorkspaceId]);
 
   // 2. Mirror local selection → global store + URL (no history spam).
   useEffect(() => {

@@ -144,7 +144,7 @@ function ContentEngineContent() {
  }, [context, idFromUrl]);
 
  // Keep this page's site in sync with the global workspace store + URL.
- useWorkspaceContextSync(workspaces, Number(wsId), (id) => setWsId(String(id)));
+ useWorkspaceContextSync(workspaces, Number(wsId), (id) => setWsId(String(id)), wsIdParam ? Number(wsIdParam) : undefined);
 
  const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
