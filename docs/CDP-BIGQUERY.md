@@ -10,13 +10,22 @@ workspace overrides.
 
 ## Credential prerequisite (main/operator)
 
-Mount a dedicated service-account JSON file outside the repository and set
-`CDP_GOOGLE_APPLICATION_CREDENTIALS` to its **file path**. An explicitly set
-`GOOGLE_APPLICATION_CREDENTIALS` file path is also supported, but must contain
-the same dedicated identity. Never paste JSON into either variable.
+For VibeHost env-only deployment, configure `CDP_GOOGLE_SERVICE_ACCOUNT_JSON`
+as a backend **secret** environment variable containing the dedicated service-account
+JSON (maximum 32768 UTF-8 bytes). Credentials are constructed directly in memory;
+no temporary file is created. Never put its contents in docs, logs, source control,
+build arguments or frontend environment variables.
+
+Alternatively, mount a dedicated service-account JSON file outside the repository
+and set `CDP_GOOGLE_APPLICATION_CREDENTIALS` to its **file path**. An explicitly set
+`GOOGLE_APPLICATION_CREDENTIALS` file path is also supported when dedicated JSON is
+absent, but must contain the same dedicated identity. Never paste JSON into either
+path variable. Setting both dedicated JSON and dedicated path variables is rejected
+(even if empty). Explicit JSON takes precedence over the generic path; empty,
+invalid, oversized or mismatched JSON fails closed without any fallback.
 Required identity: `genseo-reader@tough-anagram-490809-k3.iam.gserviceaccount.com`,
 project_id `tough-anagram-490809-k3`, type service_account, Google OAuth token URI.
-Grant dataset Data Viewer and project Job User. No existing GSC key, JSON env
+Grant dataset Data Viewer and project Job User. No existing GSC key, unrelated JSON env
 variable, user ADC or SDK credential fallback is used. No secret is returned
 or logged. This workspace currently has no live authentication configured.
 Install the pinned backend dependency through normal deployment tooling;

@@ -34,3 +34,6 @@ dump.txt
 archive/
 tests/
 test_*.py
+
+# Dedicated local CDP credential
+genseo-reader.json

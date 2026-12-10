@@ -51,16 +51,22 @@ def valid_site(value):
 
 
 def connect():
-    # GOOGLE_APPLICATION_CREDENTIALS is an explicit file deployment setting,
-    # not JSON, not workspace GSC credentials and not implicit SDK ADC.
-    path = os.environ.get('CDP_GOOGLE_APPLICATION_CREDENTIALS') or os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
-    if not path:
-        raise CDPError('not_configured')
+    # Explicit JSON is dedicated to CDP; its presence must never fall back.
+    secret_json = os.environ.get('CDP_GOOGLE_SERVICE_ACCOUNT_JSON')
+    dedicated_path = os.environ.get('CDP_GOOGLE_APPLICATION_CREDENTIALS')
     try:
-        p = Path(path)
-        if not p.is_file() or p.stat().st_size > 32768:
-            raise ValueError()
-        info = json.loads(p.read_text())
+        if secret_json is not None:
+            if dedicated_path is not None or len(secret_json.encode('utf-8')) > 32768:
+                raise ValueError()
+            info = json.loads(secret_json)
+        else:
+            path = dedicated_path or os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
+            if not path:
+                raise ValueError()
+            p = Path(path)
+            if not p.is_file() or p.stat().st_size > 32768:
+                raise ValueError()
+            info = json.loads(p.read_text())
         if (info.get('type') != 'service_account' or info.get('project_id') != PROJECT
                 or info.get('client_email') != EMAIL
                 or info.get('token_uri') != 'https://oauth2.googleapis.com/token'):

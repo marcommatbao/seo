@@ -1,11 +1,131 @@
 """Offline only: no SDK installation, credentials, ADC or provider calls."""
 import sys
+import json
 from datetime import date
 from types import SimpleNamespace as NS, ModuleType
 from unittest.mock import Mock
 import pytest
 from fastapi import HTTPException
 from app.cdp import service as s
+
+
+@pytest.fixture(autouse=True)
+def isolated_credential_env(monkeypatch):
+    for name in ('CDP_GOOGLE_SERVICE_ACCOUNT_JSON',
+                 'CDP_GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_APPLICATION_CREDENTIALS'):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def credential_sdk(monkeypatch, sdk):
+    oauth = ModuleType('google.oauth2')
+    oauth.service_account = NS(Credentials=Mock())
+    auth = ModuleType('google.auth')
+    auth.default = Mock(side_effect=AssertionError('ADC must not be used'))
+    monkeypatch.setitem(sys.modules, 'google.oauth2', oauth)
+    monkeypatch.setitem(sys.modules, 'google.oauth2.service_account', oauth.service_account)
+    monkeypatch.setitem(sys.modules, 'google.auth', auth)
+    sdk.Client = Mock()
+    yield oauth.service_account.Credentials, sdk.Client
+    auth.default.assert_not_called()
+
+
+def credential_info():
+    # Fabricated metadata only; no real private key and no SDK calls.
+    return dict(type='service_account', project_id=s.PROJECT,
+                client_email=s.EMAIL, token_uri='https://oauth2.googleapis.com/token')
+
+
+def test_json_credentials_in_memory(monkeypatch, credential_sdk):
+    credentials, bq_client = credential_sdk
+    info = credential_info()
+    monkeypatch.setenv('CDP_GOOGLE_SERVICE_ACCOUNT_JSON', json.dumps(info))
+    monkeypatch.setenv('GOOGLE_APPLICATION_CREDENTIALS', '/unused/generic.json')
+    check = Mock(side_effect=AssertionError('No file access'))
+    monkeypatch.setattr(s.Path, 'is_file', check)
+    monkeypatch.setattr(s.Path, 'read_text', check)
+    assert s.connect() is bq_client.return_value
+    check.assert_not_called()
+    credentials.from_service_account_info.assert_called_once_with(
+        info, scopes=['https://www.googleapis.com/auth/bigquery.readonly'])
+    bq_client.assert_called_once_with(project=s.PROJECT,
+        credentials=credentials.from_service_account_info.return_value, location=s.LOCATION)
+
+
+@pytest.mark.parametrize('raw', ['', '{broken', 'null', '[]', '"text"', ' ' * 32769,
+                                  'é' * 16385])
+def test_invalid_json_no_fallback(monkeypatch, credential_sdk, raw):
+    credentials, bq_client = credential_sdk
+    monkeypatch.setenv('CDP_GOOGLE_SERVICE_ACCOUNT_JSON', raw)
+    monkeypatch.setenv('GOOGLE_APPLICATION_CREDENTIALS', '/unused/generic.json')
+    check = Mock(side_effect=AssertionError('No fallback file access'))
+    monkeypatch.setattr(s.Path, 'is_file', check)
+    with pytest.raises(s.CDPError, match='not_configured'):
+        s.connect()
+    check.assert_not_called()
+    credentials.from_service_account_info.assert_not_called()
+    bq_client.assert_not_called()
+
+
+@pytest.mark.parametrize('field,value', [('type', 'authorized_user'),
+    ('project_id', 'other-project'), ('client_email', 'other@example.com'),
+    ('token_uri', 'https://example.com/token')])
+def test_json_wrong_identity(monkeypatch, credential_sdk, field, value):
+    credentials, bq_client = credential_sdk
+    info = credential_info()
+    info[field] = value
+    monkeypatch.setenv('CDP_GOOGLE_SERVICE_ACCOUNT_JSON', json.dumps(info))
+    with pytest.raises(s.CDPError, match='not_configured'):
+        s.connect()
+    credentials.from_service_account_info.assert_not_called()
+    bq_client.assert_not_called()
+
+
+@pytest.mark.parametrize('path', ['', '/unused/dedicated.json'])
+def test_json_dedicated_path_conflict(monkeypatch, credential_sdk, path):
+    credentials, bq_client = credential_sdk
+    monkeypatch.setenv('CDP_GOOGLE_SERVICE_ACCOUNT_JSON', json.dumps(credential_info()))
+    monkeypatch.setenv('CDP_GOOGLE_APPLICATION_CREDENTIALS', path)
+    with pytest.raises(s.CDPError, match='not_configured'):
+        s.connect()
+    credentials.from_service_account_info.assert_not_called()
+    bq_client.assert_not_called()
+
+
+@pytest.mark.parametrize('variable', ['CDP_GOOGLE_APPLICATION_CREDENTIALS',
+                                     'GOOGLE_APPLICATION_CREDENTIALS'])
+def test_path_credentials_preserved(monkeypatch, tmp_path, credential_sdk, variable):
+    credentials, bq_client = credential_sdk
+    info = credential_info()
+    p = tmp_path / 'fabricated.json'
+    p.write_text(json.dumps(info))
+    monkeypatch.setenv(variable, str(p))
+    assert s.connect() is bq_client.return_value
+    credentials.from_service_account_info.assert_called_once_with(
+        info, scopes=['https://www.googleapis.com/auth/bigquery.readonly'])
+
+
+@pytest.mark.parametrize('size,accepted', [(32768, True), (32769, False)])
+def test_json_size_boundary(monkeypatch, credential_sdk, size, accepted):
+    credentials, bq_client = credential_sdk
+    raw = json.dumps(credential_info())
+    monkeypatch.setenv('CDP_GOOGLE_SERVICE_ACCOUNT_JSON', raw + ' ' * (size - len(raw)))
+    if accepted:
+        assert s.connect() is bq_client.return_value
+        credentials.from_service_account_info.assert_called_once()
+    else:
+        with pytest.raises(s.CDPError, match='not_configured'):
+            s.connect()
+        credentials.from_service_account_info.assert_not_called()
+        bq_client.assert_not_called()
+
+
+def test_no_credentials_never_uses_adc(credential_sdk):
+    credentials, bq_client = credential_sdk
+    with pytest.raises(s.CDPError, match='not_configured'):
+        s.connect()
+    credentials.from_service_account_info.assert_not_called()
+    bq_client.assert_not_called()
 
 
 @pytest.fixture

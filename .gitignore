@@ -86,3 +86,6 @@ backend/celerybeat-schedule*
 backend/.env.bak*
 backend/keys/*.enc
 backend/keys/*.pem
+
+# Dedicated local CDP credential
+backend/genseo-reader.json
