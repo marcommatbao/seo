@@ -21,6 +21,7 @@ import { Placeholder } from "@tiptap/extension-placeholder";
 import { toast } from "sonner";
 import { DraftSaveQueue, persistDraftContent } from "@/lib/draftSave";
 import SEOSidebar from "./SEOSidebar";
+import { WorkspaceTabs, type WorkspaceView } from "./WorkspaceTabs";
 import styles from "../ContentEngine.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL
@@ -125,8 +126,7 @@ export default function ContentEditor({
  onEnsureDraft,
 }: Props) {
 
- const [sidebarOpen, setSidebarOpen] =
- useState(true);
+ const [activeView, setActiveView] = useState<WorkspaceView>("edit");
  const [saving, setSaving] =
  useState(false);
  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
@@ -1045,7 +1045,9 @@ export default function ContentEditor({
  const hasBriefOutline = briefData?.outline && briefData.outline.length > 0;
 
  return (
- <div className={styles.editorLayout}>
+ <div className={styles.workspace}>
+ <WorkspaceTabs activeView={activeView} onChange={setActiveView} />
+ <div id="workspace-panel-edit" role="tabpanel" aria-labelledby="workspace-tab-edit" hidden={activeView !== "edit"} tabIndex={0} className={styles.editorLayout}>
 
  {/* ── Brief Reference Sidebar (Left) ─── */}
  {briefData && briefSidebarOpen && (
@@ -1457,13 +1459,9 @@ export default function ContentEditor({
  wordCount={wordCount}
  targetWordCount={targetWordCount}
  wordCountPct={wordCountPct}
- sidebarOpen={sidebarOpen}
  onSave={handleManualSave}
  onAutoImages={handleAutoImages}
  autoWriting={autoWriting}
- onToggleSidebar={() =>
- setSidebarOpen(p => !p)
- }
  lastSavedAt={lastSavedAt}
  autoSaveError={autoSaveError}
  />
@@ -1670,9 +1668,10 @@ export default function ContentEditor({
  </div>
  </div>
 
- {/* ── SEO Sidebar ──────────────── */}
- {sidebarOpen && (
+ </div>
+ {/* One shared state owner; switching views never unmounts the editor. */}
  <SEOSidebar
+ activeView={activeView}
  editor={editor}
  primaryKeyword={primaryKeyword}
  secondaryKeywords={secondaryKeywords}
@@ -1683,7 +1682,6 @@ export default function ContentEditor({
  articleMetadata={articleMetadata}
  briefData={briefData}
  />
- )}
  </div>
  );
 }
@@ -1696,7 +1694,7 @@ export default function ContentEditor({
 function EditorToolbar({
  editor, briefData, briefSidebarOpen, onToggleBriefSidebar, saving, wordCount,
  targetWordCount, wordCountPct,
- sidebarOpen, onSave, onAutoImages, autoWriting, onToggleSidebar,
+ onSave, onAutoImages, autoWriting,
  lastSavedAt, autoSaveError,
 }: any) {
  const savedLabel = (() => {
@@ -1945,21 +1943,7 @@ function EditorToolbar({
  </button>
  )}
 
- {/* Toggle sidebar */}
- <button
- className={[
- styles.sidebarToggleBtn,
- sidebarOpen
- ? styles.sidebarToggleBtnActive : "",
- ].join(" ")}
- onClick={onToggleSidebar}
- title={sidebarOpen
- ? "Ẩn SEO sidebar"
- : "Hiện SEO sidebar"
- }
- >
- 📊
- </button>
+
  </div>
  );
 }

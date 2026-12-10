@@ -1379,3 +1379,23 @@
  .editorPaper { padding: 20px; }
  .briefSidebar { flex: none; }
 }
+
+/* Workspace views share one mounted editor and one benchmark state owner. */
+.workspace { width: 100%; min-width: 0; max-width: 100%; }
+.workspace [hidden] { display: none !important; }
+.workspaceTabs, .checkGroups { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.workspaceTabs button, .checkGroups button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; max-width: 100%; }
+.workspaceTabs button[aria-selected="true"], .checkGroups button[aria-pressed="true"] { border-color: var(--primary); background: var(--surface-2); color: var(--primary); }
+.workspace :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.workspacePanel { width: 100%; min-width: 0; padding: 24px; overflow-wrap: anywhere; color: var(--text); }
+.checkSection { padding: 16px 0; line-height: 1.6; }
+.checkSection dd { margin: 0 0 16px; }
+.checkSection dt { color: var(--text-muted); }
+.workspace .editorMain { flex: 1 1 0; width: 100%; min-width: 0; }
+.workspace .toolBtn, .workspace .sidebarToggleBtn, .workspace .briefSidebarClose { min-width: 44px; min-height: 44px; }
+@container content-engine (max-width: 900px) {
+ .workspace .editorMain { flex: none; }
+ .workspacePanel { padding: 16px; }
+ .workspaceTabs { gap: 4px; padding: 8px; }
+ .workspaceTabs button { flex: 1 1 90px; padding: 8px; font-size: 14px; }
+}
