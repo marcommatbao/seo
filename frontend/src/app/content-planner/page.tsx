@@ -113,7 +113,7 @@ export default function ContentPlannerPage() {
 
  // Fetch workspaces on mount
  useEffect(() => {
- fetch(`${API}/api/v1/workspaces`)
+ fetch(`${API}/api/v1/workspaces/`)
  .then(r => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
  .then(data => {
  const list: WorkspaceOption[] = data.workspaces || data || [];
