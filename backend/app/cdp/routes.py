@@ -29,7 +29,7 @@ def run(operation, context=None):
         client = service.connect()
         return {**operation(client), **(context or {})}
     except Exception as exc:
-        return {'status': service.error_status(exc), **(context or {})}
+        return {**service.error_details(exc), **(context or {})}
     finally:
         if client is not None:
             client.close()

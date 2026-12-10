@@ -57,8 +57,10 @@ PII = re.compile(r'@|(?:\+?\d[\s().-]*){7,}|\b(?:user[_ -]?id|cookie|session[_ -
 
 
 class CDPError(Exception):
-    def __init__(self, status):
+    def __init__(self, status, reason_code=None):
+        super().__init__(status)
         self.status = status
+        self.reason_code = reason_code or status
 
 
 def valid_site(value, workspace_id=1):
@@ -108,6 +110,60 @@ def error_status(exc):
     return 'failed'
 
 
+# Only static codes leave the service, never provider text, SQL, rows or credentials.
+REASON_CODES = frozenset({
+    'failed', 'not_configured', 'no_permission', 'schema_mismatch',
+    'region_mismatch', 'budget_exceeded', 'estimate_unavailable',
+    'row_metric_invalid', 'row_site_mismatch', 'row_date_invalid',
+    'provider_bad_request', 'provider_invalid_query', 'provider_quota_exceeded',
+    'provider_rate_limited', 'provider_timeout', 'provider_unavailable',
+    'provider_not_found', 'provider_internal_error', 'provider_billing_limit_exceeded',
+})
+BAD_REQUEST_REASONS = {
+    'invalidQuery': 'provider_invalid_query',
+    'billingTierLimitExceeded': 'provider_billing_limit_exceeded',
+    'quotaExceeded': 'provider_quota_exceeded',
+    'rateLimitExceeded': 'provider_rate_limited',
+    'jobRateLimitExceeded': 'provider_rate_limited',
+    'resourcesExceeded': 'provider_quota_exceeded',
+    'responseTooLarge': 'provider_quota_exceeded',
+}
+PROVIDER_REASONS = {
+    'Forbidden': 'no_permission', 'Unauthorized': 'no_permission',
+    'PermissionDenied': 'no_permission',
+    'ResourceExhausted': 'provider_quota_exceeded',
+    'TooManyRequests': 'provider_quota_exceeded',
+    'DeadlineExceeded': 'provider_timeout', 'GatewayTimeout': 'provider_timeout',
+    'ServiceUnavailable': 'provider_unavailable', 'NotFound': 'provider_not_found',
+    'InternalServerError': 'provider_internal_error',
+}
+
+
+def error_details(exc):
+    status = error_status(exc)
+    if status not in {'failed', 'not_configured', 'no_permission',
+                      'schema_mismatch', 'region_mismatch'}:
+        status = 'failed'
+    reason = 'failed'
+    if isinstance(exc, CDPError):
+        if isinstance(exc.reason_code, str) and exc.reason_code in REASON_CODES:
+            reason = exc.reason_code
+    elif isinstance(exc, TimeoutError):
+        reason = 'provider_timeout'
+    elif type(exc).__name__ == 'BadRequest':
+        reason = 'provider_bad_request'
+        errors = getattr(exc, 'errors', None)
+        if isinstance(errors, (list, tuple)):
+            for error in errors:
+                code = error.get('reason') if isinstance(error, dict) else None
+                if isinstance(code, str) and code in BAD_REQUEST_REASONS:
+                    reason = BAD_REQUEST_REASONS[code]
+                    break
+    else:
+        reason = PROVIDER_REASONS.get(type(exc).__name__, 'failed')
+    return {'status': status, 'reason_code': reason}
+
+
 def metadata(client, table):
     if table not in TABLES:
         raise CDPError('schema_mismatch')
@@ -130,7 +186,7 @@ def discover(client):
         try:
             result[table] = metadata(client, table)
         except Exception as exc:
-            result[table] = {'status': error_status(exc)}
+            result[table] = error_details(exc)
     statuses = {x['status'] for x in result.values()}
     return {'status': 'ready' if statuses <= {'ready', 'metadata_only'} else
             (next(iter(statuses)) if len(statuses) == 1 else 'partial'), 'tables': result}
@@ -174,9 +230,9 @@ def metric(value, integer=False):
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise CDPError('failed')
+        raise CDPError('failed', 'row_metric_invalid')
     if not math.isfinite(value) or value < 0 or (integer and not isinstance(value, int)):
-        raise CDPError('failed')
+        raise CDPError('failed', 'row_metric_invalid')
     return value
 
 
@@ -207,8 +263,10 @@ def read_rows(client, table, workspace_id=1, start=None, end=None):
         return bigquery.QueryJobConfig(dry_run=dry, use_query_cache=False,
                                       maximum_bytes_billed=MAX_BYTES, query_parameters=parameters)
     estimate = client.query(sql, job_config=config(True), location=LOCATION, timeout=TIMEOUT, retry=None, job_retry=None)
-    if estimate.total_bytes_processed is None or not 0 <= estimate.total_bytes_processed <= MAX_BYTES:
-        raise CDPError('failed')
+    if type(estimate.total_bytes_processed) is not int or estimate.total_bytes_processed < 0:
+        raise CDPError('failed', 'estimate_unavailable')
+    if estimate.total_bytes_processed > MAX_BYTES:
+        raise CDPError('failed', 'budget_exceeded')
     job = client.query(sql, job_config=config(False), location=LOCATION, timeout=TIMEOUT, retry=None, job_retry=None)
     try:
         rows = job.result(timeout=TIMEOUT, max_results=ROW_CAP, page_size=ROW_CAP, retry=None, job_retry=None)
@@ -217,7 +275,7 @@ def read_rows(client, table, workspace_id=1, start=None, end=None):
             if len(output) >= ROW_CAP:
                 break
             if row[site_column] not in sites:
-                raise CDPError('failed')
+                raise CDPError('failed', 'row_site_mismatch')
             cleaned = {}
             for key, types in SPECS[table].items():
                 value = row[key]
@@ -227,7 +285,7 @@ def read_rows(client, table, workspace_id=1, start=None, end=None):
                     cleaned[key] = None if value is None else safe_text(value)
                 elif types == {'DATE'}:
                     if value is not None and type(value) is not date:
-                        raise CDPError('failed')
+                        raise CDPError('failed', 'row_date_invalid')
                     cleaned[key] = value
                 else:
                     cleaned[key] = metric(value, 'INTEGER' in types)

@@ -127,7 +127,7 @@ def test_new_routes_guard_and_period_rejection(monkeypatch,path):
         else:
             assert api.get('/cdp/needs-map?workspace_id=2&start=2026-02-01&end=2026-01-01').status_code==422
         connect.assert_not_called()
-        assert api.get(url).json()==dict(status='not_configured',workspace_id=2,site='matbao.net')
+        assert api.get(url).json()==dict(status='not_configured',reason_code='not_configured',workspace_id=2,site='matbao.net')
         guard.assert_called_with(2,user,db)
         for account,site in [(2,'matbao.net'),(1,'matbao.in'),(1,'https://matbao.net.evil.org')]:
             ws.account_id,ws.site_url=account,site
@@ -161,3 +161,80 @@ def test_reviewed_schema_contract():
     assert s.SPECS[s.TABLES[4]]['du_lieu_den'] == {'DATE'}
     assert s.SPECS[s.TABLES[2]]['ctr'] == {'FLOAT', 'FLOAT64'}
     assert s.SPECS[s.TABLES[1]]['so_lan'] == {'INTEGER', 'INT64'}
+
+
+@pytest.mark.parametrize('index', [2, 4])
+@pytest.mark.parametrize('failure,expected', [
+    ('budget', 'budget_exceeded'), ('estimate', 'estimate_unavailable'),
+    ('metric', 'row_metric_invalid'), ('site', 'row_site_mismatch'),
+])
+def test_failure_reason_through_actual_run(monkeypatch, sdk, index, failure, expected):
+    from app.cdp import routes
+    table = s.TABLES[index]
+    data = row(table)
+    c, job = prepared(table, [data])
+    if failure in ('budget', 'estimate'):
+        c.query.side_effect = [NS(total_bytes_processed=
+            s.MAX_BYTES + 1 if failure == 'budget' else None)]
+    elif failure == 'metric':
+        data['click' if index == 2 else 'click_sau'] = 'secret-invalid-row'
+    else:
+        data['site'] = 'secret-other-site'
+    monkeypatch.setattr(s, 'connect', lambda: c)
+    result = routes.run(lambda client: s.read_rows(client, table, 2),
+                        {'workspace_id': 2, 'site': 'matbao.net'})
+    assert result == {'status': 'failed', 'reason_code': expected,
+                      'workspace_id': 2, 'site': 'matbao.net'}
+    c.close.assert_called_once()
+    if failure in ('budget', 'estimate'):
+        assert c.query.call_count == 1
+        job.result.assert_not_called()
+    else:
+        job.cancel.assert_called_once()
+
+
+@pytest.mark.parametrize('name,structured,expected,status', [
+    ('BadRequest', [{'reason': 'invalidQuery', 'message': 'secret-sql'}], 'provider_invalid_query', 'failed'),
+    ('BadRequest', [{'reason': 'secret-unknown'}], 'provider_bad_request', 'failed'),
+    ('BadRequest', None, 'provider_bad_request', 'failed'),
+    ('BadRequest', [{'reason': 'billingTierLimitExceeded'}], 'provider_billing_limit_exceeded', 'failed'),
+    ('BadRequest', [{'reason': 'quotaExceeded'}], 'provider_quota_exceeded', 'failed'),
+    ('BadRequest', [{'reason': 'rateLimitExceeded'}], 'provider_rate_limited', 'failed'),
+    ('BadRequest', [{'reason': ['secret-malformed']}], 'provider_bad_request', 'failed'),
+    ('ResourceExhausted', None, 'provider_quota_exceeded', 'failed'),
+    ('DeadlineExceeded', None, 'provider_timeout', 'failed'),
+    ('TimeoutError', None, 'provider_timeout', 'failed'),
+    ('ServiceUnavailable', None, 'provider_unavailable', 'failed'),
+    ('Forbidden', None, 'no_permission', 'no_permission'),
+    ('RuntimeError', None, 'failed', 'failed'),
+])
+@pytest.mark.parametrize('stage', ['metadata', 'dry_run', 'execute', 'result'])
+def test_provider_errors_sanitized_through_run(monkeypatch, sdk, name, structured, expected, status, stage):
+    from app.cdp import routes
+    # Fabricated provider classes: offline and compatible with lazy SDK imports.
+    cls = TimeoutError if name == 'TimeoutError' else type(name, (Exception,), {})
+    exc = cls('secret-sql SELECT private_row credential-token')
+    exc.errors = structured
+    c, job = prepared(s.TABLES[2], [])
+    if stage == 'metadata':
+        c.get_table.side_effect = exc
+    elif stage == 'dry_run':
+        c.query.side_effect = exc
+    elif stage == 'execute':
+        c.query.side_effect = [NS(total_bytes_processed=12), exc]
+    else:
+        job.result.side_effect = exc
+        job.cancel.side_effect = RuntimeError('secret-cancel')
+    monkeypatch.setattr(s, 'connect', lambda: c)
+    assert routes.run(lambda client: s.search_queries(client, 2)) == {
+        'status': status, 'reason_code': expected}
+    c.close.assert_called_once()
+
+
+def test_unknown_internal_diagnostics_are_allowlisted(monkeypatch):
+    from app.cdp import routes
+    c = Mock()
+    monkeypatch.setattr(s, 'connect', lambda: c)
+    def fail(_):
+        raise s.CDPError('secret-status', 'secret-reason')
+    assert routes.run(fail) == {'status': 'failed', 'reason_code': 'failed'}

@@ -306,7 +306,7 @@ def test_routes_auth_and_no_provider_on_invalid_requests(monkeypatch):
         app.dependency_overrides[get_current_active_user] = lambda: NS(role='admin', account_id=1)
         assert api.get('/cdp/needs?start=2026-12-01&end=2026-11-01').status_code == 422
         connect.assert_not_called()
-        assert api.get('/cdp/status').json() == {'status': 'not_configured', 'workspace_id': 1, 'site': 'matbao.in'}
+        assert api.get('/cdp/status').json() == {'status': 'not_configured', 'reason_code': 'not_configured', 'workspace_id': 1, 'site': 'matbao.in'}
         assert api.get('/cdp/needs?start=invalid&end=2026-11-01').status_code == 422
 
 
