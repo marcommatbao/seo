@@ -50,6 +50,6 @@ test('explicit refresh only; accessible native dialog and responsive disclosure 
  assert.doesNotMatch(sidebar, /autoCheckRef|serpTimerRef|setTimeout\(.*onRefresh/s);
  assert.match(sidebar, /signal: controller.signal/); assert.match(sidebar, /requestRef.current\?\.abort/); assert.match(sidebar, /if \(!controller.signal.aborted\) setSerpScore/);
  assert.match(sidebar, /showModal\(\)/); assert.match(sidebar, /onCancel=\{close\}/); assert.match(sidebar, /triggerRef.current\?\.focus\(\)/);
- assert.match(css, /max-width: 1199px/); assert.match(css, /width: min\(900px, calc\(100vw - 32px\)\)/);
+ assert.match(css, /@container content-engine \(max-width: 900px\)/); assert.match(css, /width: min\(900px, calc\(100vw - 32px\)\)/);
  assert.doesNotMatch(source('components/QualityScoreWidget.tsx'), /fetch\(|ai_prob|plagiarism_score|humanize/i);
 });
