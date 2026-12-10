@@ -16,18 +16,20 @@ interface SchemaResponse {
 }
 interface Props {
  editor: Editor; primaryKeyword: string; articleId?: string; workspaceId?: string;
+ selectedTool?: "copilot" | "links" | "schema";
  serpScore: { total_score: number | null } | null;
 }
 export default function SupplementalEditorTools(props: Props) {
  const [open, setOpen] = useState(false);
- const [tool, setTool] = useState<"copilot" | "links" | "schema" | null>(null);
+ const [localTool, setTool] = useState<"copilot" | "links" | "schema" | null>(null);
+ const tool = props.selectedTool ?? localTool;
  return <section className={styles.checkSection} aria-label="Công cụ bổ sung">
-  <button type="button" className={styles.qualityCheckBtn} aria-expanded={open} aria-controls="supplemental-editor-tools" onClick={() => { setOpen(!open); setTool(null); }}>Công cụ bổ sung</button>
-  {open && <div id="supplemental-editor-tools">
+  {!props.selectedTool && <button type="button" className={styles.qualityCheckBtn} aria-expanded={open} aria-controls="supplemental-editor-tools" onClick={() => { setOpen(!open); setTool(null); }}>Công cụ bổ sung</button>}
+  {(open || props.selectedTool) && <div id="supplemental-editor-tools">
    <p className={styles.qualityNote}>Tính năng nâng cao — đang chờ kiểm chứng độc lập với nhà cung cấp. Kết quả cần được rà soát; thao tác AI có thể phát sinh chi phí.</p>
-   <nav className={styles.checkGroups} aria-label="Chọn công cụ bổ sung">
+   {!props.selectedTool && <nav className={styles.checkGroups} aria-label="Chọn công cụ bổ sung">
     {([["copilot", "Copilot"], ["links", "Gợi ý liên kết nội bộ"], ["schema", "Schema"]] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={tool === key} onClick={() => setTool(key)}>{label}</button>)}
-   </nav>
+   </nav>}
    {tool === "copilot" && <CopilotPanel editor={props.editor} primaryKeyword={props.primaryKeyword} serpScore={props.serpScore} />}
    {tool === "links" && <InternalLinksPanel editor={props.editor} primaryKeyword={props.primaryKeyword} workspaceId={props.workspaceId} />}
    {tool === "schema" && (props.articleId && props.articleId !== "new-draft" ? <SchemaPanel key={`${props.workspaceId}:${props.articleId}`} articleId={props.articleId} workspaceId={props.workspaceId} /> : <p>Cần lưu bài viết trước khi mở schema.</p>)}

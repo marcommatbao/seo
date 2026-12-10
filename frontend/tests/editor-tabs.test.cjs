@@ -57,9 +57,10 @@ test('actual three-column React/TipTap editor: layout, draft, undo, image, discl
   assert.equal(await page.evaluate(()=>window.editorNode===document.querySelector('.tiptap')),true);
   assert.equal(await page.locator('.outlineTag').first().evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
   assert.equal(await page.getByRole('tab').count(),0);
-  await page.getByText('Rà soát câu',{exact:true}).click();
+  await page.getByRole('button',{name:'Câu chữ',exact:true}).click();
   assert.doesNotMatch(await page.locator('aside.seoSidebar').innerText(), /Flesch|Humanize|AI prob/);
   assert.equal(writes.length,0);
+  await page.getByRole('button',{name:'SEO',exact:true}).click();
   await page.getByRole('button',{name:'Cập nhật benchmark',exact:true}).click();
   await page.getByText(/1,700 từ trung bình/).waitFor(); assert.equal(writes.length,1); writes.length=0;
   await page.getByRole('button',{name:'Xem chi tiết SERP'}).click();
@@ -77,15 +78,20 @@ test('actual three-column React/TipTap editor: layout, draft, undo, image, discl
    console.log(JSON.stringify({width,...result}));
    assert.ok(result.scroll<=result.width,JSON.stringify(result));assert.ok(result.buttons);
    if(width>=1366){assert.equal(result.outline.y,result.editor.y);assert.equal(result.editor.y,result.quality.y);assert.ok(result.editor.width>=500);assert.ok(result.outline.right<=result.editor.x);assert.ok(result.editor.right<=result.quality.x);}
+   for (const label of ['Tổng quan','SEO','Câu chữ','Heading','Links','AI Chat']) {
+    await page.locator('.sidebarTabs').getByRole('button',{name:label,exact:true}).click();
+    assert.equal(await page.locator('.sidebarTabs button[aria-pressed="true"]').innerText(),label);
+    assert.equal(await page.locator('.sidebarTabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
+    assert.ok(await page.locator('.sidebarTabs button').evaluateAll(buttons=>buttons.every(el=>el.scrollWidth<=el.clientWidth+1)));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+   }
    await page.evaluate(()=>window.scrollTo(0,0));
    if(process.env.LAYOUT_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.LAYOUT_SCREENSHOT_DIR,`restored-editor-${width}.png`),fullPage:true});
   }
   assert.deepEqual(toolRequests,[], 'disclosures do not choose tools');
-  await page.getByRole('button',{name:'Công cụ bổ sung',exact:true}).click();
-  assert.deepEqual(toolRequests,[]);
-  await page.getByRole('button',{name:'Copilot',exact:true}).click();
+  await page.getByRole('button',{name:'AI Chat',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Gửi',exact:true}).count(),1);
-  await page.getByRole('button',{name:'Gợi ý liên kết nội bộ',exact:true}).click();
+  await page.getByRole('button',{name:'Links',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:/Phân tích Internal Links/}).count(),1);
   assert.deepEqual(toolRequests,[]);
   await page.getByRole('button',{name:'Schema',exact:true}).click();

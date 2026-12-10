@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { LayoutDashboard, Search, TextCursorInput, ListTree, Link2, Braces, MessageSquare } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import styles from "../ContentEngine.module.css";
 import SupplementalEditorTools from "./SupplementalEditorTools";
@@ -69,7 +70,7 @@ interface SerpScoreResult {
 }
 
 
-export default function SEOSidebar({ editor, primaryKeyword, secondaryKeywords = [], targetWordCount, wordCount,
+export default function SEOSidebar({ editor, primaryKeyword, secondaryKeywords = [], targetWordCount,
  articleId, workspaceId, initialNLPScore, articleMetadata, briefData }: Props) {
  const [serpScore, setSerpScore] = useState<SerpScoreResult | null>(initialNLPScore ?? null);
  const [serpLoading, setSerpLoading] = useState(false);
@@ -109,28 +110,57 @@ export default function SEOSidebar({ editor, primaryKeyword, secondaryKeywords =
  }, [primaryKeyword, editor, articleId, workspaceId, articleMetadata, language]);
 
 
+ const [tab, setTab] = useState("overview");
  const html = editor.getHTML();
  const text = editor.getText();
  const headings = [1, 2, 3].map(level => (html.match(new RegExp(`<h${level}\\b`, "gi")) || []).length);
  const images = html.match(/<img\b[^>]*>/gi) || [];
- const missingAlt = images.filter(image => !/\balt\s*=\s*["'][^"']+(["'])/i.test(image)).length;
+ const missingAlt = images.filter(image => {
+   const alt = image.match(/\salt\s*=\s*(["'])([\s\S]*?)\1/i);
+   return !alt || !alt[2].trim();
+ }).length;
  const links = html.match(/<a\b[^>]*href\s*=/gi) || [];
  const keywords = [primaryKeyword, ...secondaryKeywords].filter(Boolean);
- const groups = [["metadata", "Metadata"], ["headings", "Heading"], ["links", "Liên kết"], ["images", "Hình ảnh"], ["readability", "Rà soát câu"]];
+ const actualWords = text.trim().split(/\s+/).filter(Boolean).length;
+ const countKeyword = (keyword: string) => keyword.trim() ? text.toLocaleLowerCase().split(keyword.trim().toLocaleLowerCase()).length - 1 : 0;
+ const density = primaryKeyword.trim() && actualWords ? (countKeyword(primaryKeyword) * primaryKeyword.trim().split(/\s+/).length / actualWords * 100).toFixed(1) + "%" : "—";
+ const longParagraphs = (html.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || []).filter(p => p.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length > 100).length;
+ const checks = [
+   { label: "Tiêu đề", ok: !!articleMetadata?.title?.trim(), action: "Điền tiêu đề bài viết trong phần thông tin bài." },
+   { label: "Meta title", ok: !!articleMetadata?.meta_title?.trim(), action: "Điền meta title mô tả đúng chủ đề bài viết." },
+   { label: "Meta description", ok: !!articleMetadata?.meta_description?.trim(), action: "Viết meta description tóm tắt nội dung bài." },
+   { label: "Alt hình ảnh", ok: missingAlt === 0, action: `Rà ${missingAlt} ảnh thiếu mô tả alt; bổ sung cho ảnh mang thông tin, giữ alt rỗng nếu chỉ trang trí.` },
+   { label: "Đoạn văn", ok: longParagraphs === 0, action: `Rà ${longParagraphs} đoạn trên 100 đơn vị; tách đoạn khi chuyển ý.` },
+ ];
+ const passed = checks.filter(check => check.ok).length;
+ const tabs = [
+   ["overview", "Tổng quan", LayoutDashboard], ["seo", "SEO", Search], ["wording", "Câu chữ", TextCursorInput],
+   ["headings", "Heading", ListTree], ["links", "Links", Link2], ["schema", "Schema", Braces], ["copilot", "AI Chat", MessageSquare],
+ ] as const;
+ const suggestions = <section className={styles.sidebarCard} aria-label="Gợi ý chỉnh sửa">
+   <h3>Gợi ý chỉnh sửa <span className={styles.sidebarBadge}>{checks.length - passed} cần rà</span></h3>
+   {checks.filter(check => !check.ok).map(check => <p key={check.label} className={styles.sidebarWarning}><strong>{check.label}</strong><br/>{check.action}</p>)}
+   {passed === checks.length && <p>Không có cảnh báo trong 5 kiểm tra tại máy.</p>}
+ </section>;
  return <aside className={styles.seoSidebar} aria-label="Kiểm tra bài viết">
- <h2 className={styles.qualityHeading}>{qualityCopy.structure}</h2>
- <details className={styles.checkSection}><summary>Phạm vi kiểm tra</summary><p className={styles.qualityNote}>{qualityCopy.offlineLimit}</p></details>
- <p className={styles.qualitySummary}>{wordCount.toLocaleString()} từ · H2: {headings[1]} · {images.length} ảnh · {links.length} liên kết</p>
- {groups.map(([section, label]) => <details key={section} className={styles.checkSection}>
- <summary>{label}</summary>
- {section === "metadata" && <><h3>Metadata bài viết</h3><dl><dt>Tiêu đề</dt><dd>{articleMetadata?.title || "Chưa cung cấp"}</dd><dt>Meta title</dt><dd>{articleMetadata?.meta_title || "Chưa cung cấp"}</dd><dt>Meta description</dt><dd>{articleMetadata?.meta_description || "Chưa cung cấp"}</dd></dl><p>{wordCount.toLocaleString()} từ · Mục tiêu brief: {targetWordCount.toLocaleString()} từ (tham khảo, không bắt buộc).</p><p>Ngôn ngữ: {briefData?.language || "vi (mặc định)"}</p><h4>Từ khoá trong nội dung</h4>{keywords.map((keyword, index) => { const count = text.toLocaleLowerCase().split(keyword.toLocaleLowerCase()).length - 1; return <p key={index}>{keyword}: {count} lần · {wordCount ? (count * keyword.trim().split(/\s+/).length / wordCount * 100).toFixed(1) : "0"}%</p>; })}<p>{qualityCopy.densityLimit}</p></>}
- {section === "headings" && <><h3>Heading trong nội dung</h3><p>H1: {headings[0]} · H2: {headings[1]} · H3: {headings[2]}</p><p>{qualityCopy.headingLimit}</p></>}
- {section === "links" && <><h3>Liên kết</h3><p>{links.length} liên kết trong nội dung.</p><p>Rà đích đến, văn bản liên kết và nguồn dẫn theo nhu cầu người đọc. Chưa kiểm tra trạng thái URL; không có số lượng tối thiểu bắt buộc.</p></>}
- {section === "images" && <><h3>Hình ảnh</h3><p>{images.length} ảnh trong nội dung · {missingAlt} ảnh chưa có mô tả alt.</p><p>Rà mô tả theo vai trò ảnh; ảnh trang trí có thể dùng alt rỗng. Không có số lượng ảnh tối thiểu bắt buộc.</p></>}
- {section === "readability" && <QualityScoreWidget text={text} />}
- </details>)}
- <SerpScorePanel serpScore={serpScore} serpLoading={serpLoading} onRefresh={fetchSerpScore} error={serpError} />
- <SupplementalEditorTools key={`${workspaceId}:${articleId}`} editor={editor} primaryKeyword={primaryKeyword} articleId={articleId} workspaceId={workspaceId} serpScore={serpScore} />
+   <header className={styles.sidebarHeader}><div><span className={styles.sidebarEyebrow}>CHẤT LƯỢNG BÀI VIẾT</span><h2 className={styles.qualityHeading}>{qualityCopy.structure}</h2></div><span className={styles.sidebarBadge}>Tại máy</span></header>
+   <div className={styles.sidebarStats}>
+     <div><span>Số từ</span><strong>{actualWords.toLocaleString()}</strong><small>Brief: {targetWordCount.toLocaleString()} · tham khảo</small></div>
+     <div><span>Mật độ từ khoá</span><strong>{density}</strong><small>{primaryKeyword.trim() ? `${countKeyword(primaryKeyword)} lần xuất hiện` : "Chưa chọn từ khoá"}</small></div>
+     <div><span>Cấu trúc</span><strong>{passed}<small> / {checks.length}</small></strong><small>Kiểm tra đạt · quy tắc tại máy</small></div>
+     <div><span>Trong nội dung</span><strong>{links.length}<small> links</small></strong><small>{images.length} ảnh · {headings[1]} H2</small></div>
+   </div>
+   <nav className={styles.sidebarTabs} aria-label="Kiểm tra và công cụ bài viết">
+     {tabs.map(([key, label, Icon]) => <button type="button" key={key} aria-pressed={tab === key} aria-controls="editor-quality-panel" onClick={() => setTab(key)}><Icon size={14} aria-hidden="true"/><span>{label}</span></button>)}
+   </nav>
+   <div id="editor-quality-panel" className={styles.sidebarPanel} aria-label={tabs.find(([key]) => key === tab)?.[1]}>
+     {tab === "overview" && <>{suggestions}<button type="button" className={styles.qualityCheckBtn} onClick={() => setTab("seo")}>Xem gợi ý chỉnh sửa</button><details className={styles.checkSection}><summary>Phạm vi & cách tính</summary><p className={styles.qualityNote}>Cấu trúc: {passed}/{checks.length} kiểm tra đạt (tiêu đề, meta title, meta description, alt, đoạn văn). Không áp dụng yêu cầu số lượng ảnh hoặc liên kết.</p><p className={styles.qualityNote}>Số từ đếm theo khoảng trắng. {qualityCopy.densityLimit} {qualityCopy.offlineLimit}</p></details></>}
+     {tab === "seo" && <><section className={styles.sidebarCard}><h3>Metadata bài viết</h3><dl>{([["Tiêu đề", articleMetadata?.title], ["Meta title", articleMetadata?.meta_title], ["Meta description", articleMetadata?.meta_description]]).map(([label, value]) => <React.Fragment key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></React.Fragment>)}</dl><h3>Từ khoá trong nội dung</h3>{keywords.map((keyword, i) => <p key={i}>{keyword}: <strong>{countKeyword(keyword)} lần</strong></p>)}</section>{suggestions}<SerpScorePanel serpScore={serpScore} serpLoading={serpLoading} onRefresh={fetchSerpScore} error={serpError}/></>}
+     {tab === "wording" && <><QualityScoreWidget text={text}/>{longParagraphs > 0 && <p className={styles.sidebarWarning}>Rà {longParagraphs} đoạn trên 100 đơn vị; tách theo ý để dễ theo dõi.</p>}</>}
+     {tab === "headings" && <section className={styles.sidebarCard}><h3>Heading trong nội dung</h3><div className={styles.sidebarCounts}>{headings.map((count, i) => <span key={i}>H{i + 1} <strong>{count}</strong></span>)}</div><p>{qualityCopy.headingLimit}</p>{headings[0] > 1 && <p className={styles.sidebarWarning}>Có {headings[0]} H1 trong body. Rà lại cấp heading và H1 do template CMS tạo.</p>}<p>H2/H3 nên phản ánh các ý chính và ý phụ; không có số lượng bắt buộc.</p></section>}
+     {tab === "links" && <section className={styles.sidebarCard}><h3>Liên kết trong bài <span className={styles.sidebarBadge}>{links.length}</span></h3><p>Rà đích đến và văn bản liên kết theo nhu cầu người đọc. Chưa kiểm tra trạng thái URL.</p></section>}
+     {(tab === "links" || tab === "schema" || tab === "copilot") && <SupplementalEditorTools key={`${workspaceId}:${articleId}:${tab}`} selectedTool={tab} editor={editor} primaryKeyword={primaryKeyword} articleId={articleId} workspaceId={workspaceId} serpScore={serpScore}/>}
+   </div>
  </aside>;
 
 }

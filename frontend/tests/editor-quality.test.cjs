@@ -38,14 +38,14 @@ test('real article metadata forwarded independently of body H1 and brief title',
 test('mock sidebar and SERP panel render unavailable without fabricated numbers or origin claims', () => {
  const editor = { getText: () => 'Bài viết thủ công.', getHTML: () => '<h2>Bài viết</h2><p>Bài viết thủ công.</p>', state: { doc: {} } };
  const markup = render(React.createElement(Sidebar, { editor, primaryKeyword: 'bài viết', targetWordCount: 1200, wordCount: 4, initialNLPScore: { serp_benchmark: { avg_word_count: 1500 } } }));
- assert.match(markup, /Kiểm tra cấu trúc bài/); assert.match(markup, /Metadata bài viết/); assert.doesNotMatch(markup, /Dễ đọc|đọc dễ|Flesch/); assert.doesNotMatch(markup, /1500|1,500|1.500|AI prob|Humanize|khách hàng của chúng tôi/);
+ assert.match(markup, /Kiểm tra cấu trúc bài/); assert.match(markup, /Điền tiêu đề bài viết/); assert.doesNotMatch(markup, /Dễ đọc|đọc dễ|Flesch/); assert.doesNotMatch(markup, /1500|1,500|1.500|AI prob|Humanize|khách hàng của chúng tôi/);
  const panel = render(React.createElement(SerpScorePanel, { serpScore: { serp_benchmark: { avg_word_count: 1500 } }, serpLoading: false, onRefresh() {} }));
  assert.match(panel, /Chưa có benchmark đã xác minh/); assert.doesNotMatch(panel, /1500|1,500|64/);
  assert.match(render(React.createElement(Quality, { text: '' })), /Chưa có nội dung/);
 });
 test('partial, error and measured zero states remain explicit', () => {
- const panel = render(React.createElement(SerpScorePanel, { serpScore: { serp_benchmark: { ...observed, provenance: { ...observed.provenance, status: 'partial' }, competitor_benchmark: [{ title: 'Measured empty', url: 'https://example.com', word_count: 0, measurement_status: 'observed' }] } }, serpLoading: false, error: 'HTTP 503', onRefresh() {} }));
- assert.match(panel, /Dữ liệu một phần/); assert.match(panel, /HTTP 503/); assert.match(panel, /Đang giữ kết quả cũ/); assert.match(panel, /<td>0<\/td>/);
+ const panel = render(React.createElement(SerpScorePanel, { serpScore: { serp_benchmark: { ...observed, provenance: { ...observed.provenance, status: 'partial' }, competitor_benchmark: [{ title: 'Measured empty', url: 'https://example.com', word_count: 0, measurement_status: 'observed' }, { title: 'Unknown', url: 'https://example.org', word_count: null, measurement_status: 'unavailable' }] } }, serpLoading: false, error: 'HTTP 503', onRefresh() {} }));
+ assert.match(panel, /Dữ liệu một phần/); assert.match(panel, /HTTP 503/); assert.match(panel, /Đang giữ kết quả cũ/); assert.match(panel, /<td>0<\/td>/); assert.match(panel, /<td>Chưa đo<\/td>/);
 });
 test('explicit refresh only; accessible native dialog and workspace panels', () => {
  const sidebar = source('components/SEOSidebar.tsx'); const css = source('ContentEngine.module.css');
@@ -62,4 +62,14 @@ test('scoring drops base64 image bytes but retains image count and alt without m
  assert.ok(result.html.length < 200);
  assert.match(result.html, /<img src="embedded-image" alt="DNS hướng dẫn">/);
  assert.ok(body.includes('data:image/png;base64,'));
+});
+
+test('dashboard uses actual text counts, actionable warnings, no fake density for absent keyword', () => {
+ const editor = { getText: () => 'one two three', getHTML: () => '<p>' + 'word '.repeat(101) + '</p><img src="a">' };
+ const markup = render(React.createElement(Sidebar, {editor, primaryKeyword:'', targetWordCount:1000, wordCount:999}));
+ assert.match(markup, /<strong>3<\/strong>/); assert.doesNotMatch(markup, /999/);
+ assert.match(markup, /<strong>—<\/strong>/); assert.match(markup, /Rà 1 ảnh/); assert.match(markup, /Rà 1 đoạn/);
+ assert.equal((markup.match(/aria-pressed=/g)||[]).length, 7);
+ const quality = render(React.createElement(Quality, {text:'word '.repeat(31)+'. Short.'}));
+ assert.match(quality, /1 câu trên 30/); assert.doesNotMatch(quality, /AI.*%|Flesch/);
 });

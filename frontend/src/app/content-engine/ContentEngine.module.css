@@ -1405,3 +1405,29 @@
 .outlineTag { white-space: nowrap; flex-shrink: 0; }
 .workspace .seoSidebar { font-family: Arial, sans-serif; }
 .workspace .seoSidebar .checkSection p { margin: 8px 0; }
+
+/* Quality dashboard only: retain the existing editor columns and breakpoint. */
+.sidebarHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sidebarEyebrow { display: block; font-size: 10px; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 4px; }
+.sidebarBadge { display: inline-flex; align-items: center; white-space: nowrap; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+.sidebarStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sidebarStats > div { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.sidebarStats span { color: var(--text-muted); font-size: 12px; }
+.sidebarStats strong { font-size: 24px; font-weight: 650; line-height: 1.3; color: var(--text); }
+.sidebarStats small { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.sidebarTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 5px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.workspace .seoSidebar .sidebarTabs button { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow-wrap: normal; padding: 8px 2px; min-height: 36px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 12px; cursor: pointer; }
+.sidebarTabs svg { flex-shrink: 0; }
+.workspace .seoSidebar .sidebarTabs button[aria-pressed="true"] { background: var(--surface); border-color: var(--primary); color: var(--text); box-shadow: 0 1px 4px #0001; }
+.sidebarTabs button:focus-visible, .sidebarPanel button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sidebarPanel { display: flex; flex-direction: column; gap: 12px; }
+.sidebarCard { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.sidebarCard h3 { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; margin: 0 0 10px; }
+.sidebarCard p { margin: 8px 0 0; }
+.sidebarCard dl { margin: 0; }
+.sidebarCard dt { color: var(--text-muted); font-size: 12px; }
+.sidebarCard dd { margin: 2px 0 10px; }
+.sidebarWarning { padding: 8px 10px; border-left: 2px solid #d99b32; border-radius: 4px; background: #d99b3210; }
+.sidebarCounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sidebarCounts span { padding: 8px; background: var(--surface); border-radius: 6px; }
+.sidebarPanel input { min-width: 0; }
