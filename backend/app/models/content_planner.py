@@ -443,3 +443,28 @@ class CPEvidenceReview(Base):
     payload = Column(JSON, nullable=False)
     actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class CPDraftReview(Base):
+    """Append-only human decisions. Never projected into Article/provider context."""
+    __tablename__ = 'cp_draft_reviews'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    item_id = Column(Integer, ForeignKey('cp_items.id'), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey('workspaces.id'), nullable=False)
+    article_id = Column(String(36), ForeignKey('articles.id'), nullable=False)
+    content_hash = Column(String(64), nullable=False)
+    source_version = Column(Integer, nullable=False)
+    actor_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    decision = Column(String(20), nullable=False)
+    payload = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+# Audit records cannot be edited/deleted through the ORM; API exposes append only.
+from sqlalchemy import event
+
+
+@event.listens_for(CPDraftReview, 'before_update')
+@event.listens_for(CPDraftReview, 'before_delete')
+def _immutable_draft_review(*args):
+    raise ValueError('Draft review audit records are immutable')

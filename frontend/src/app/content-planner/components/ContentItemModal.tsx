@@ -4,13 +4,14 @@ import { X, Save, Trash2, Loader2, ArrowRight, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { ContentItem, ContentPlan } from "../page";
 import BriefGeneratorForm from "@/components/ContentPlanner/BriefGeneratorForm";
+import DraftReviewPanel from "@/components/draft-review/DraftReviewPanel";
 import EvidencePanel from "@/components/content-evidence/EvidencePanel";
 import { wording as evidenceWording } from "@/components/content-evidence/wording";
 import styles from "../ContentPlanner.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-export type ContentItemTab = "info" | "seo" | "brief" | "evidence" | "team" | "notes";
+export type ContentItemTab = "info" | "seo" | "brief" | "evidence" | "review" | "team" | "notes";
 
 interface Props {
  initialTab?: ContentItemTab;
@@ -212,10 +213,10 @@ export default function ContentItemModal({
  </div>
 
  {/* Tabs */}
- <div className="flex border-b border-gray-800 px-6 shrink-0">
- {([["info","Thông tin"],["seo","SEO"],["brief","AI Planner"],["evidence",evidenceWording.title],["team","Team"],["notes","Ghi chú"]] as const).map(([k, l]) => (
+ <div className="flex border-b border-gray-800 px-6 shrink-0 overflow-x-auto">
+ {([["info","Thông tin"],["seo","SEO"],["brief","AI Planner"],["evidence",evidenceWording.title],["review","Duyệt bản nháp"],["team","Team"],["notes","Ghi chú"]] as const).map(([k, l]) => (
  <button key={k} onClick={() => setTab(k as any)}
- className={`px-3 py-2 text-xs font-medium border-b-2 transition-all -mb-px ${tab === k ? "text-blue-400 border-blue-400" : "text-gray-500 border-transparent hover:text-gray-300"}`}>
+ className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-medium border-b-2 transition-all -mb-px ${tab === k ? "text-blue-400 border-blue-400" : "text-gray-500 border-transparent hover:text-gray-300"}`}>
  {l}
  </button>
  ))}
@@ -345,6 +346,7 @@ export default function ContentItemModal({
  )}
 
  {tab === "evidence" && (isEdit ? <EvidencePanel workspace={Number(workspaceId)} item={Number(item!.id)} /> : <p>{evidenceWording.empty}</p>)}
+ {tab === "review" && (isEdit ? <DraftReviewPanel workspace={Number(workspaceId)} item={Number(item!.id)} /> : <p>Vui lòng lưu content trước khi duyệt bản nháp.</p>)}
  {tab === "team" && (<>
  <div>
  <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1.5 font-medium">Assigned To</label>

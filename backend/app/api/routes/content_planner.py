@@ -1328,3 +1328,59 @@ def put_evidence_review(item_id: int, body: EvidenceReviewWrite, workspace_id: i
         raise HTTPException(409, 'Evidence changed; reload before saving')
     db.expire_all()
     return get_evidence_review(item_id, workspace_id, db, user)
+
+
+# M3 pilot review is independent of legacy planner scheduling/publication status.
+from app.models.content_planner import CPDraftReview
+from app.schemas.draft_review import DraftReviewWrite
+from app.services.draft_review import revision, review_state, public_sources_for_site
+
+
+def _draft_review_item(db, user, workspace_id, item_id):
+    from app.models.workspace import Workspace
+    from app.models.account import Account, ACTIVE_STATUSES
+    if user.role not in ('admin', 'superadmin'):
+        raise HTTPException(403, 'Human review requires internal admin or superadmin')
+    # This pilot is limited to confirmed workspace 2 (.net). In particular,
+    # workspace 1's unverified headless CMS is not implicitly enabled.
+    if workspace_id != 2:
+        raise HTTPException(403, 'M3 review is enabled only for confirmed pilot workspace 2')
+    # Preserve the established legacy NULL -> internal ownership convention.
+    workspace = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    account = db.query(Account.id, Account.status).filter(Account.id == 1).first()
+    if (not workspace or (workspace.account_id or 1) != 1 or not workspace.is_active or
+            not account or account.status not in ACTIVE_STATUSES or
+            (user.role == 'admin' and getattr(user, 'account_id', None) != 1) or
+            (user.role == 'superadmin' and getattr(user, 'account_id', None) not in (None, 1))):
+        raise HTTPException(403, 'Verified active internal workspace ownership required')
+    return _evidence_item(db, user, workspace_id, item_id)
+
+
+@router.get('/items/{item_id}/review-state')
+def get_draft_review(item_id: int, workspace_id: int = Query(..., gt=0),
+                     db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    item = _draft_review_item(db, user, workspace_id, item_id)
+    _, _, digest = revision(db, item)
+    return review_state(db, item, digest)
+
+
+@router.post('/items/{item_id}/review')
+def post_draft_review(item_id: int, body: DraftReviewWrite, workspace_id: int = Query(..., gt=0),
+                      db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    item = _draft_review_item(db, user, workspace_id, item_id)
+    article, source, digest = revision(db, item)
+    if body.expected_hash != digest:
+        raise HTTPException(409, 'Revision changed; reload Article and review-state before reviewing')
+    from app.models.workspace import Workspace
+    public_sources_for_site(body.public_sources, db.get(Workspace, workspace_id).site_url)
+    if body.decision == 'approved' and (not source or not source.payload.get('public_urls')):
+        raise HTTPException(409, 'Selected source evidence version with public links is required')
+    if body.decision == 'approved' and not set(source.payload['public_urls']).issubset(
+            {s.url for s in body.public_sources}):
+        raise HTTPException(422, 'Verify every selected public source')
+    db.add(CPDraftReview(item_id=item.id, workspace_id=workspace_id, article_id=article.id,
+                        content_hash=digest, source_version=source.version if source else 0,
+                        actor_id=user.id, decision=body.decision,
+                        payload=body.model_dump(mode='json', exclude={'expected_hash', 'decision'})))
+    db.commit()
+    return review_state(db, item, digest)
