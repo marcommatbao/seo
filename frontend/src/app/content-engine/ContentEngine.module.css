@@ -1366,36 +1366,42 @@
 .tiptapContent pre { max-width: 100%; }
 .aiPreviewDiff { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .qualityDisclosure > summary { display: list-item; }
-@container content-engine (max-width: 1400px) {
- .editorLayout { flex-wrap: wrap; }
- .briefSidebar { width: 100%; max-height: 220px; }
- .editorMain { flex-basis: calc(100% - 336px); }
+/* Three columns follow available page width, including the application nav. */
+.workspace { width: 100%; min-width: 0; max-width: 100%; }
+.workspace :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.workspace .editorLayout { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 12px; }
+.workspace .briefSidebar { width: clamp(240px, 18cqi, 280px); flex: 0 0 clamp(240px, 18cqi, 280px); }
+.workspace .editorMain { flex: 1 1 0; min-width: 0; }
+.workspace .seoSidebar { display: flex; flex-direction: column; flex: 0 0 300px; width: 300px; max-width: 320px; padding: 14px; gap: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.workspace .editorScroll { padding: 16px; }
+.workspace .editorPaper { padding: 24px; }
+.workspace .seoSidebar, .workspace .seoSidebar p, .workspace .seoSidebar button, .workspace .seoSidebar summary { font-size: 13px; line-height: 1.5; }
+.workspace .qualityHeading { font-size: 14px; }
+.workspace .qualityNote { margin: 0; }
+.qualitySummary { margin: 0; padding: 10px; border-radius: 8px; background: var(--surface-2); }
+.checkSection { min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.checkSection > summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.checkSection h3, .checkSection h4 { font-size: 14px; margin: 12px 0 8px; }
+.checkSection dl { margin: 8px 0; }
+.checkSection dt { color: var(--text-muted); }
+.checkSection dd { margin: 2px 0 10px; }
+.checkGroups { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.checkGroups button, .qualityCheckBtn { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface-2); cursor: pointer; }
+.checkGroups button[aria-pressed="true"] { border-color: var(--primary); }
+.briefSidebarItemHeader > span:first-child, .toolBtn { white-space: nowrap; flex-shrink: 0; }
+@container content-engine (max-width: 1050px) {
+ .workspace .editorLayout { flex-wrap: wrap; }
+ .workspace .briefSidebar { width: 100%; flex: 1 0 100%; max-height: 240px; }
+ .workspace .editorMain { flex: 1 1 440px; }
 }
 @container content-engine (max-width: 900px) {
- .editorLayout { flex-direction: column; flex-wrap: nowrap; }
- .editorMain, .qualityDisclosure { flex: none; width: 100%; }
- .qualityDisclosure { overflow: visible; }
- .editorScroll { padding: 16px; }
- .editorPaper { padding: 20px; }
- .briefSidebar { flex: none; }
+ .workspace .editorLayout { flex-direction: column; flex-wrap: nowrap; }
+ .workspace .editorMain, .workspace .briefSidebar, .workspace .seoSidebar { width: 100%; max-width: 100%; flex: none; }
+ .workspace .editorPaper { padding: 20px; }
 }
 
-/* Workspace views share one mounted editor and one benchmark state owner. */
-.workspace { width: 100%; min-width: 0; max-width: 100%; }
-.workspace [hidden] { display: none !important; }
-.workspaceTabs, .checkGroups { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
-.workspaceTabs button, .checkGroups button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; max-width: 100%; }
-.workspaceTabs button[aria-selected="true"], .checkGroups button[aria-pressed="true"] { border-color: var(--primary); background: var(--surface-2); color: var(--primary); }
-.workspace :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.workspacePanel { width: 100%; min-width: 0; padding: 24px; overflow-wrap: anywhere; color: var(--text); }
-.checkSection { padding: 16px 0; line-height: 1.6; }
-.checkSection dd { margin: 0 0 16px; }
-.checkSection dt { color: var(--text-muted); }
-.workspace .editorMain { flex: 1 1 0; width: 100%; min-width: 0; }
-.workspace .toolBtn, .workspace .sidebarToggleBtn, .workspace .briefSidebarClose { min-width: 44px; min-height: 44px; }
-@container content-engine (max-width: 900px) {
- .workspace .editorMain { flex: none; }
- .workspacePanel { padding: 16px; }
- .workspaceTabs { gap: 4px; padding: 8px; }
- .workspaceTabs button { flex: 1 1 90px; padding: 8px; font-size: 14px; }
-}
+.outlineControls { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+.outlineControls > button { flex: 1 0 auto !important; white-space: nowrap; min-height: 32px; }
+.outlineTag { white-space: nowrap; flex-shrink: 0; }
+.workspace .seoSidebar { font-family: Arial, sans-serif; }
+.workspace .seoSidebar .checkSection p { margin: 8px 0; }

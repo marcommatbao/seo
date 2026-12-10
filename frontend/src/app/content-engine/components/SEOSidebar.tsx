@@ -5,13 +5,12 @@ import styles from "../ContentEngine.module.css";
 import SupplementalEditorTools from "./SupplementalEditorTools";
 import QualityScoreWidget from "./QualityScoreWidget";
 import { qualityCopy, verifiedBenchmark, scorePayload, type ArticleMetadata } from "./editorQuality";
-import type { WorkspaceView } from "./WorkspaceTabs";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 interface Props {
  editor: Editor; primaryKeyword: string; secondaryKeywords?: string[];
  targetWordCount: number; wordCount: number; articleId?: string; workspaceId?: string;
  initialNLPScore?: SerpScoreResult | null; articleMetadata?: ArticleMetadata;
- activeView?: WorkspaceView; briefData?: { language?: string };
+ briefData?: { language?: string };
 }
 // ── SERP Score Types ──
 interface SerpScoreBreakdown {
@@ -71,10 +70,9 @@ interface SerpScoreResult {
 
 
 export default function SEOSidebar({ editor, primaryKeyword, secondaryKeywords = [], targetWordCount, wordCount,
- articleId, workspaceId, initialNLPScore, articleMetadata, activeView = "checks", briefData }: Props) {
+ articleId, workspaceId, initialNLPScore, articleMetadata, briefData }: Props) {
  const [serpScore, setSerpScore] = useState<SerpScoreResult | null>(initialNLPScore ?? null);
  const [serpLoading, setSerpLoading] = useState(false);
- const [section, setSection] = useState("metadata");
  const requestRef = useRef<AbortController | null>(null);
  const [serpError, setSerpError] = useState<string | null>(null);
  useEffect(() => {
@@ -119,24 +117,22 @@ export default function SEOSidebar({ editor, primaryKeyword, secondaryKeywords =
  const links = html.match(/<a\b[^>]*href\s*=/gi) || [];
  const keywords = [primaryKeyword, ...secondaryKeywords].filter(Boolean);
  const groups = [["metadata", "Metadata"], ["headings", "Heading"], ["links", "Liên kết"], ["images", "Hình ảnh"], ["readability", "Rà soát câu"]];
- return <>
- <section id="workspace-panel-checks" role="tabpanel" aria-labelledby="workspace-tab-checks" hidden={activeView !== "checks"} tabIndex={0} className={styles.workspacePanel}>
+ return <aside className={styles.seoSidebar} aria-label="Kiểm tra bài viết">
  <h2 className={styles.qualityHeading}>{qualityCopy.structure}</h2>
- <p className={styles.qualityNote}>{qualityCopy.offlineLimit}</p>
- <nav aria-label="Nhóm kiểm tra bài" className={styles.checkGroups}>{groups.map(([key, label]) => <button type="button" key={key} aria-pressed={section === key} aria-controls="editor-check-section" onClick={() => setSection(key)}>{label}</button>)}</nav>
- <section id="editor-check-section" className={styles.checkSection} aria-label={groups.find(([key]) => key === section)?.[1]}>
+ <details className={styles.checkSection}><summary>Phạm vi kiểm tra</summary><p className={styles.qualityNote}>{qualityCopy.offlineLimit}</p></details>
+ <p className={styles.qualitySummary}>{wordCount.toLocaleString()} từ · H2: {headings[1]} · {images.length} ảnh · {links.length} liên kết</p>
+ {groups.map(([section, label]) => <details key={section} className={styles.checkSection}>
+ <summary>{label}</summary>
  {section === "metadata" && <><h3>Metadata bài viết</h3><dl><dt>Tiêu đề</dt><dd>{articleMetadata?.title || "Chưa cung cấp"}</dd><dt>Meta title</dt><dd>{articleMetadata?.meta_title || "Chưa cung cấp"}</dd><dt>Meta description</dt><dd>{articleMetadata?.meta_description || "Chưa cung cấp"}</dd></dl><p>{wordCount.toLocaleString()} từ · Mục tiêu brief: {targetWordCount.toLocaleString()} từ (tham khảo, không bắt buộc).</p><p>Ngôn ngữ: {briefData?.language || "vi (mặc định)"}</p><h4>Từ khoá trong nội dung</h4>{keywords.map((keyword, index) => { const count = text.toLocaleLowerCase().split(keyword.toLocaleLowerCase()).length - 1; return <p key={index}>{keyword}: {count} lần · {wordCount ? (count * keyword.trim().split(/\s+/).length / wordCount * 100).toFixed(1) : "0"}%</p>; })}<p>{qualityCopy.densityLimit}</p></>}
  {section === "headings" && <><h3>Heading trong nội dung</h3><p>H1: {headings[0]} · H2: {headings[1]} · H3: {headings[2]}</p><p>{qualityCopy.headingLimit}</p></>}
  {section === "links" && <><h3>Liên kết</h3><p>{links.length} liên kết trong nội dung.</p><p>Rà đích đến, văn bản liên kết và nguồn dẫn theo nhu cầu người đọc. Chưa kiểm tra trạng thái URL; không có số lượng tối thiểu bắt buộc.</p></>}
  {section === "images" && <><h3>Hình ảnh</h3><p>{images.length} ảnh trong nội dung · {missingAlt} ảnh chưa có mô tả alt.</p><p>Rà mô tả theo vai trò ảnh; ảnh trang trí có thể dùng alt rỗng. Không có số lượng ảnh tối thiểu bắt buộc.</p></>}
  {section === "readability" && <QualityScoreWidget text={text} />}
- </section>
- {activeView === "checks" && <SupplementalEditorTools key={`${workspaceId}:${articleId}`} editor={editor} primaryKeyword={primaryKeyword} articleId={articleId} workspaceId={workspaceId} serpScore={serpScore} />}
- </section>
- <section id="workspace-panel-benchmark" role="tabpanel" aria-labelledby="workspace-tab-benchmark" hidden={activeView !== "benchmark"} tabIndex={0} className={styles.workspacePanel}>
+ </details>)}
  <SerpScorePanel serpScore={serpScore} serpLoading={serpLoading} onRefresh={fetchSerpScore} error={serpError} />
- </section>
- </>;
+ <SupplementalEditorTools key={`${workspaceId}:${articleId}`} editor={editor} primaryKeyword={primaryKeyword} articleId={articleId} workspaceId={workspaceId} serpScore={serpScore} />
+ </aside>;
+
 }
 
 export function SerpScorePanel({ serpScore, serpLoading, onRefresh, error }: {

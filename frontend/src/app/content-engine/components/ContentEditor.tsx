@@ -21,7 +21,6 @@ import { Placeholder } from "@tiptap/extension-placeholder";
 import { toast } from "sonner";
 import { DraftSaveQueue, persistDraftContent } from "@/lib/draftSave";
 import SEOSidebar from "./SEOSidebar";
-import { WorkspaceTabs, type WorkspaceView } from "./WorkspaceTabs";
 import styles from "../ContentEngine.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL
@@ -126,7 +125,6 @@ export default function ContentEditor({
  onEnsureDraft,
 }: Props) {
 
- const [activeView, setActiveView] = useState<WorkspaceView>("edit");
  const [saving, setSaving] =
  useState(false);
  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
@@ -1046,8 +1044,7 @@ export default function ContentEditor({
 
  return (
  <div className={styles.workspace}>
- <WorkspaceTabs activeView={activeView} onChange={setActiveView} />
- <div id="workspace-panel-edit" role="tabpanel" aria-labelledby="workspace-tab-edit" hidden={activeView !== "edit"} tabIndex={0} className={styles.editorLayout}>
+ <div className={styles.editorLayout}>
 
  {/* ── Brief Reference Sidebar (Left) ─── */}
  {briefData && briefSidebarOpen && (
@@ -1057,7 +1054,7 @@ export default function ContentEditor({
  <button className={styles.briefSidebarClose} onClick={() => setBriefSidebarOpen(false)}>×</button>
  </div>
  
- <div style={{ display: "flex", gap: "8px", padding: "0 16px", marginBottom: "8px" }}>
+ <div className={styles.outlineControls}>
  <button
  onClick={() => setOutlineTab("live")}
  style={{
@@ -1283,18 +1280,7 @@ export default function ContentEditor({
       {serpData && serpData.advice && (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "0 8px" }}>
           
-          {/* Word count & Coverage */}
-          <div style={{ background: "#1a1a2e", border: "1px solid #333", borderRadius: "8px", padding: "12px" }}>
-            <h4 style={{ margin: "0 0 6px 0", fontSize: "12px", color: "#a78bfa" }}>Mục tiêu tối ưu</h4>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#ddd", marginBottom: "4px" }}>
-              <span>Độ dài cạnh tranh:</span>
-              <strong style={{ color: "#10b981" }}>{serpData.advice.recommended_word_count}+ words</strong>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#ddd" }}>
-              <span>Điểm Coverage tối thiểu:</span>
-              <strong style={{ color: "#f59e0b" }}>{serpData.advice.coverage_score_to_beat}/100</strong>
-            </div>
-          </div>
+          <p className={styles.qualityNote}>Gợi ý từ AI cần đối chiếu nguồn. Không có điểm coverage tối thiểu hoặc độ dài bảo đảm thứ hạng. Benchmark đã xác minh và nguồn đo nằm ở cột kiểm tra bài.</p>
 
           {/* Setup top competitors */}
           <div style={{ background: "#222", border: "1px solid #333", borderRadius: "8px", padding: "12px" }}>
@@ -1305,7 +1291,7 @@ export default function ContentEditor({
                   {i+1}. {comp.domain}
                 </a>
                 <div style={{ fontSize: "11px", color: "#888", display: "flex", gap: "8px" }}>
-                  <span>✍️ {comp.word_count} words</span>
+                  <span>{comp.measurement_status === "observed" && typeof comp.word_count === "number" && Number.isFinite(comp.word_count) && comp.word_count >= 0 ? `${comp.word_count.toLocaleString()} từ` : "Chưa đo số từ"}</span>
                   <span>📑 {comp.content_type}</span>
                 </div>
               </div>
@@ -1668,10 +1654,8 @@ export default function ContentEditor({
  </div>
  </div>
 
- </div>
- {/* One shared state owner; switching views never unmounts the editor. */}
+ {/* Quality checks stay beside the single mounted article editor. */}
  <SEOSidebar
- activeView={activeView}
  editor={editor}
  primaryKeyword={primaryKeyword}
  secondaryKeywords={secondaryKeywords}
@@ -1682,6 +1666,7 @@ export default function ContentEditor({
  articleMetadata={articleMetadata}
  briefData={briefData}
  />
+ </div>
  </div>
  );
 }
@@ -1800,9 +1785,9 @@ function EditorToolbar({
  {/* Align */}
  <div className={styles.toolGroup}>
  {[
- ["left", "⬛◻◻"],
- ["center", "◻⬛◻"],
- ["right", "◻◻⬛"],
+ ["left", "⇤"],
+ ["center", "↔"],
+ ["right", "⇥"],
  ].map(([align, icon]) =>
  <React.Fragment key={align}>
  {btn(

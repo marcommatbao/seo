@@ -153,7 +153,7 @@ def test_score_endpoint_authorized_metadata_and_no_fake_history(monkeypatch):
         def close(self): closed.append(True)
     monkeypatch.setattr(database, 'SessionLocal', DB)
     authorized = []
-    monkeypatch.setattr(content, 'assert_workspace_access', lambda ws, user: authorized.append(ws))
+    monkeypatch.setattr(content, 'assert_workspace_access', lambda ws, user, db=None: authorized.append(ws))
     async def scorer(**kw):
         assert authorized and closed
         assert kw['title'] == article.title
@@ -161,7 +161,8 @@ def test_score_endpoint_authorized_metadata_and_no_fake_history(monkeypatch):
         assert kw['meta_description'] == article.meta_description
         return {'total_score': None, 'grade': None}
     monkeypatch.setattr(scoring, 'score_content', scorer)
-    result = run(content.content_score(content.ContentScoreRequest(html='<p>body</p>', keyword='kw', article_id='article'), SimpleNamespace()))
+    monkeypatch.setattr(content, 'scan_account_id', lambda ws, db: 1)
+    result = run(content.content_score(content.ContentScoreRequest(html='<p>body</p>', keyword='kw', article_id='article'), SimpleNamespace(), workspace_id=3, db=DB()))
     assert result['success'] and result['total_score'] is None
 
 

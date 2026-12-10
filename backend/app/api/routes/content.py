@@ -11,8 +11,10 @@ from app.services.publication_permission import PublicationHeld, HOLD_REASON, pu
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from app.core.credentials import tenant_scope
+from app.core.geo_scan_context import scan_account_id
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.models.database import get_db
@@ -522,7 +524,9 @@ async def generate_content_images(
 # ═══════════════════════════════════════════════════════════════════
 
 class ContentScoreRequest(BaseModel):
-    html: str = Field(..., description="HTML nội dung bài viết")
+    title: Optional[str] = Field(None, max_length=1000)
+    meta_title: Optional[str] = Field(None, max_length=1000)
+    html: str = Field(..., max_length=500000, description="HTML nội dung bài viết")
     keyword: str = Field(..., description="Từ khoá chính")
     language: str = Field("vi", description="Ngôn ngữ nội dung")
     site_url: Optional[str] = Field(None, description="Domain site (để phân biệt internal/external links)")
@@ -534,11 +538,20 @@ class ContentScoreRequest(BaseModel):
                     "Bỏ trống + có article_id → lấy từ bài đã lưu.",
     )
 
+    @field_validator("language")
+    @classmethod
+    def provider_language(cls, value):
+        aliases = {"tiếng việt": "vi", "vietnamese": "vi", "vi-vn": "vi", "vn": "vi", "tiếng anh": "en", "english": "en", "en-us": "en"}
+        normalized = value.strip().lower()
+        return aliases.get(normalized, normalized or "vi")
+
 
 @router.post("/score")
 async def content_score(
     request: ContentScoreRequest,
     current_user: User = Depends(get_current_active_user),
+    workspace_id: Optional[int] = Query(None, gt=0),
+    db: Session = Depends(get_db),
 ):
     """
     On-Page SEO Grader — Chấm điểm bài viết 0-100 + NLP bonus:
@@ -555,7 +568,8 @@ async def content_score(
     """
     # Ownership check happens BEFORE the broad try/except below so a 404/403
     # here surfaces with its real status code instead of being rewrapped as 500.
-    _title = _meta_title = None
+    _title, _meta_title = request.title, request.meta_title
+    owner_workspace = workspace_id
     _meta_description = request.meta_description
     if request.article_id:
         from app.models.database import SessionLocal as _SL
@@ -565,7 +579,13 @@ async def content_score(
             article = _db.query(Article).filter(Article.id == request.article_id).first()
             if article is not None:
                 assert_workspace_access(article.workspace_id, current_user)
-                _title, _meta_title = article.title, article.meta_title
+                if workspace_id is not None and workspace_id != article.workspace_id:
+                    raise HTTPException(404, "Không tìm thấy bài viết trong website")
+                owner_workspace = article.workspace_id
+                if _title is None:
+                    _title = article.title
+                if _meta_title is None:
+                    _meta_title = article.meta_title
             # Read the real meta description while the session is still open.
             if article is not None and _meta_description is None:
                 _meta_description = article.meta_description or ""
@@ -575,17 +595,23 @@ async def content_score(
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
         assert_workspace_access(article.workspace_id, current_user)
 
+    if owner_workspace is None:
+        raise HTTPException(400, detail={"code": "WORKSPACE_REQUIRED"})
+    assert_workspace_access(owner_workspace, current_user, db)
+    account_id = scan_account_id(owner_workspace, db)
+
     try:
         from app.services.content_scoring import score_content
-        result = await score_content(
-            html=request.html,
-            keyword=request.keyword,
-            language=request.language,
-            site_url=request.site_url,
-            include_topic_coverage=request.include_topic_coverage,
-            meta_description=_meta_description,
-            title=_title, meta_title=_meta_title,
-        )
+        with tenant_scope(account_id=account_id):
+            result = await score_content(
+                html=request.html,
+                keyword=request.keyword,
+                language=request.language,
+                site_url=request.site_url,
+                include_topic_coverage=request.include_topic_coverage,
+                meta_description=_meta_description,
+                title=_title, meta_title=_meta_title,
+            )
 
         if request.article_id and result.get("total_score") is not None:
             from app.models.database import SessionLocal
@@ -604,7 +630,7 @@ async def content_score(
                 db.add(history_entry)
                 db.commit()
             except Exception as e:
-                logger.error("Could not save SerpScoreHistory: %s", e)
+                logger.error("CONTENT_SCORE_HISTORY_SAVE_FAILED")
             finally:
                 db.close()
 
@@ -612,10 +638,10 @@ async def content_score(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.error("Content scoring failed: %s", exc, exc_info=True)
+        logger.error("CONTENT_SCORING_FAILED")
         raise HTTPException(
             status_code=500,
-            detail=f"Content scoring thất bại: {str(exc)}",
+            detail={"code": "CONTENT_SCORING_FAILED", "message": "Không chấm điểm được nội dung. Vui lòng thử lại."},
         )
 
 
@@ -647,14 +673,15 @@ async def rescore_article(
         if not article:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
 
-        result = await score_content(
-            html=article.content_html or "",
-            keyword=article.primary_keyword or article.focus_keyword or "",
-            language="vi",
-            include_topic_coverage=request.include_topic_coverage,
-            meta_description=article.meta_description or "",
-            title=article.title, meta_title=article.meta_title,
-        )
+        with tenant_scope(account_id=scan_account_id(request.workspace_id, db)):
+            result = await score_content(
+                html=article.content_html or "",
+                keyword=article.primary_keyword or article.focus_keyword or "",
+                language="vi",
+                include_topic_coverage=request.include_topic_coverage,
+                meta_description=article.meta_description or "",
+                title=article.title, meta_title=article.meta_title,
+            )
 
         # Persist score to DB
         article.nlp_score_total = result.get("total_score", 0)
@@ -669,8 +696,8 @@ async def rescore_article(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.error("Rescore failed: %s", exc, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Rescore thất bại: {str(exc)}")
+        logger.error("CONTENT_RESCORE_FAILED")
+        raise HTTPException(status_code=500, detail={"code": "CONTENT_RESCORE_FAILED"})
 
 
 @router.get("/serp-history/{article_id}")

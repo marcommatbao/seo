@@ -659,6 +659,7 @@ class DataForSEOService:
         keywords: list[str],
         location_code: int = 2704,  # Vietnam
         language_code: str = "vi",
+        depth: int = 50,
     ) -> dict[str, dict]:
         """
         Check actual presence of AI Overview on SERP for multiple keywords.
@@ -683,7 +684,7 @@ class DataForSEOService:
                     "language_code": language_code,
                     "device": "desktop",
                     "os": "windows",
-                    "depth": 50,  # Ensure we get enough items to see features
+                    "depth": max(1, min(depth, 50)),
                     "load_async_ai_overview": True, # Crucial for AI Overview data
                 })
 

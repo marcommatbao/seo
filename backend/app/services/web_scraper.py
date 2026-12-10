@@ -269,6 +269,7 @@ async def get_serp_data(
     keyword: str,
     location_code: int = 2704,
     language_code: str = "vi",
+    depth: int = 50,
 ) -> dict:
     """Try DataForSEO → SerpAPI → Serper in priority order."""
     from app.config import get_settings
@@ -279,7 +280,7 @@ async def get_serp_data(
     if dataforseo_service._configured:
         try:
             serp_map = await dataforseo_service.check_serp_ai_overview(
-                [keyword], location_code=location_code, language_code=language_code,
+                [keyword], location_code=location_code, language_code=language_code, depth=depth,
             )
             data = serp_map.get(keyword, {})
             if data.get("serp_features") or data.get("organic_results"):

@@ -497,6 +497,7 @@ async def list_actions():
 async def generate_full_article(
     request: Request,
     payload: ArticleGenerateRequest,
+    workspace_id: int = Depends(require_workspace_access),
 ):
     """
     SSE stream cho viết bài đầy đủ từ brief data.
@@ -505,8 +506,11 @@ async def generate_full_article(
     if not payload.title.strip() and not payload.primary_keyword.strip():
         raise HTTPException(400, "Cần có title hoặc primary_keyword")
 
+    with SessionLocal() as db:
+        account_id = scan_account_id(workspace_id, db)
+
     async def _gen():
-        async for chunk in stream_full_article(
+        source = stream_full_article(
             title            = payload.title,
             primary_keyword  = payload.primary_keyword,
             outline          = payload.outline,
@@ -518,7 +522,8 @@ async def generate_full_article(
             language         = payload.language,
             meta_description = payload.meta_description,
             extra_notes      = payload.extra_notes,
-        ):
+        )
+        async for chunk in _workspace_image_stream(account_id, source):
             yield chunk
 
     return StreamingResponse(
@@ -555,6 +560,8 @@ async def generate_article_pipeline(
     - article_ready  ← TipTap JSON hoàn chỉnh
     - error
     """
+    account_id = _image_account_id(workspace_id, current_user)
+
     # Resolve WP credentials từ workspace
     wp_url      = payload.wp_url or ""
     wp_user     = payload.wp_user or ""
@@ -733,7 +740,7 @@ async def generate_article_pipeline(
         })
 
     return StreamingResponse(
-        _pipeline(),
+        _workspace_image_stream(account_id, _pipeline()),
         media_type = "text/event-stream",
         headers    = {
             "Cache-Control":     "no-cache",

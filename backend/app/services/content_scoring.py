@@ -20,6 +20,10 @@ from html import unescape
 from collections import Counter
 
 logger = logging.getLogger(__name__)
+SERP_TIMEOUT_SECONDS = 25
+PAGE_TIMEOUT_SECONDS = 12
+TOPIC_TIMEOUT_SECONDS = 15
+MAX_PAGE_CHARS = 50000
 
 # Vietnamese + English stopwords to filter from LSI extraction
 _STOPWORDS = {
@@ -53,9 +57,11 @@ async def _fetch_serp_benchmark(keyword: str, lang: str = "vi", country: str = "
               "provenance": {"status": "unavailable", "source": "serp_provider_chain+page_scrape", "successpages": 0,
                              "fetched_at": datetime.now(timezone.utc).isoformat()}}
     try:
-        data = await get_serp_data(keyword, location_code=2704 if country == "vn" else 2840, language_code=lang)
+        data = await asyncio.wait_for(get_serp_data(keyword, location_code=2704 if country == "vn" else 2840, language_code=lang, depth=10), timeout=SERP_TIMEOUT_SECONDS)
+        if data.get("_no_provider"):
+            result["provenance"]["code"] = "SERP_PROVIDER_UNAVAILABLE"
         items = [r for r in (data.get("organic_results") or [])[:10] if r.get("url")]
-        pages = await asyncio.gather(*(scrape_url(r["url"], max_content_chars=None) for r in items), return_exceptions=True)
+        pages = await asyncio.gather(*(asyncio.wait_for(scrape_url(r["url"], max_content_chars=MAX_PAGE_CHARS), timeout=PAGE_TIMEOUT_SECONDS) for r in items), return_exceptions=True)
         if "has_ai_overview" in data:
             result["ai_overview_detected"] = bool(data["has_ai_overview"])
             result["ai_overview_status"] = "Detected" if data["has_ai_overview"] else "Not Detected"
@@ -77,7 +83,8 @@ async def _fetch_serp_benchmark(keyword: str, lang: str = "vi", country: str = "
         result["provenance"].update(status=("observed" if len(counts) == len(items) else "partial") if counts else "unavailable", successpages=len(counts))
         result["top_titles"] = [r["title"] for r in result["results"][:5]]
     except Exception:
-        logger.warning("SERP benchmark unavailable")
+        result["provenance"]["code"] = "SERP_BENCHMARK_UNAVAILABLE"
+        logger.warning("SERP_BENCHMARK_UNAVAILABLE")
     return result
 
 
@@ -109,7 +116,7 @@ async def _fetch_competitor_page_topics(url: str) -> list[str]:
     from app.services.web_scraper import scrape_url
 
     try:
-        scraped = await scrape_url(url, max_content_chars=8000)
+        scraped = await asyncio.wait_for(scrape_url(url, max_content_chars=8000), timeout=PAGE_TIMEOUT_SECONDS)
         if scraped.get("scrape_status") != "done":
             return []
 
@@ -517,7 +524,8 @@ async def score_content(
     # ── 6. Media / Images (10 points) ──
     images = re.findall(r"<img[^>]+>", html, re.IGNORECASE)
     imgs_with_alt = sum(1 for img in images if re.search(r'alt="[^"]+"', img))
-    imgs_with_kw_alt = sum(1 for img in images if kw_lower in (re.search(r'alt="([^"]+)"', img) or ("",))[0 if isinstance((re.search(r'alt="([^"]+)"', img) or ("",)), tuple) else 1:][0].lower() if re.search(r'alt="([^"]+)"', img))
+    image_alt_values = [match.group(1) for img in images if (match := re.search(r'alt="([^"]+)"', img))]
+    imgs_with_kw_alt = sum(kw_lower in alt.lower() for alt in image_alt_values)
 
     media_score = 0
     if len(images) >= 3:
@@ -654,7 +662,7 @@ async def score_content(
     if html and len(html) > 100:
         try:
             if include_topic_coverage and serp_results:
-                topic_coverage = await _compute_topic_coverage(html, serp_results)
+                topic_coverage = await asyncio.wait_for(_compute_topic_coverage(html, serp_results), timeout=TOPIC_TIMEOUT_SECONDS)
 
             lsi_coverage = _compute_lsi_coverage(html, serp_results)
 
@@ -683,7 +691,7 @@ async def score_content(
             # Apply bonus points (capped at 100)
             total = total + topic_coverage.get("score", 0) + lsi_coverage.get("score", 0)
         except Exception as e:
-            logger.warning("NLP bonus scoring error: %s", e)
+            logger.warning("CONTENT_TOPIC_COVERAGE_UNAVAILABLE")
 
     local_total = min(100, total - length_score - topic_coverage.get("score", 0) - lsi_coverage.get("score", 0))
     # ── Grade ──
