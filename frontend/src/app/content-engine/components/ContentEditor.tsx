@@ -20,6 +20,7 @@ import { CharacterCount } from "@tiptap/extension-character-count";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { toast } from "sonner";
 import { DraftSaveQueue, persistDraftContent } from "@/lib/draftSave";
+import { imageSections, sanitizeImageText } from "./imageContext";
 import SEOSidebar from "./SEOSidebar";
 import styles from "../ContentEngine.module.css";
 
@@ -151,7 +152,8 @@ export default function ContentEditor({
  const autoWriteRef = useRef<AbortController | null>(null);
 
  // Standalone Image State
- const [sectionImages, setSectionImages] = useState<Record<string, { final_url?: string; wp_url?: string; loading: boolean; error?: string; progress?: string }>>({});
+ const [sectionImages, setSectionImages] = useState<Record<string, { final_url?: string; wp_url?: string; loading: boolean; error?: string; progress?: string; prompt?: string; draftPrompt?: string; review?: boolean; language?: string; textPolicy?: string }>>({});
+ const imageRequests = useRef(new Set<string>());
  const [headingPromptMap, setHeadingPromptMap] = useState<Record<string, string>>({});
 
  const saveTimerRef = useRef<ReturnType<
@@ -598,16 +600,11 @@ export default function ContentEditor({
  };
 
  const handleAutoImages = async () => {
- if (!editor || autoWriting) return;
+ if (!editor || !editor.isEditable || autoWriting) return;
 
- // Extract H1/H2 headings directly from editor state — no markdown conversion needed
- const headings: string[] = [];
- editor.state.doc.descendants((node) => {
-   if (node.type.name === "heading" && node.attrs.level <= 2) {
-     const text = node.textContent.trim();
-     if (text) headings.push(text);
-   }
- });
+ const sections = imageSections(editor.state.doc).filter(h => h.level <= 2).slice(0, 20);
+ const headings = sections.map(h => h.text);
+ if (!window.confirm(`Tạo ${headings.length} ảnh có tính phí? Mỗi ảnh dùng tối đa 2.000 ký tự của mục tương ứng; mặc định không có chữ. Bạn có thể xem và sửa riêng từng prompt trong tab Ảnh trước khi tạo.`)) return;
 
  if (headings.length === 0) {
    toast.error("Không tìm thấy heading H1/H2 nào trong bài.");
@@ -640,7 +637,10 @@ export default function ContentEditor({
        headings,
        primary_keyword: primaryKeyword,
        workspace_id: parseInt(workspaceId || "0"),
-       img_prompts_map: headingPromptMap,
+       section_contexts: sections.map(h => h.context),
+       article_title: sanitizeImageText(imageSections(editor.state.doc).find(h => h.level === 1)?.text || "", 300),
+       language: "vi",
+       text_policy: "noText",
      }),
    });
 
@@ -665,7 +665,13 @@ export default function ContentEditor({
          if (data.event === "image_done") {
            setAutoImgDone(p => p + 1);
            // Insert image into editor immediately after it's ready
-           insertSectionImage(data.heading, { final_url: data.url });
+           const target = sections[data.index];
+           if (target) {
+             setSectionImages(prev => ({ ...prev, [String(target.index)]: { ...prev[String(target.index)], loading: false, final_url: data.url, prompt: data.prompt } }));
+             const current = imageSections(editor.state.doc)[target.index];
+             if (current?.text === target.text && current.context === target.context) insertSectionImage(data.heading, { final_url: data.url }, target.index);
+             else toast.error("Nội dung mục đã thay đổi; ảnh được giữ trong tab Ảnh để kiểm tra.");
+           }
          }
          if (data.event === "image_error") {
            toast.error(`❌ ${data.heading}: ${data.error}`);
@@ -693,10 +699,10 @@ export default function ContentEditor({
  // ── Dynamic Outline Extraction ────────
  const editorOutline = useMemo(() => {
  if (!editor) return [];
- const headers: { level: number; text: string }[] = [];
+ const headers: { level: number; text: string; index: number }[] = [];
  editor.state.doc.descendants((node) => {
  if (node.type.name === "heading") {
- headers.push({ level: node.attrs.level, text: node.textContent });
+ headers.push({ level: node.attrs.level, text: node.textContent, index: headers.length });
  }
  });
  return headers;
@@ -903,12 +909,22 @@ export default function ContentEditor({
   };
 
  // ── Standalone Generate Section Image ──
- const handleGenerateSectionImage = async (headingText: string) => {
+ const handleGenerateSectionImage = async (headingText: string, headingIndex: number, confirmed = false) => {
+    if (!editor || !editor.isEditable) return;
+    const key = String(headingIndex);
+    const section = imageSections(editor.state.doc)[headingIndex];
+    if (!section || section.text !== headingText) { toast.error("Mục đã thay đổi. Hãy chọn lại mục."); return; }
+    if (!confirmed) {
+      setSectionImages(prev => ({ ...prev, [key]: { ...prev[key], loading: false, review: true,
+        draftPrompt: prev[key]?.draftPrompt || "Minh hoạ chính xác nội dung mục, không thêm dữ kiện." } }));
+      return;
+    }
     // Re-entrancy guard: the button's `disabled` prop only takes effect once
     // React commits the re-render, so a fast double-click could otherwise
     // fire two concurrent requests for the same section (wasted Imagen cost).
-    if (sectionImages[headingText]?.loading) return;
-    setSectionImages(prev => ({ ...prev, [headingText]: { loading: true, progress: "🎨 Đang vẽ ảnh..." } }));
+    if (sectionImages[key]?.loading || imageRequests.current.has(key)) return;
+    imageRequests.current.add(key);
+    setSectionImages(prev => ({ ...prev, [key]: { ...prev[key], loading: true, progress: "🎨 Đang vẽ ảnh..." } }));
     // Bound the request so a hung backend call can't leave the spinner stuck
     // forever with no way out. Backend retries up to 3 attempts × 40s +
     // backoff (~125s worst case) — stay comfortably above that.
@@ -923,7 +939,11 @@ export default function ContentEditor({
           heading_text: headingText,
           article_keyword: primaryKeyword,
           workspace_id: parseInt(workspaceId || "0"),
-          img_prompt: headingPromptMap[headingText] || "",
+          img_prompt: sanitizeImageText(sectionImages[key]?.draftPrompt || ""),
+          section_context: section.context,
+          article_title: sanitizeImageText(imageSections(editor.state.doc).find(h => h.level === 1)?.text || "", 300),
+          language: sectionImages[key]?.language || "vi",
+          text_policy: sectionImages[key]?.textPolicy || "noText",
         }),
       });
       if (!res.ok) {
@@ -940,6 +960,7 @@ export default function ContentEditor({
       const decoder = new TextDecoder();
       let buffer = "";
       let finalUrl = "";
+      let finalPrompt = "";
       let errorMsg = "";
 
       while (true) {
@@ -953,27 +974,32 @@ export default function ContentEditor({
           try {
             const data = JSON.parse(line.slice(6));
             if (data.event === "error") { errorMsg = data.message; }
-            if (data.event === "complete" && data.url) finalUrl = data.url;
+            if (data.event === "complete" && data.url) { finalUrl = data.url; finalPrompt = data.prompt || ""; }
           } catch { /* partial SSE frame — skip */ }
         }
       }
 
       if (errorMsg) throw new Error(errorMsg);
 
-      setSectionImages(prev => ({ ...prev, [headingText]: { loading: false, final_url: finalUrl } }));
-      if (finalUrl) insertSectionImage(headingText, { final_url: finalUrl });
+      setSectionImages(prev => ({ ...prev, [key]: { ...prev[key], loading: false, review: false, final_url: finalUrl || prev[key]?.final_url, prompt: finalPrompt || prev[key]?.prompt } }));
+      if (finalUrl) {
+        const current = imageSections(editor.state.doc)[headingIndex];
+        if (current?.text === section.text && current.context === section.context) insertSectionImage(headingText, { final_url: finalUrl }, headingIndex);
+        else toast.error("Nội dung mục đã thay đổi; ảnh được giữ trong bảng để bạn kiểm tra trước khi chèn.");
+      }
 
     } catch (e: any) {
       const message = e.name === "AbortError" ? "Quá thời gian chờ tạo ảnh. Vui lòng thử lại." : e.message;
-      setSectionImages(prev => ({ ...prev, [headingText]: { loading: false, error: message } }));
+      setSectionImages(prev => ({ ...prev, [key]: { ...prev[key], loading: false, error: message } }));
       toast.error(`❌ Tạo ảnh lỗi: ${message}`);
     } finally {
       clearTimeout(timeoutId);
+      imageRequests.current.delete(key);
     }
   };
 
-  const insertSectionImage = (headingText: string, imgData: any) => {
-    if (!editor) return;
+  const insertSectionImage = (headingText: string, imgData: any, headingIndex?: number) => {
+    if (!editor || !editor.isEditable) return;
     const url = imgData.wp_url || imgData.final_url;
     if (!url) return;
 
@@ -982,10 +1008,12 @@ export default function ContentEditor({
     let placeholderFrom = -1;
     let placeholderTo = -1;
     let inSection = false;
+    let currentHeadingIndex = -1;
 
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === "heading") {
-        if (node.textContent === headingText) {
+        currentHeadingIndex++;
+        if (node.textContent === headingText && (headingIndex === undefined || currentHeadingIndex === headingIndex)) {
           headingEndPos = pos + node.nodeSize;
           inSection = true;
         } else if (inSection) {
@@ -1181,7 +1209,7 @@ export default function ContentEditor({
   <p style={{ fontSize: "12px", color: "var(--text-muted)", padding: "10px" }}>Chưa có thẻ H1/H2 nào trong bài.</p>
   )}
   {editorOutline.filter(h => h.level <= 2).map((h, i) => {
-    const imgState = sectionImages[h.text];
+    const imgState = sectionImages[String(h.index)];
     const previewUrl = imgState?.wp_url || imgState?.final_url;
     return (
     <div key={i} className={styles.briefSidebarItem} style={{ borderLeft: h.level === 1 ? "2px solid #a855f7" : "1px solid #333", cursor: "default", flexDirection: "column", alignItems: "stretch", padding: "12px" }}>
@@ -1190,14 +1218,16 @@ export default function ContentEditor({
         <strong style={{ fontWeight: 500, fontSize: "13px", color: "#eee", flex: 1, lineHeight: "1.4" }} onClick={() => scrollToHeading(h.text)} title="Click để cuộn tới đây">{h.text || "(Trống)"}</strong>
       </div>
       
-      {/* Prompt preview from Gemini article */}
-      {headingPromptMap[h.text] && !previewUrl && (
-        <p style={{ fontSize: "10px", color: "#888", fontStyle: "italic", margin: "0 0 8px 0", lineHeight: "1.4", background: "rgba(168,85,247,0.08)", padding: "4px 6px", borderRadius: "4px", borderLeft: "2px solid #a855f7" }}>
-          {headingPromptMap[h.text].length > 90
-            ? headingPromptMap[h.text].slice(0, 90) + "..."
-            : headingPromptMap[h.text]}
-        </p>
-      )}
+      {imgState?.prompt && <details><summary style={{ cursor: "pointer", fontSize: "12px" }}>Xem prompt đã dùng</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: "11px" }}>{imgState.prompt}</pre></details>}
+      {imgState?.review && <div style={{ display: "grid", gap: "6px", marginBottom: "8px" }}>
+        <label>Yêu cầu hình ảnh<textarea aria-label="Yêu cầu hình ảnh" maxLength={2000} value={imgState.draftPrompt || ""} onChange={e => setSectionImages(prev => ({ ...prev, [String(h.index)]: { ...prev[String(h.index)], draftPrompt: e.target.value } }))} /></label>
+        <details><summary>Ngữ cảnh sẽ gửi (tối đa 2.000 ký tự)</summary><p>{imageSections(editor!.state.doc)[h.index]?.context || "Mục chưa có đoạn văn; hình ảnh có thể thiếu chính xác."}</p></details>
+        <label>Ngôn ngữ<select value={imgState.language || "vi"} onChange={e => setSectionImages(prev => ({ ...prev, [String(h.index)]: { ...prev[String(h.index)], language: e.target.value } }))}><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
+        <label>Chữ trong ảnh<select value={imgState.textPolicy || "noText"} onChange={e => setSectionImages(prev => ({ ...prev, [String(h.index)]: { ...prev[String(h.index)], textPolicy: e.target.value } }))}><option value="noText">Không có chữ (khuyên dùng)</option><option value="sourceLabels">Nhãn từ nội dung mục</option></select></label>
+        <small>Ảnh có thể sai dữ kiện hoặc chữ. Hãy kiểm tra trước khi sử dụng. Lệnh tạo ảnh có tính phí.</small>
+        <button disabled={imgState.loading} onClick={() => handleGenerateSectionImage(h.text, h.index, true)}>Xác nhận tạo ảnh</button>
+        <button disabled={imgState.loading} onClick={() => setSectionImages(prev => ({ ...prev, [String(h.index)]: { ...prev[String(h.index)], review: false } }))}>Đóng</button>
+      </div>}
 
       {/* Thumbnail Preview Area */}
       {previewUrl && (
@@ -1217,7 +1247,7 @@ export default function ContentEditor({
       <div style={{ display: "flex", gap: "6px" }}>
         {!previewUrl ? (
           <button 
-            onClick={(e) => { e.stopPropagation(); handleGenerateSectionImage(h.text); }}
+            onClick={(e) => { e.stopPropagation(); handleGenerateSectionImage(h.text, h.index); }}
             disabled={imgState?.loading}
             style={{ flex: 1, padding: "6px 8px", background: imgState?.loading ? "#444" : "#a855f7", color: "#fff", border: "none", borderRadius: "4px", fontSize: "12px", fontWeight: 500, cursor: imgState?.loading ? "not-allowed" : "pointer" }}
           >
@@ -1226,7 +1256,7 @@ export default function ContentEditor({
         ) : (
           <>
             <button 
-              onClick={(e) => { e.stopPropagation(); insertSectionImage(h.text, imgState); }}
+              onClick={(e) => { e.stopPropagation(); insertSectionImage(h.text, imgState, h.index); }}
               style={{ flex: 1, padding: "6px 8px", background: "#3b82f6", color: "#fff", border: "none", borderRadius: "4px", fontSize: "12px", fontWeight: 500, cursor: "pointer" }}
             >
               Cắm vào bài ⬇️
@@ -1244,7 +1274,7 @@ export default function ContentEditor({
               📥
             </button>
             <button 
-              onClick={(e) => { e.stopPropagation(); handleGenerateSectionImage(h.text); }}
+              onClick={(e) => { e.stopPropagation(); handleGenerateSectionImage(h.text, h.index); }}
               disabled={imgState?.loading}
               style={{ padding: "6px 8px", background: "#333", color: "#eee", border: "1px solid #444", borderRadius: "4px", fontSize: "12px", cursor: imgState?.loading ? "not-allowed" : "pointer" }}
               title="Tạo lại ảnh mới"

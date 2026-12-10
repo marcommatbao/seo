@@ -94,7 +94,7 @@ async def generate_image(
 
             return GeneratedImage(
                 index       = index,
-                prompt      = prompt,
+                prompt      = enhanced,
                 image_bytes = image_part.inline_data.data,
                 mime_type   = image_part.inline_data.mime_type or "image/jpeg",
             )

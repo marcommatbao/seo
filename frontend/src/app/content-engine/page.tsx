@@ -116,6 +116,12 @@ function ContentEngineContent() {
  const [showNewsModal, setShowNewsModal] = useState(false);
  const [newsMachuyenmuc, setNewsMachuyenmuc] = useState<number | "">("");
  const [newsHienthi, setNewsHienthi] = useState(true);
+ const [scheduleReady, setScheduleReady] = useState(false);
+ const [scheduleUnknown, setScheduleUnknown] = useState(false);
+ const vietnamMin = () => new Intl.DateTimeFormat("sv-SE", {
+   timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+ }).format(new Date(Date.now() + 5 * 60000)).replace(" ", "T");
  const [newsScheduleMode, setNewsScheduleMode] = useState<"now" | "schedule">("now");
  const [newsScheduledAt, setNewsScheduledAt] = useState<string>("");
  const [savingPlanner, setSavingPlanner] = useState(false);
@@ -148,6 +154,17 @@ function ContentEngineContent() {
  useWorkspaceContextSync(workspaces, Number(wsId), (id) => setWsId(String(id)), wsIdParam ? Number(wsIdParam) : undefined);
 
  const API = process.env.NEXT_PUBLIC_API_URL ?? "";
+ useEffect(() => {
+   setScheduleReady(false);
+   if (!showNewsModal || !wsId) return;
+   let cancelled = false;
+   fetch(`${API}/api/v1/articles/scheduling-capability?workspace_id=${wsId}`)
+     .then(async r => r.ok ? r.json() : null)
+     .then(data => { if (!cancelled) setScheduleReady(data?.ready === true); })
+     .catch(() => { if (!cancelled) setScheduleReady(false); });
+   return () => { cancelled = true; };
+ }, [showNewsModal, wsId]);
+
 
  // Fetch workspaces
  useEffect(() => {
@@ -309,6 +326,43 @@ function ContentEngineContent() {
    setPublishing(true);
    setPublishFailed(null);
    try {
+     // Explicit Vietnam offset, independent of the browser timezone.
+     if (activePlatform === "matbao_news" && newsScheduleMode === "schedule") {
+       const { toast } = await import("sonner");
+       if (!scheduleReady || !newsScheduledAt || scheduleUnknown) {
+         toast.error("Chưa thể đặt lịch. Hãy kiểm tra dịch vụ và trạng thái bài.");
+         return;
+       }
+       const scheduledAt = `${newsScheduledAt}:00+07:00`;
+       // Until POST and GET agree, a network failure is an unknown outcome.
+       setScheduleUnknown(true);
+       const schedRes = await fetch(`${API}/api/v1/articles/schedule`, {
+         method: "POST", headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ article_id: currentId, scheduled_at: scheduledAt }),
+       });
+       const receipt = await schedRes.json().catch(() => ({}));
+       if (!schedRes.ok) {
+         const code = receipt.detail?.code || receipt.detail || schedRes.status;
+         if ((schedRes.status < 500 && !["SCHEDULE_DISPATCH_UNKNOWN", "SCHEDULE_CONFIRMATION_UNKNOWN"].includes(code)) || code === "PUBLISH_WORKER_UNAVAILABLE") setScheduleUnknown(false);
+         toast.error(`Chưa xác nhận lịch: ${code}. Tải lại bài để kiểm tra; không gửi lại khi chưa rõ trạng thái.`);
+         return;
+       }
+       const readback = await fetch(`${API}/api/v1/articles/article/${currentId}`, { cache: "no-store" });
+       const article = readback.ok ? (await readback.json()).article : null;
+       if (receipt.article_id !== currentId || receipt.status !== "scheduled" || receipt.dispatch_status !== "queued" ||
+           !article || article.article_id !== currentId || article.status !== "scheduled" ||
+           article.dispatch_status !== "queued" || !receipt.celery_task_id ||
+           article.celery_task_id !== receipt.celery_task_id ||
+           Date.parse(article.scheduled_at) !== Date.parse(scheduledAt) ||
+           Date.parse(receipt.scheduled_at) !== Date.parse(scheduledAt)) {
+         toast.error("Chưa xác minh được lịch. Tải lại bài để kiểm tra, không gửi lại.");
+         return;
+       }
+       // Keep duplicate submission disabled until the article is reloaded.
+       toast.success(`Đã ghi nhận lịch ${newsScheduledAt.replace("T", " ")} (Asia/Ho_Chi_Minh, UTC+07:00). Bài chưa xuất bản.`);
+       return;
+     }
+
      // Save featured image to images_json before publishing
      if (featuredImageUrl) {
        const imagesJson = JSON.stringify([{ type: "featured", url: featuredImageUrl, alt: "" }]);
@@ -317,25 +371,6 @@ function ContentEngineContent() {
          headers: { "Content-Type": "application/json" },
          body: JSON.stringify({ article_id: currentId, workspace_id: parseInt(wsId || "0"), images_json: imagesJson }),
        }).catch(() => {});
-     }
-
-     // Schedule mode for matbao.net News
-     if (activePlatform === "matbao_news" && newsScheduleMode === "schedule" && newsScheduledAt) {
-       const { toast } = await import("sonner");
-       const schedRes = await fetch(`${API}/api/v1/articles/schedule`, {
-         method: "POST",
-         headers: { "Content-Type": "application/json" },
-         body: JSON.stringify({ article_id: currentId, scheduled_at: newsScheduledAt }),
-       });
-       if (schedRes.ok) {
-         const dt = new Date(newsScheduledAt).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-         toast.success(`📅 Đã đặt lịch đăng lúc ${dt}`);
-       } else {
-         const e = await schedRes.json().catch(() => ({}));
-         toast.error(`Lỗi đặt lịch: ${e.detail || schedRes.status}`);
-       }
-       setPublishing(false);
-       return;
      }
 
      // Build publish params per platform. News: category_id = machuyenmuc (1-3)
@@ -409,7 +444,9 @@ function ContentEngineContent() {
      }
    } catch (e: any) {
      const { toast } = await import("sonner");
-     toast.error(`❌ Lỗi publish: ${e.message}`);
+     toast.error(activePlatform === "matbao_news" && newsScheduleMode === "schedule"
+       ? "Chưa xác nhận được lịch. Tải lại bài để kiểm tra, không gửi lại."
+       : `❌ Lỗi publish: ${e.message}`);
    } finally {
      setPublishing(false);
    }
@@ -670,6 +707,8 @@ function ContentEngineContent() {
          </div>
        )}
 
+       {!scheduleReady && <p role="status" style={{ color: "#d9c98a", fontSize: "12px" }}>Chưa thể đặt lịch: dịch vụ đăng bài chưa sẵn sàng hoặc workspace chưa được phép xuất bản.</p>}
+       {scheduleUnknown && <p role="alert">Lịch chưa thể gửi lại. Tải lại bài để kiểm tra trạng thái đã lưu.</p>}
        {/* Đặt lịch toggle */}
        <div style={{ display: "flex", gap: "6px", marginBottom: "14px", marginTop: "4px" }}>
          <button
@@ -679,6 +718,7 @@ function ContentEngineContent() {
            ⚡ Đăng ngay
          </button>
          <button
+           disabled={!scheduleReady || scheduleUnknown}
            onClick={() => setNewsScheduleMode("schedule")}
            style={{ flex: 1, padding: "7px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: "pointer", border: "1px solid", background: newsScheduleMode === "schedule" ? "#0d1f2d" : "#1a1a1a", borderColor: newsScheduleMode === "schedule" ? "#4a90c4" : "#444", color: newsScheduleMode === "schedule" ? "#4a90c4" : "#aaa" }}
          >
@@ -688,17 +728,17 @@ function ContentEngineContent() {
 
        {newsScheduleMode === "schedule" && (
          <div style={{ marginBottom: "14px" }}>
-           <label style={{ display: "block", color: "#aaa", fontSize: "13px", marginBottom: "6px" }}>Thời gian đăng (giờ VN)</label>
+           <label style={{ display: "block", color: "#aaa", fontSize: "13px", marginBottom: "6px" }}>Thời gian đăng (Asia/Ho_Chi_Minh, UTC+07:00)</label>
            <input
              type="datetime-local"
              value={newsScheduledAt}
              onChange={e => setNewsScheduledAt(e.target.value)}
-             min={new Date(Date.now() + 5 * 60000).toISOString().slice(0, 16)}
+             min={vietnamMin()}
              style={{ width: "100%", background: "#111", color: "#fff", border: "1px solid #444", borderRadius: "6px", padding: "8px 12px", fontSize: "13px", boxSizing: "border-box" }}
            />
            {newsScheduledAt && (
              <div style={{ color: "#7ab3d4", fontSize: "11px", marginTop: "4px" }}>
-               🕐 Hệ thống tự đăng vào đúng giờ này — không cần mở app lại.
+               Lịch chỉ được ghi nhận khi dịch vụ sẵn sàng; việc xuất bản còn phụ thuộc quyền và dịch vụ tại giờ chạy.
              </div>
            )}
          </div>
@@ -713,7 +753,7 @@ function ContentEngineContent() {
          </button>
          <button
            onClick={() => doPublish()}
-           disabled={newsScheduleMode === "schedule" && !newsScheduledAt}
+           disabled={publishing || (newsScheduleMode === "schedule" && (!newsScheduledAt || !scheduleReady || scheduleUnknown))}
            style={{ background: newsScheduleMode === "schedule" ? "linear-gradient(135deg, #2a5a84, #1a3a5a)" : newsHienthi ? "linear-gradient(135deg, #c79a3a, #a87a25)" : "linear-gradient(135deg, #555, #3a3a3a)", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 20px", fontSize: "13px", fontWeight: 600, cursor: "pointer", opacity: (newsScheduleMode === "schedule" && !newsScheduledAt) ? 0.5 : 1 }}
          >
            {newsScheduleMode === "schedule" ? "📅 Đặt lịch đăng" : newsHienthi ? "📢 Đăng công khai" : "🕶 Đăng ẩn (test)"}

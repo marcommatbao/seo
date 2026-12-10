@@ -125,7 +125,9 @@ def test_image_routes_actual_iteration_scoped(monkeypatch, route, failure):
                 response = await inspect.unwrap(fn)(request, payload=payload, current_user=SimpleNamespace())
                 assert current_account_id() == 99
                 chunks = [chunk async for chunk in response.body_iterator]
-                assert failure in ''.join(chunks)
+                events = [__import__('json').loads(chunk.split('data: ', 1)[1]) for chunk in chunks if chunk.startswith('data: ')]
+                assert any(event['event'] in ('error', 'image_error') for event in events)
+                assert all('private' not in str(event).lower() for event in events)
             assert current_account_id() == 99
     run(exercise())
 

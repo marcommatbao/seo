@@ -266,7 +266,7 @@ async def save_draft(request: SaveDraftRequest, current_user: User = Depends(get
 # Maps article status → planner item status
 ARTICLE_TO_PLANNER_STATUS = {
     "draft": "writing",
-    "scheduled": "approved",
+    "scheduled": "scheduled",
     "publishing": "approved",
     "published": "published",
     "failed": "writing",
@@ -340,104 +340,92 @@ def _require_active_workspace(db, workspace_id) -> None:
         raise HTTPException(400, "Workspace không tồn tại hoặc đã bị tắt.")
 
 
-@router.post("/schedule")
-async def schedule_article(request: ScheduleRequest, current_user: User = Depends(get_current_active_user)):
-    """
-    Schedule an article for auto-publish at a specific datetime.
-    Dispatches a Celery task with eta=scheduled_at.
-    """
+def _schedule_receipt(article):
+    from app.services.scheduling import stored_time
+    return dict(success=True, article_id=article.id, status=article.status,
+                scheduled_at=stored_time(article.scheduled_at).isoformat(),
+                celery_task_id=article.celery_task_id, dispatch_status="queued",
+                message="Đã gửi vào hàng đợi; chưa xuất bản.")
+
+
+def _schedule_confirmed(db, article, scheduled_at):
+    from app.celery_app import celery_app
+    from app.services.scheduling import utc_time, stored_time, require_capability, PUBLISH_TASK
+    article = db.query(Article).filter(Article.id == article.id).with_for_update().populate_existing().first()
+    if not article:
+        raise HTTPException(404, "Article không tồn tại")
+    _require_active_workspace(db, article.workspace_id)
+    publication_check(db, article.workspace_id)()
+    scheduled_at = utc_time(scheduled_at)
+    if scheduled_at <= datetime.now(timezone.utc) + timedelta(minutes=2):
+        raise HTTPException(422, detail={"code": "SCHEDULE_TOO_SOON"})
+    if article.status == "scheduled":
+        if article.scheduled_at and stored_time(article.scheduled_at) == scheduled_at and article.celery_task_id:
+            return _schedule_receipt(article)
+        raise HTTPException(409, detail={"code": "SCHEDULE_EXISTS"})
+    if article.status not in ("draft", "failed"):
+        raise HTTPException(409, detail={"code": "ARTICLE_NOT_SCHEDULABLE"})
+    require_capability(celery_app)
+    publication_check(db, article.workspace_id)()
+    task_id = str(uuid4())
+    try:
+        task = celery_app.send_task(PUBLISH_TASK, args=[article.id], eta=scheduled_at,
+                                    queue="critical", task_id=task_id, retry=False)
+        if task.id != task_id:
+            raise RuntimeError("Unexpected acknowledgement")
+    except Exception:
+        db.rollback()
+        try:
+            celery_app.control.revoke(task_id)
+        except Exception:
+            pass
+        raise HTTPException(503, detail={"code": "SCHEDULE_DISPATCH_UNKNOWN"}) from None
+    try:
+        article.status = "scheduled"
+        article.scheduled_at = scheduled_at.replace(tzinfo=None)
+        article.celery_task_id = task_id
+        article.updated_at = datetime.now(timezone.utc)
+        # Scheduling does not approve human review or mutate Planner.
+        db.commit()
+        db.refresh(article)
+        return _schedule_receipt(article)
+    except Exception:
+        db.rollback()
+        try:
+            celery_app.control.revoke(task_id)
+        except Exception:
+            pass
+        raise HTTPException(503, detail={"code": "SCHEDULE_CONFIRMATION_UNKNOWN"}) from None
+
+
+@router.get("/scheduling-capability")
+def scheduling_capability(workspace_id: int = Depends(require_workspace_access)):
+    from app.celery_app import celery_app
+    from app.services.scheduling import capability
     db = SessionLocal()
     try:
-        article = db.query(Article).filter(
-            Article.id == request.article_id,
-        ).first()
+        _require_active_workspace(db, workspace_id)
+        publication_check(db, workspace_id)()
+        return capability(celery_app)
+    finally:
+        db.close()
 
+
+@router.post("/schedule")
+async def schedule_article(request: ScheduleRequest, current_user: User = Depends(get_current_active_user)):
+    if current_user.role not in ("admin", "superadmin", "editor"):
+        raise HTTPException(403, "Read-only role cannot schedule")
+    db = SessionLocal()
+    try:
+        article = db.query(Article).filter(Article.id == request.article_id).with_for_update().first()
         if not article:
             raise HTTPException(404, "Article không tồn tại")
         assert_workspace_access(article.workspace_id, current_user)
-        _require_active_workspace(db, article.workspace_id)
-
-        if article.status == "published":
-            raise HTTPException(400, "Bài đã được publish, không thể schedule lại")
-
-        # Parse scheduled_at
         try:
-            scheduled_dt = datetime.fromisoformat(request.scheduled_at)
+            scheduled_at = datetime.fromisoformat(request.scheduled_at.replace("Z", "+00:00"))
         except ValueError:
-            raise HTTPException(400, f"Định dạng thời gian không hợp lệ: {request.scheduled_at}")
-
-        # Update article
-        article.status = "scheduled"
-        article.scheduled_at = scheduled_dt
-        article.updated_at = datetime.now(timezone.utc)
-
-        # Dispatch Celery task
-        celery_task_id = None
-        try:
-            from app.tasks import publish_scheduled_article
-            if hasattr(publish_scheduled_article, "apply_async"):
-                task = publish_scheduled_article.apply_async(
-                    args=[article.id],
-                    eta=scheduled_dt,
-                )
-                celery_task_id = task.id
-                article.celery_task_id = celery_task_id
-                logger.info(
-                    "Celery task dispatched: task_id=%s article=%s eta=%s",
-                    celery_task_id, article.id, scheduled_dt,
-                )
-        except Exception as ce:
-            logger.warning("Celery dispatch failed (will rely on beat): %s", ce)
-
-        # Sync Planner status → "approved" + set bi-directional link + sync publish_date + workspace
-        if article.planner_item_id:
-            _sync_planner_status(db, article.planner_item_id, "approved", article_id=article.id, word_count=article.word_count, publish_date=scheduled_dt, workspace_id=article.workspace_id)
-        else:
-            try:
-                from app.models.content_planner import CPItem
-                new_cp_item = CPItem(
-                    workspace_id=article.workspace_id,
-                    plan_id=None,
-                    title=article.title or article.primary_keyword or "Untitled Scheduled Article",
-                    content_type="blog_post",
-                    status="approved",
-                    priority="medium",
-                    primary_keyword=article.primary_keyword,
-                    word_count_target=article.word_count or 1500,
-                    word_count_actual=article.word_count,
-                    article_id=article.id,  # ← bi-directional link
-                    publish_date=scheduled_dt.date(),
-                    deadline=scheduled_dt.date(),
-                )
-                db.add(new_cp_item)
-                db.flush()
-                article.planner_item_id = new_cp_item.id
-                logger.info("Auto-created standalone CPItem %d for article %s", new_cp_item.id, article.id)
-            except Exception as ce:
-                logger.warning("Failed to auto-create CPItem for standalone article: %s", ce)
-
-        db.commit()
-        db.refresh(article)
-
-        logger.info(
-            "Article scheduled: id=%s scheduled_at=%s",
-            article.id, scheduled_dt,
-        )
-
-        return {
-            "success": True,
-            "article_id": article.id,
-            "status": "scheduled",
-            "scheduled_at": article.scheduled_at.isoformat(),
-            "celery_task_id": celery_task_id,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        logger.error("Schedule failed: %s", e, exc_info=True)
-        raise HTTPException(500, f"Lên lịch thất bại: {str(e)}")
+            raise HTTPException(422, detail={"code": "SCHEDULE_TIME_INVALID"}) from None
+        return _schedule_confirmed(db, article, scheduled_at)
     finally:
         db.close()
 
@@ -507,7 +495,7 @@ async def get_article(article_id: str, current_user: User = Depends(get_current_
 
         return {
             "success": True,
-            "article": article.to_full_dict(),
+            "article": {**article.to_full_dict(), **(_schedule_receipt(article) if article.status == "scheduled" and article.scheduled_at and article.celery_task_id else {})},
         }
     finally:
         db.close()
@@ -691,6 +679,9 @@ async def update_article_status(article_id: str, request: UpdateStatusRequest, c
         if not article:
             raise HTTPException(404, "Article không tồn tại")
         assert_workspace_access(article.workspace_id, current_user)
+
+        if request.status == "scheduled":
+            raise HTTPException(409, detail={"code": "USE_SCHEDULE_ENDPOINT"})
 
         old_status = article.status
         article.status = request.status
@@ -1066,102 +1057,18 @@ async def get_article_status_counts(
         db.close()
 
 
-@router.post("/{article_id}/schedule", response_model=ArticleScheduleResponse)
-async def schedule_article_v2(
-    article_id: str,
-    payload: ArticleScheduleRequest,
-    workspace_id: int = Depends(require_workspace_access),
-):
-    """
-    Đặt lịch publish article lên WordPress.
-    scheduled_at phải là tương lai (UTC).
-    """
+@router.post("/{article_id}/schedule")
+async def schedule_article_v2(article_id: str, payload: ArticleScheduleRequest,
+                              workspace_id: int = Depends(require_workspace_access),
+                              current_user: User = Depends(get_current_active_user)):
+    if current_user.role not in ("admin", "superadmin", "editor"):
+        raise HTTPException(403, "Read-only role cannot schedule")
     db = SessionLocal()
     try:
-        article = db.query(Article).filter(
-            Article.id == article_id,
-            Article.workspace_id == workspace_id,
-        ).first()
-
+        article = db.query(Article).filter(Article.id == article_id, Article.workspace_id == workspace_id).with_for_update().first()
         if not article:
             raise HTTPException(404, "Article không tồn tại")
-        _require_active_workspace(db, workspace_id)
-
-        if article.status not in ("draft", "failed"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Không thể schedule article ở trạng thái '{article.status}'",
-            )
-
-        now = datetime.now(timezone.utc)
-        if payload.scheduled_at is None:
-            raise HTTPException(400, "Thiếu trường scheduled_at")
-        scheduled_at = payload.scheduled_at
-        
-        if scheduled_at.tzinfo is None:
-            scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
-
-        if scheduled_at <= now:
-            raise HTTPException(
-                status_code=400,
-                detail="scheduled_at phải là thời điểm trong tương lai",
-            )
-
-        article.status = "scheduled"
-        article.scheduled_at = scheduled_at
-
-        # Sync with Content Planner
-        from app.models.content_planner import CPItem
-        if getattr(article, "planner_item_id", None):
-            cp_item = db.query(CPItem).filter(CPItem.id == article.planner_item_id, CPItem.workspace_id == article.workspace_id).first()
-            if cp_item:
-                cp_item.status = "scheduled"
-                cp_item.publish_date = scheduled_at.date()
-        else:
-            # Auto-create CPItem if it doesn't exist so it appears on planner
-            cp_item = CPItem(
-                workspace_id=workspace_id,
-                article_id=article.id,
-                title=article.title or article.primary_keyword or "Untitled Article",
-                status="scheduled",
-                publish_date=scheduled_at.date(),
-                content_type="blog_post",
-                priority="medium",
-                primary_keyword=article.primary_keyword,
-                word_count_target=max(1500, article.word_count or 0),
-                word_count_actual=article.word_count or 0,
-            )
-            db.add(cp_item)
-            db.flush() # flush to get the id
-            article.planner_item_id = cp_item.id
-
-        db.commit()
-        db.refresh(article)
-
-        delay_seconds = int((scheduled_at - now).total_seconds())
-
-        task_id = None
-        try:
-            from app.tasks import publish_scheduled_article
-            if hasattr(publish_scheduled_article, "apply_async"):
-                task = publish_scheduled_article.apply_async(
-                    args=[article.id],
-                    countdown=delay_seconds,
-                    task_id=f"wp-publish-{article.id}",
-                )
-                task_id = task.id
-                article.celery_task_id = task_id
-                db.commit()
-        except Exception as e:
-            logger.warning("Failed to dispatch schedule task: %s", e)
-
-        return ArticleScheduleResponse(
-            article_id=article_id,
-            status="scheduled",
-            scheduled_at=scheduled_at,
-            celery_task_id=task_id or "",
-            message=f"Đã lên lịch publish vào {scheduled_at.strftime('%d/%m/%Y %H:%M')} UTC",
-        )
+        return _schedule_confirmed(db, article, payload.scheduled_at)
     finally:
         db.close()
 
@@ -1691,7 +1598,7 @@ async def bulk_action(
         articles = db.query(Article).filter(
             Article.id.in_(payload.article_ids),
             Article.workspace_id == workspace_id,
-        ).all()
+        ).with_for_update().all()
 
         if len(articles) != len(payload.article_ids):
             raise HTTPException(400, "Một số article không tồn tại hoặc không thuộc workspace này")
@@ -1732,27 +1639,8 @@ async def bulk_action(
 
                 elif payload.action == "schedule":
                     if payload.scheduled_at is None:
-                        raise ValueError("Thiếu scheduled_at cho action schedule")
-                    scheduled_at = payload.scheduled_at
-                    if scheduled_at.tzinfo is None:
-                        # Fallback to UTC if timezone is missing
-                        scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
-                    if scheduled_at <= now:
-                        results["skipped"].append({"id": aid, "reason": "scheduled_at phải là tương lai"})
-                        continue
-
-                    article.status = "scheduled"
-                    article.scheduled_at = scheduled_at
-                    delay = int((scheduled_at - now).total_seconds())
-                    try:
-                        from app.tasks import publish_scheduled_article
-                        if hasattr(publish_scheduled_article, "apply_async"):
-                            task = publish_scheduled_article.apply_async(
-                                args=[aid], countdown=delay, task_id=f"wp-bulk-publish-{aid}"
-                            )
-                            article.celery_task_id = task.id
-                    except Exception as _celery_err:
-                        logger.warning("Celery dispatch failed for article %s: %s", aid, _celery_err)
+                        raise HTTPException(422, "Thiếu scheduled_at")
+                    _schedule_confirmed(db, article, payload.scheduled_at)
                     results["success"].append(aid)
 
             except Exception as e:
@@ -1784,7 +1672,7 @@ async def bulk_smart_schedule(
         articles = db.query(Article).filter(
             Article.workspace_id == workspace_id,
             Article.id.in_(payload.article_ids)
-        ).all()
+        ).with_for_update().all()
         
         if not articles:
             return BulkSmartScheduleResponse(
@@ -1826,30 +1714,9 @@ async def bulk_smart_schedule(
                     pref_hour, pref_minute, 0, tzinfo=timezone.utc
                 )
 
-                article.status = "scheduled"
-                article.scheduled_at = scheduled_dt
-
-                # Sync with Content Planner if needed
-                if getattr(article, "planner_item_id", None):
-                    cp_item = db.query(CPItem).filter(CPItem.id == article.planner_item_id, CPItem.workspace_id == article.workspace_id).first()
-                    if cp_item:
-                        cp_item.status = "scheduled"
-                        cp_item.publish_date = scheduled_dt.date()
-
+                _schedule_confirmed(db, article, scheduled_dt)
                 scheduled_count += 1
                 posts_scheduled_this_week += 1
-
-                delay = int((scheduled_dt - datetime.now(timezone.utc)).total_seconds())
-                if delay > 0:
-                    try:
-                        from app.tasks import publish_scheduled_article
-                        if hasattr(publish_scheduled_article, "apply_async"):
-                            task = publish_scheduled_article.apply_async(
-                                args=[article.id], countdown=delay, task_id=f"wp-smart-bulk-publish-{article.id}"
-                            )
-                            article.celery_task_id = task.id
-                    except Exception as _celery_err:
-                        logger.warning("Celery smart-schedule failed for article %s: %s", article.id, _celery_err)
             except Exception as item_err:
                 # Isolate per-article failures (giống endpoint /bulk) — một bài lỗi
                 # không được làm mất những bài đã lên lịch thành công trong cùng batch.
