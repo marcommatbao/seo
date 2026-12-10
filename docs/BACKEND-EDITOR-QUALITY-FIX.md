@@ -108,3 +108,8 @@ Isolated validation command (dummy JWT value only; no real key):
 ```sh
 JWT_SECRET_KEY=isolated-test-only-not-a-real-secret DATABASE_URL=sqlite:////tmp/editor-backend-honesty.db PYTHONPATH=backend python3 -m pytest -q backend/tests/test_editor_backend_honesty.py backend/tests/test_authoring_flow_fix.py backend/tests/test_tenant_credentials.py --disable-warnings
 ```
+
+
+## Main live acceptance — 2026-12-10
+
+Revision a7f1601 deployed: backend job cmxhcfzif00n40i5f8tdhhfhm and frontend cmxhcg5w100nn0i5f6mguitmq succeeded. Main verification74backendtests/30frontendtests passed; fullTypeScript passed. Authenticated Chromium confirmed savedbodyloads, no automaticSERPbenchmark call, unavailablebenchmarklabel, realArticlemetadata, removedhumanizechecklist and localqualitylimitations visible. PreviewAPI nowreturns meta_title/meta_description. Three draftbodySHA256 and metadata unchanged afterdeploy,statusdraft. Imageprovider calls mocked only: workspacekeyscope proven in tests, realmodel/quota/imageoutput unverified; no paidimagegeneration orCMSwrites.
