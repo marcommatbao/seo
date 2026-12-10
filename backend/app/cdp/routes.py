@@ -1,6 +1,6 @@
 """Admin-only endpoints mounted under the existing visibility router."""
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from app.models.database import get_db
 from app.models.workspace import Workspace
@@ -56,3 +56,29 @@ def needs(start: date, end: date, workspace_id: int = 1, db: Session = Depends(g
     if not 0 <= (end - start).days <= 90:
         raise HTTPException(422, 'Period must be ordered and at most 90 days')
     return run(lambda client: service.needs(client, start, end, workspace_id), context)
+
+
+@router.get('/needs-map')
+def needs_map(start: date, end: date, workspace_id: int = 1,
+              db: Session = Depends(get_db), user=Depends(require_admin)):
+    context = scope(db, user, workspace_id)
+    if not 0 <= (end - start).days <= 90:
+        raise HTTPException(422, 'Period must be ordered and at most 90 days')
+    return run(lambda client: service.needs_map(client, start, end, workspace_id), context)
+
+
+def evidence_endpoint(operation):
+    def endpoint(request: Request, workspace_id: int = 1,
+                 db: Session = Depends(get_db), user=Depends(require_admin)):
+        context = scope(db, user, workspace_id)
+        if set(request.query_params) - {'workspace_id'}:
+            raise HTTPException(422, 'This source has no confirmed period filter')
+        return run(lambda client: operation(client, workspace_id), context)
+    return endpoint
+
+
+for path, operation in (('/issues', service.issues),
+                        ('/search-queries', service.search_queries),
+                        ('/search-pages', service.search_pages),
+                        ('/content-performance', service.content_performance)):
+    router.add_api_route(path, evidence_endpoint(operation), methods=['GET'], name=path[1:])

@@ -1,9 +1,11 @@
 """Fixed-source BigQuery reader. SDK imports are lazy; never use ambient ADC."""
 import json
+import math
 import os
 import re
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit, unquote
 
 PROJECT = 'tough-anagram-490809-k3'
 DATASET = 'cdp_share_seo'
@@ -19,14 +21,25 @@ TABLES = (
 )
 # Accepted types are checked against metadata, never inferred from values.
 STRING = {'STRING'}
-NUMBER = {'INTEGER', 'INT64', 'FLOAT', 'FLOAT64', 'NUMERIC', 'BIGNUMERIC'}
+INTEGER = {'INTEGER', 'INT64'}
+FLOAT = {'FLOAT', 'FLOAT64'}
+# Confirmed against saved metadata; aliases follow the BigQuery SDK.
 SPECS = {
     TABLES[0]: {'tuan': {'DATE'}, 'website': STRING, 'nhu_cau': STRING,
-                'san_pham': STRING, 'so_cuoc_chat': NUMBER, 'so_nong': NUMBER, 'so_am': NUMBER},
+                'san_pham': STRING, 'so_cuoc_chat': INTEGER, 'so_nong': INTEGER,
+                'so_am': INTEGER},
     TABLES[1]: {'website': STRING, 'san_pham': STRING, 'nhu_cau': STRING,
-                'van_de': STRING, 'so_lan': NUMBER},
+                'van_de': STRING, 'so_lan': INTEGER},
     TABLES[2]: {'site': STRING, 'tu_khoa': STRING, 'trang': STRING,
-                'click': NUMBER, 'hien_thi': NUMBER, 'ctr': NUMBER, 'vi_tri_tb': NUMBER},
+                'click': INTEGER, 'hien_thi': INTEGER, 'ctr': FLOAT, 'vi_tri_tb': FLOAT},
+    TABLES[3]: {'site': STRING, 'trang': STRING, 'click': INTEGER,
+                'hien_thi': INTEGER, 'ctr': FLOAT, 'vi_tri_tb': FLOAT},
+    TABLES[4]: {'site': STRING, 'url': STRING, 'tieu_de': STRING, 'chu_de': STRING,
+                'nhom_dich_vu': STRING, 'tu_khoa_chinh': STRING, 'ngay_dang': {'DATE'},
+                'nguon': STRING, 'so_ngay_tu_khi_dang': INTEGER, 'click_truoc': INTEGER,
+                'click_sau': INTEGER, 'hien_thi_sau': INTEGER, 'vi_tri_tb_sau': FLOAT,
+                'click_28_ngay_qua': INTEGER, 'so_tu_khoa': INTEGER,
+                'tu_khoa_nhieu_nhat': STRING, 'du_lieu_den': {'DATE'}},
 }
 # Only confirmed pairs; never derive hosts from caller input or DB values.
 WORKSPACE_SITES = {1: 'matbao.in', 2: 'matbao.net'}
@@ -136,21 +149,65 @@ def needs(client, start, end, workspace_id=1):
     sites = site_variants(workspace_id)  # Validate before provider operations.
     if not isinstance(start, date) or not isinstance(end, date) or not 0 <= (end-start).days <= 90:
         raise CDPError('schema_mismatch')
+    result = read_rows(client, TABLES[0], workspace_id, start, end)
+    result['period'] = {'start': start.isoformat(), 'end': end.isoformat()}
+    return result
+
+
+def safe_page_url(value, workspace_id):
+    site_variants(workspace_id)
+    if not isinstance(value, str) or len(value) > 2048 or any(ord(c) < 32 for c in value):
+        return '[redacted]'
+    try:
+        parsed = urlsplit(value)
+        host = WORKSPACE_SITES[workspace_id]
+        if (parsed.scheme not in ('https', 'http') or parsed.hostname not in (host, 'www.' + host)
+                or parsed.username is not None or parsed.password is not None or parsed.port is not None
+                or '\\' in value or PII.search(unquote(parsed.path))):
+            return '[redacted]'
+        return urlunsplit((parsed.scheme, parsed.hostname, parsed.path, '', ''))
+    except ValueError:
+        return '[redacted]'
+
+
+def metric(value, integer=False):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise CDPError('failed')
+    if not math.isfinite(value) or value < 0 or (integer and not isinstance(value, int)):
+        raise CDPError('failed')
+    return value
+
+
+def read_rows(client, table, workspace_id=1, start=None, end=None):
+    sites = site_variants(workspace_id)
+    if table not in SPECS:
+        raise CDPError('schema_mismatch')
+    dated = table == TABLES[0]
+    if dated:
+        if not isinstance(start, date) or not isinstance(end, date) or not 0 <= (end-start).days <= 90:
+            raise CDPError('schema_mismatch')
+    elif start is not None or end is not None:
+        raise CDPError('schema_mismatch')
     from google.cloud import bigquery
-    table = TABLES[0]
-    metadata(client, table)  # Never SELECT before actual schema validation.
+    metadata(client, table)
     columns = ', '.join(f'`{c}`' for c in SPECS[table])
+    site_column = 'website' if table in TABLES[:2] else 'site'
+    # All identifiers originate in reviewed constants, never request parameters.
     sql = (f'SELECT {columns} FROM `{PROJECT}.{DATASET}.{table}` '
-           'WHERE website IN UNNEST(@sites) AND tuan BETWEEN @start AND @end '
-           'ORDER BY tuan DESC LIMIT 100')
-    parameters = [bigquery.ArrayQueryParameter('sites', 'STRING', list(sites)),
-                  bigquery.ScalarQueryParameter('start', 'DATE', start),
-                  bigquery.ScalarQueryParameter('end', 'DATE', end)]
+           f'WHERE {site_column} IN UNNEST(@sites) ')
+    parameters = [bigquery.ArrayQueryParameter('sites', 'STRING', list(sites))]
+    if dated:
+        sql += 'AND tuan BETWEEN @start AND @end '
+        parameters += [bigquery.ScalarQueryParameter('start', 'DATE', start),
+                       bigquery.ScalarQueryParameter('end', 'DATE', end)]
+    sql += 'ORDER BY ' + ('tuan DESC, ' if dated else '') + columns + ' LIMIT 100'
     def config(dry):
         return bigquery.QueryJobConfig(dry_run=dry, use_query_cache=False,
                                       maximum_bytes_billed=MAX_BYTES, query_parameters=parameters)
     estimate = client.query(sql, job_config=config(True), location=LOCATION, timeout=TIMEOUT, retry=None, job_retry=None)
-    if estimate.total_bytes_processed is None or estimate.total_bytes_processed > MAX_BYTES:
+    if estimate.total_bytes_processed is None or not 0 <= estimate.total_bytes_processed <= MAX_BYTES:
         raise CDPError('failed')
     job = client.query(sql, job_config=config(False), location=LOCATION, timeout=TIMEOUT, retry=None, job_retry=None)
     try:
@@ -159,14 +216,88 @@ def needs(client, start, end, workspace_id=1):
         for row in rows:
             if len(output) >= ROW_CAP:
                 break
-            output.append({k: safe_text(row[k]) if k in ('website', 'nhu_cau', 'san_pham')
-                           else row[k] for k in SPECS[table]})
+            if row[site_column] not in sites:
+                raise CDPError('failed')
+            cleaned = {}
+            for key, types in SPECS[table].items():
+                value = row[key]
+                if key in ('trang', 'url'):
+                    cleaned[key] = None if value is None else safe_page_url(value, workspace_id)
+                elif types == STRING:
+                    cleaned[key] = None if value is None else safe_text(value)
+                elif types == {'DATE'}:
+                    if value is not None and type(value) is not date:
+                        raise CDPError('failed')
+                    cleaned[key] = value
+                else:
+                    cleaned[key] = metric(value, 'INTEGER' in types)
+            output.append(cleaned)
     except Exception:
         try:
             job.cancel(timeout=TIMEOUT, retry=None)
         except Exception:
             pass
         raise
-    return {'status': 'ready' if output else 'empty', 'internal_only': True,
-            'period': {'start': start.isoformat(), 'end': end.isoformat()},
-            'rows': output, 'row_cap': ROW_CAP, 'possibly_truncated': len(output) == ROW_CAP}
+    capped = len(output) == ROW_CAP
+    result = {'status': 'partial' if capped else ('ready' if output else 'empty'),
+              'internal_only': True, 'rows': output, 'row_cap': ROW_CAP,
+              'possibly_truncated': capped,
+              'freshness': {'period_start': None, 'period_end': None,
+                            'data_watermark': None, 'scope': 'unknown'}}
+    if table == TABLES[4]:
+        dates = [r['du_lieu_den'] for r in output if r['du_lieu_den'] is not None]
+        result['freshness'] = {'period_start': None, 'period_end': None,
+            'data_watermark': max(dates).isoformat() if dates else None,
+            'scope': 'returned_rows_only', 'partial': capped or len(dates) != len(output)}
+    return result
+
+
+def issues(client, workspace_id=1):
+    return read_rows(client, TABLES[1], workspace_id)
+
+
+def search_queries(client, workspace_id=1):
+    return read_rows(client, TABLES[2], workspace_id)
+
+
+def search_pages(client, workspace_id=1):
+    return read_rows(client, TABLES[3], workspace_id)
+
+
+def content_performance(client, workspace_id=1):
+    return read_rows(client, TABLES[4], workspace_id)
+
+
+def needs_map(client, start, end, workspace_id=1):
+    result = needs(client, start, end, workspace_id)
+    groups = {}
+    seen = set()
+    duplicate = False
+    redacted_labels = False
+    for row in result['rows']:
+        key = (row['san_pham'], row['nhu_cau'])
+        redacted_labels |= '[redacted]' in key
+        weekly = (row['tuan'], *key)
+        if weekly in seen:
+            duplicate = True
+            continue
+        seen.add(weekly)
+        group = groups.setdefault(key, {'san_pham': key[0], 'nhu_cau': key[1],
+            'weekly_rows': 0, 'totals': {k: 0 for k in ('so_cuoc_chat', 'so_nong', 'so_am')}})
+        group['weekly_rows'] += 1
+        for k in group['totals']:
+            v = row[k]
+            group['totals'][k] = None if v is None or group['totals'][k] is None else group['totals'][k] + v
+    complete = not result['possibly_truncated'] and not duplicate and not redacted_labels
+    for group in groups.values():
+        group['totals_complete'] = complete and all(v is not None for v in group['totals'].values())
+        if not complete:
+            group['totals'] = dict.fromkeys(group['totals'])
+    result.pop('rows')
+    if duplicate or redacted_labels:
+        result['status'] = 'partial'
+    result.update(groups=list(groups.values()), duplicate_weekly_keys=duplicate,
+                  redacted_labels=redacted_labels, taxonomy='source_labels_only', count_unit='source_events_not_unique_users',
+                  labels_interpretation='so_nong/so_am meaning unconfirmed',
+                  priorities_inferred=False)
+    return result
