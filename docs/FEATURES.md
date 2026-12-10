@@ -117,3 +117,8 @@
 ---
 
 *Tài liệu này nên được cập nhật mỗi khi có thay đổi lớn về trạng thái thật/mock của 1 module, để chatbot/dev luôn có bức tranh đúng hiện tại — không dựa vào comment cũ trong code (đã có tiền lệ comment stale gây hiểu nhầm, xem mục 2).*
+
+### CDP M2 — Internal evidence review (2026-12-10)
+Existing planner item modal includes an internal evidence/audit tab with scoped GET/PUT,
+optimistic version + readback, unknown/partial provenance and pending human review.
+No generation, revision approval or publication. See [contract](API-CDP-SEO-GEO.md) and [test log](TEST-LOG-CDP-SEO-GEO.md).

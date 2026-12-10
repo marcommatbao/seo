@@ -392,3 +392,84 @@ class ExportRequest(BaseModel):
     format: str = "csv"
     statuses: list[str] = []
     content_types: list[str] = []
+
+
+# M2 internal evidence contract. Never reuse as provider/public content context.
+import re
+from typing import Literal
+from urllib.parse import urlsplit, unquote
+from pydantic import ConfigDict, field_validator, model_validator
+
+
+class EvidenceStrict(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @field_validator('*', mode='after')
+    @classmethod
+    def screen_text(cls, value, info):
+        if isinstance(value, str):
+            decoded = unquote(value)
+            if (re.search(r'[\x00-\x1f<>@]', decoded) or
+                    (re.search(r'\d[\d ()+.-]{7,}\d', decoded) and not
+                     (info.field_name == 'reference' and re.fullmatch(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}', decoded))) or
+                    re.search(r'(?i)(/tmp/|/home/|bearer\s|password\s*[:=]|api[_-]?key\s*[:=])', decoded)):
+                raise ValueError('Sensitive or unsupported text; use a short editorial summary without personal data')
+        return value
+
+
+class EvidenceSource(EvidenceStrict):
+    kind: Literal['cdp_needs', 'cdp_issues', 'search_pages', 'search_queries', 'content_performance', 'geo_report', 'corpus_audit']
+    reference: str = Field(min_length=1, max_length=120, pattern=r'^[A-Za-z0-9][A-Za-z0-9_.:#-]*$')
+    status: Literal['ready', 'partial', 'unknown', 'blocked', 'stale'] = 'unknown'
+    requested_start: Optional[date] = None
+    requested_end: Optional[date] = None
+    actual_start: Optional[date] = None
+    actual_end: Optional[date] = None
+    watermark: Optional[datetime] = None
+    maximum_bytes_billed: Optional[int] = Field(default=None, strict=True, ge=0, le=52428800)
+    row_limit: Optional[int] = Field(default=None, strict=True, ge=1, le=100)
+    count: Optional[int] = Field(default=None, strict=True, ge=0, le=1000000)
+    count_unit: Literal['source_rows', 'events', 'groups', 'observations', 'pages', 'unknown'] = 'unknown'
+    completeness: Literal['partial', 'unknown', 'bounded_return'] = 'unknown'
+    reason: Optional[str] = Field(default=None, max_length=240)
+
+    @field_validator('watermark')
+    @classmethod
+    def timezone_required(cls, value):
+        if value is not None and value.utcoffset() is None:
+            raise ValueError('Watermark requires an explicit timezone')
+        return value
+
+    @model_validator(mode='after')
+    def ordered(self):
+        for a, b in [(self.requested_start, self.requested_end), (self.actual_start, self.actual_end)]:
+            if (a is None) != (b is None) or (a and b and a > b):
+                raise ValueError('Period needs both ordered dates or both null')
+        if self.count is not None and self.count_unit == 'unknown':
+            raise ValueError('Count requires a known unit')
+        return self
+
+
+class EvidenceReviewWrite(EvidenceStrict):
+    version: int = Field(strict=True, ge=0)
+    decision: Literal['update', 'create_candidate', 'consolidate_candidate', 'defer', 'technical_referral']
+    confidence: Literal['observed', 'hypothesis', 'needs_review'] = 'needs_review'
+    rationale: str = Field(min_length=1, max_length=800)
+    priority_reason: str = Field(min_length=1, max_length=400)
+    content_owner: Optional[str] = Field(default=None, max_length=100)
+    effort_reason: Optional[str] = Field(default=None, max_length=240)
+    sources: list[EvidenceSource] = Field(default_factory=list, max_length=12)
+    public_urls: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator('public_urls')
+    @classmethod
+    def safe_links(cls, values):
+        for value in values:
+            u = urlsplit(value)
+            if (len(value) > 600 or u.scheme != 'https' or u.hostname not in
+                    {'matbao.net', 'www.matbao.net', 'wiki.matbao.net', 'matbao.in', 'www.matbao.in'} or
+                    u.username or u.password or u.port or u.query or u.fragment or
+                    re.search(r'[%@\x00-\x20\\<>]', unquote(value)) or
+                    re.search(r'(?:\+?\d[\s().-]*){7,}', unquote(u.path))):
+                raise ValueError('Use a public own-site HTTPS link without credentials, parameters or personal data')
+        return values

@@ -1252,3 +1252,79 @@ def get_topical_map(
 
     result = build_topical_map(enriched, ws_name)
     return {"success": True, **result}
+
+
+# Internal evidence: no provider calls and no projection into public serializers.
+from app.models.content_planner import CPEvidenceReview
+from app.schemas.content_planner import EvidenceReviewWrite
+from sqlalchemy.exc import IntegrityError
+
+
+def _evidence_item(db, user, workspace_id, item_id):
+    from app.cdp.routes import scope
+    from app.models.article import Article
+    if user.role not in ('superadmin', 'admin', 'editor'):
+        raise HTTPException(403, 'Internal evidence requires admin or editor')
+    scope(db, user, workspace_id)
+    item = db.query(CPItem).filter(CPItem.id == item_id, CPItem.workspace_id == workspace_id).first()
+    if not item:
+        raise HTTPException(404, 'Item not found')
+    if item.plan_id and not db.query(ContentPlan).filter(
+            ContentPlan.id == item.plan_id, ContentPlan.workspace_id == workspace_id).first():
+        raise HTTPException(409, 'Item plan workspace mismatch')
+    if item.article_id:
+        article = db.query(Article).filter(Article.id == item.article_id).first()
+        if not article or article.workspace_id != workspace_id or article.planner_item_id not in (None, item.id):
+            raise HTTPException(409, 'Item article workspace mismatch')
+    if db.query(Article).filter(Article.planner_item_id == item.id,
+                                Article.workspace_id != workspace_id).first():
+        raise HTTPException(409, 'Article workspace mismatch')
+    return item
+
+
+def _evidence_response(record, workspace_id, item_id):
+    return {'workspace_id': workspace_id, 'item_id': item_id, 'internal_only': True,
+            'review_status': 'pending', 'version': record.version if record else 0,
+            'actor_id': record.actor_id if record else None,
+            'updated_at': record.updated_at.isoformat() if record else None,
+            'evidence': record.payload if record else None}
+
+
+@router.get('/items/{item_id}/evidence-review')
+def get_evidence_review(item_id: int, workspace_id: int = Query(..., gt=0),
+                        db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    _evidence_item(db, user, workspace_id, item_id)
+    record = db.query(CPEvidenceReview).filter_by(item_id=item_id, workspace_id=workspace_id).first()
+    return _evidence_response(record, workspace_id, item_id)
+
+
+@router.put('/items/{item_id}/evidence-review')
+def put_evidence_review(item_id: int, body: EvidenceReviewWrite, workspace_id: int = Query(..., gt=0),
+                        db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    _evidence_item(db, user, workspace_id, item_id)
+    # Own-site links are references only; never fetch them.
+    from urllib.parse import urlsplit
+    hosts = {'matbao.net', 'www.matbao.net', 'wiki.matbao.net'} if workspace_id == 2 else {'matbao.in', 'www.matbao.in'}
+    if any(urlsplit(url).hostname not in hosts for url in body.public_urls):
+        raise HTTPException(422, 'Public link workspace mismatch')
+    values = {'workspace_id': workspace_id, 'version': body.version + 1,
+              'payload': body.model_dump(mode='json', exclude={'version'}),
+              'actor_id': user.id, 'updated_at': datetime.now(timezone.utc)}
+    try:
+        if body.version == 0:
+            db.add(CPEvidenceReview(item_id=item_id, **values))
+            db.flush()
+        else:
+            changed = db.query(CPEvidenceReview).filter_by(
+                item_id=item_id, workspace_id=workspace_id, version=body.version).update(values)
+            if changed != 1:
+                db.rollback()
+                raise HTTPException(409, 'Evidence changed; reload before saving')
+        # Generic event only: internal decisions/counts must not leak through planner activity.
+        _log_activity(db, item_id, 'evidence_review_saved', user_id=user.id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, 'Evidence changed; reload before saving')
+    db.expire_all()
+    return get_evidence_review(item_id, workspace_id, db, user)

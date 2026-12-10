@@ -431,3 +431,15 @@ class CPActivity(Base):
             "new_value": self.new_value,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class CPEvidenceReview(Base):
+    """Internal only. Deliberately absent from item/brief serializers and relationships."""
+    __tablename__ = "cp_evidence_reviews"
+
+    item_id = Column(Integer, ForeignKey("cp_items.id", ondelete="CASCADE"), primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    payload = Column(JSON, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))

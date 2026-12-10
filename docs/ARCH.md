@@ -112,3 +112,11 @@ Vận hành chi tiết cho superadmin: [SAAS-OPERATIONS.md](SAAS-OPERATIONS.md).
 - **Kết nối Google** (`app/integrations/google_connection.py`, bảng `google_connections`): OAuth hợp nhất GSC + GA4 chỉ đọc (state + PKCE + nonce), token mã hoá trong DB, tự refresh có khoá Redis. **Không còn** file token `/app/keys/gsc_token_ws{id}.json` theo workspace như bản trước (`app/core/key_manager.py` vẫn là bộ mã hoá chung, nạp `KEY_ENCRYPTION_SECRET`).
 - **Job nền** (`app/services/tenant_jobs.py`): scheduler/Celery chỉ chạy website của khách đang hoạt động (`active_workspace_ids`; khách hết hạn được chuyển `suspended` qua `effective_status` trong `account_lifecycle.py`), bọc từng website bằng `workspace_job()`; log mang tiền tố `[account=N]` (`app/core/log_filter.py`).
 - **Vòng đời và chống lạm dụng:** đăng ký/xác minh (`routes/signup.py`), Console khách + webhook thanh toán HMAC (`routes/admin_accounts.py`), xoá dữ liệu khách (`services/account_purge.py`), hạn mức theo khách (`enforce_account_quota` trong `core/rate_limiter.py`).
+
+### CDP M2 internal evidence boundary (2026-12-10)
+`cp_evidence_reviews` is an independent, one-row-per-CPItem extension, registered by existing
+content_planner imports before startup create_all. Scoped admin/editor GET/PUT checks internal CDP site,
+item/plan/article alignment; SQL version predicate prevents lost writes. Generic CPActivity records actor only.
+No relationship/serialization into brief, Article, export or provider context. Existing ContentItemModal mounts
+`components/content-evidence/EvidencePanel` with abort-on-scope-change and persisted readback.
+Migration/preconditions/limits: [M2 contract](API-CDP-SEO-GEO.md).
