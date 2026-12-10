@@ -40,6 +40,7 @@ type Tab = "calendar" | "kanban" | "list" | "analytics" | "topical-map";
 
 export interface ContentItem {
  id: string;
+ article_id?: string | null;
  plan_id?: string;
  workspace_id: string;
  title: string;

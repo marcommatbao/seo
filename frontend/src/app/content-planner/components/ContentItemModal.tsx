@@ -429,11 +429,11 @@ export default function ContentItemModal({
  workspace_id: workspaceId,
  planner_item_id: item?.id,
  }));
- window.location.href = `/content-engine?planner_item_id=${item?.id}&workspace_id=${workspaceId}`;
+ window.location.href = `/content-engine?planner_item_id=${item?.id}&workspace_id=${workspaceId}${item?.article_id ? `&id=${encodeURIComponent(item.article_id)}` : ""}`;
  }}
  className="flex items-center gap-2 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 px-4 py-2 rounded-lg text-sm font-semibold transition-all border border-indigo-500/30"
  >
- 🚀 Viết bài với AI
+ {item?.article_id ? 'Mở bản nháp' : '🚀 Viết bài với AI'}
  </button>
  )}
  {isEdit && (

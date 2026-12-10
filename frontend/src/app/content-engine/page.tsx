@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { loadAuthoring } from '@/lib/authoringWorkflow';
+import { briefDocument } from '@/components/ContentPlanner/briefDocument';
 import BriefGenerator from './components/BriefGenerator';
 import ContentEditor from './components/ContentEditor';
 import styles from './ContentEngine.module.css';
@@ -97,7 +99,8 @@ function ContentEngineContent() {
  const wsIdParam = searchParams.get('workspace_id');
  const plannerIdParam = searchParams.get('planner_item_id');
  const [view, setView] = useState<"generator" | "editor">(idFromUrl ? "editor" : "generator");
- const [loadingEditor, setLoadingEditor] = useState<boolean>(!!idFromUrl);
+ const [loadingEditor, setLoadingEditor] = useState<boolean>(!!idFromUrl || !!plannerIdParam);
+ const [loadError, setLoadError] = useState("");
  const [briefData, setBriefData] = useState<any>(null);
  const editorSave = useRef<(() => Promise<void>) | null>(null);
  const [saving, setSaving] = useState(false);
@@ -125,7 +128,7 @@ function ContentEngineContent() {
  // (store/?workspace=) so context carries over from the dashboard.
  const [wsId, setWsId] = useState(wsIdParam || String(getUrlWorkspaceId()));
 
- const context = useMemo(() => ({}), [wsId, idFromUrl]);
+ const context = useMemo(() => ({}), [wsId, idFromUrl, plannerIdParam]);
  const contextRef = useRef(context);
  contextRef.current = context;
  const [editorContext, setEditorContext] = useState(context);
@@ -133,7 +136,7 @@ function ContentEngineContent() {
  useEffect(() => {
    if (previousContext.current === context) return;
    previousContext.current = context;
-   editorSave.current = null; setSaving(false); setLoadingEditor(!!idFromUrl);
+   editorSave.current = null; setSaving(false); setLoadingEditor(!!idFromUrl || !!plannerIdParam);
    setArticleId(null); setBriefData(null); setFetchedHtml(null);
    setFeaturedImageUrl(""); setPlannerItemId(null);
    setView(idFromUrl ? "editor" : "generator");
@@ -160,52 +163,30 @@ function ContentEngineContent() {
  .catch((e) => console.error("workspaces fetch failed:", e));
  }, [API, wsIdParam]);
 
- // Load existing article if ?id= present
+ // Hydrate planner first; never generate or create a replacement draft on load.
  useEffect(() => {
- let current = true;
- if (idFromUrl) {
- setLoadingEditor(true);
- fetch(`${API}/api/v1/articles/${idFromUrl}/preview?workspace_id=${wsId}`)
- .then(res => { if (!res.ok) throw new Error("Article load failed"); return res.json(); })
- .then(data => {
- if (!current) return;
- if (data && data.article_id) {
- setFetchedHtml(data.html_content || "");
- const brief = data.brief_data || {
- article_id: data.article_id,
- primary_keyword: data.primary_keyword || "",
- title_suggestions: [data.title || ""],
- target_word_count: data.word_count || 1500,
- };
- 
- // Check if the brief really exists (has an outline) OR if there is already substantial HTML content.
- // If it has content, we shouldn't force them back to the generator.
- const hasOutline = data.brief_data && data.brief_data.outline && data.brief_data.outline.length > 0;
- const hasContent = data.html_content && data.html_content.length > 50 && data.html_content !== "<p>Chưa có nội dung</p>";
-
- if (!hasOutline && !hasContent) {
-    // Save prefill so the Generator picks up the keyword from the article
-    sessionStorage.setItem("content_engine_prefill", JSON.stringify({
-       primary_keyword: brief.primary_keyword,
-       word_count: brief.target_word_count,
-    }));
-    setBriefData(brief);
-    setArticleId(data.article_id);
-    setView("generator");
- } else {
-    handleWriteClick({ ...brief, article_id: data.article_id });
- }
- }
+ const controller = new AbortController();
+ setLoadingEditor(true); setLoadError("");
+ setPlannerItemId(plannerIdParam ? Number(plannerIdParam) : null);
+ loadAuthoring(API, wsId, plannerIdParam, idFromUrl, controller.signal)
+ .then(({ article, brief }) => {
+ if (controller.signal.aborted) return;
+ setBriefData(brief);
+ if (article) {
+ setArticleId(article.article_id);
+ setFetchedHtml(article.html_content || "");
+ setBriefData({ ...brief, article_id: article.article_id, primary_keyword: brief?.primary_keyword || article.primary_keyword || "", title_suggestions: brief?.title_suggestions || [article.title || ""] });
+ setView("editor");
+ } else { setView("generator"); }
  })
- .catch(err => console.error("Error loading article:", err))
- .finally(() => { if (current) setLoadingEditor(false); });
- }
- return () => { current = false; };
- }, [idFromUrl, wsId]);
+ .catch(error => { if (!controller.signal.aborted) setLoadError(error.message); })
+ .finally(() => { if (!controller.signal.aborted) setLoadingEditor(false); });
+ return () => controller.abort();
+ }, [API, idFromUrl, plannerIdParam, wsId]);
 
  const handleWriteClick = (brief: any) => {
  // Merge existing info into brief so we don't lose article_id
- const mergedBrief = { ...brief, article_id: brief?.article_id || articleId || null };
+ const mergedBrief = { ...brief, article_id: articleId || brief?.article_id || null };
  setBriefData(mergedBrief);
  setArticleId(mergedBrief.article_id);
  setView("editor");
@@ -216,7 +197,7 @@ function ContentEngineContent() {
  };
 
  // Memoize the initial content so it doesn't re-compute on every render
- const initialHtml = useMemo(() => fetchedHtml ?? briefToHtml(briefData), [briefData, fetchedHtml]);
+ const initialHtml = useMemo(() => fetchedHtml ?? (briefData ? briefDocument(briefData) : ""), [briefData, fetchedHtml]);
 
  // ── Save Draft ──────────────────────
  const handleSaveDraft = async (htmlOverride?: string) => {
@@ -507,15 +488,17 @@ function ContentEngineContent() {
  </div>
 
  <div style={{ flex: 1, position: "relative" }}>
- {view === "generator" && (
+ {loadError ? <p role="alert">{loadError}</p> : loadingEditor ? <p>⏳ Đang tải nội dung...</p> : view === "generator" && (
  <BriefGenerator
+ key={`${wsId}:${plannerIdParam || idFromUrl || "new"}`}
+ initialBrief={briefData}
  itemId={plannerIdParam || undefined}
  workspaceId={wsId}
  onWriteClick={handleWriteClick}
  />
  )}
 
- {view === "editor" && (
+ {!loadError && view === "editor" && (
  loadingEditor ? (
  <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100%", color: "#888" }}>
  ⏳ Đang tải nội dung...

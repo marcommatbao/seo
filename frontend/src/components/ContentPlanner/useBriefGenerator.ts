@@ -1,4 +1,6 @@
-import { useState, useCallback } from 'react';
+import { requestBriefGeneration } from '@/lib/briefGeneration';
+import { readAuthoringStream, STREAM_WAIT_MESSAGE } from '@/lib/authoringWorkflow';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 export interface BriefData {
   title_suggestions?: string[];
@@ -21,6 +23,8 @@ export interface BriefData {
 }
 
 export function useBriefGenerator(workspaceId: number, itemId: number) {
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => { active.current?.abort(); active.current = null; }, [workspaceId, itemId]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [step, setStep] = useState<string>('');
@@ -29,11 +33,15 @@ export function useBriefGenerator(workspaceId: number, itemId: number) {
   const [rawChunk, setRawChunk] = useState<string>('');
 
   const generateBrief = useCallback(async (data: any) => {
+    if (active.current) return;
+    if (!workspaceId) { setError("Hãy chọn workspace."); return; }
+    const controller = new AbortController(); active.current = controller;
+    const deadline = setTimeout(() => controller.abort(), 120000);
+    const idle = setTimeout(() => controller.abort(), 60000);
     setIsGenerating(true);
     setProgress(10);
     setStep('Khởi tạo kết nối AI...');
     setError(null);
-    setBrief(null);
     setRawChunk('');
 
     try {
@@ -42,66 +50,20 @@ export function useBriefGenerator(workspaceId: number, itemId: number) {
         ? `${API}/api/content/items/${itemId}/brief/generate-ai?workspace_id=${workspaceId}`
         : `${API}/api/content/brief/generate?workspace_id=${workspaceId}`;
 
-      const response = await fetch(
-        endpoint, 
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(data),
-        }
-      );
+      const response = await requestBriefGeneration(endpoint, data, controller.signal);
+      if (!response) return;
 
-      if (!response.ok) {
-        throw new Error('Kết nối tới Content AI thất bại');
-      }
-
-      if (!response.body) throw new Error('Trình duyệt không hỗ trợ Streams');
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let done = false;
-
-      while (!done) {
-        const { value, done: readerDone } = await reader.read();
-        done = readerDone;
-        if (value) {
-          const chunk = decoder.decode(value, { stream: true });
-          const messages = chunk.split('\n\n');
-          
-          for (const msg of messages) {
-            if (msg.trim().startsWith('data: ')) {
-              try {
-                const eventData = JSON.parse(msg.replace('data: ', '').trim());
-                
-                if (eventData.event === 'start') {
-                  setProgress(30);
-                  setStep(`Scrape xong ${eventData.competitors} đối thủ. Bắt đầu generate bằng ${eventData.model}...`);
-                } else if (eventData.event === 'chunk') {
-                  setRawChunk(prev => prev + eventData.text);
-                  setProgress(prev => Math.min(prev + 0.5, 95)); // Tiến trình giả lập
-                } else if (eventData.event === 'complete') {
-                  setBrief(eventData.brief);
-                  setIsGenerating(false);
-                  setProgress(100);
-                  setStep('Hoàn tất!');
-                } else if (eventData.event === 'error') {
-                  setError(eventData.message);
-                  setIsGenerating(false);
-                }
-              } catch (e) {
-                // Ignore parse errors on incomplete chunk pieces
-                console.warn("Parse stream error", e);
-              }
-            }
-          }
-        }
-      }
-      setIsGenerating(false);
+      clearTimeout(idle);
+      await readAuthoringStream(response, controller, eventData => {
+        if (active.current !== controller) return;
+        if (eventData.event === 'chunk') setRawChunk(prev => prev + eventData.text);
+        if (eventData.event === 'complete') { setBrief(eventData.brief); setProgress(100); setStep('Hoàn tất!'); }
+      });
     } catch (err: any) {
-      setError(err.message || 'Lỗi không xác định khi generate');
-      setIsGenerating(false);
+      if (active.current === controller) setError(controller.signal.aborted ? STREAM_WAIT_MESSAGE : err.message);
+    } finally {
+      clearTimeout(deadline); clearTimeout(idle);
+      if (active.current === controller) { active.current = null; setIsGenerating(false); }
     }
   }, [workspaceId, itemId]);
 

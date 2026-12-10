@@ -159,11 +159,22 @@ async def save_draft(request: SaveDraftRequest, current_user: User = Depends(get
             # Create new
             if request.planner_item_id:
                 from app.models.content_planner import CPItem
-                if not db.query(CPItem).filter(
+                planner = db.query(CPItem).filter(
                     CPItem.id == request.planner_item_id,
                     CPItem.workspace_id == request.workspace_id,
-                ).first():
+                ).with_for_update().first()
+                if not planner:
                     raise HTTPException(404, "Planner item không thuộc workspace này")
+                linked = db.query(Article).filter(
+                    Article.planner_item_id == planner.id,
+                    Article.workspace_id == request.workspace_id,
+                ).first()
+                existing_id = linked.id if linked else None
+                if not existing_id and planner.article_id:
+                    existing = db.query(Article).filter(Article.id == planner.article_id, Article.workspace_id == request.workspace_id).first()
+                    existing_id = existing.id if existing else None
+                if existing_id or planner.article_id:
+                    raise HTTPException(409, detail={"code": "PLANNER_ARTICLE_EXISTS", "existing_article_id": existing_id, "message": "Planner item đã liên kết bài viết. Hãy mở bài hiện tại."})
             article = Article(
                 id=str(uuid4()),
                 workspace_id=request.workspace_id,

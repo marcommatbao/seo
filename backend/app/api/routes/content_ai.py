@@ -2,6 +2,9 @@ from __future__ import annotations
 import os
 import json
 import asyncio
+import hashlib
+from app.core.geo_scan_context import scan_account_id
+from app.core.credentials import tenant_scope
 from uuid   import UUID
 from typing import Optional, List
 
@@ -50,6 +53,8 @@ class BriefGenerateRequest(BaseModel):
     competitor_urls: List[str] = []
     word_count:     int   = 1500
     extra_notes:    str   = ""
+    overwrite_existing: bool = False
+    expected_brief_revision: Optional[str] = None
 
 
 class ArticleGenerateRequest(BaseModel):
@@ -175,6 +180,42 @@ async def serp_suggest(keyword: str):
         return {"urls": [], "error": str(e)}
 
 
+def _brief_revision(brief):
+    if brief is None:
+        return None
+    return hashlib.sha256(json.dumps(brief.to_dict(), sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _brief_guard(existing, payload):
+    revision = _brief_revision(existing)
+    if existing is not None and (not payload.overwrite_existing or payload.expected_brief_revision != revision):
+        raise HTTPException(409, detail={"code": "BRIEF_EXISTS", "message": "Brief đã có nội dung. Xác nhận thay thế trước khi tạo lại.", "existing_brief_id": existing.id, "existing_brief_revision": revision})
+    return revision
+
+
+async def _scrape_brief_competitors(urls):
+    try:
+        return await asyncio.wait_for(scrape_competitors(urls), timeout=20)
+    except Exception:
+        raise HTTPException(504, "Không tải được nội dung đối thủ. Vui lòng thử lại.")
+
+
+async def _workspace_brief_stream(account_id, **kwargs):
+    # Scope each actual iteration; never leave credentials set while yielding.
+    source = stream_brief(**kwargs)
+    try:
+        while True:
+            try:
+                with tenant_scope(account_id=account_id):
+                    chunk = await anext(source)
+            except StopAsyncIteration:
+                break
+            yield chunk
+    finally:
+        with tenant_scope(account_id=account_id):
+            await source.aclose()
+
+
 # ── Brief generate — standalone SSE ────
 
 @router.post("/brief/generate")
@@ -182,24 +223,21 @@ async def serp_suggest(keyword: str):
 async def generate_brief_stream(
     request: Request,
     payload: BriefGenerateRequest,
+    workspace_id: int = Depends(require_workspace_access),
 ):
     """
     Standalone SSE: generate brief
     không gắn với item cụ thể.
     """
-    competitors = [
-        CompetitorPage(url=u, title=u)
-        for u in payload.competitor_urls
-    ] if payload.competitor_urls else []
-
-    # Nếu có URLs thật → scrape trước
+    with SessionLocal() as db:
+        account_id = scan_account_id(workspace_id, db)
+    competitors = []
     if payload.competitor_urls:
-        competitors = await scrape_competitors(
-            payload.competitor_urls
-        )
+        with tenant_scope(account_id=account_id):
+            competitors = await _scrape_brief_competitors(payload.competitor_urls)
 
     async def _gen():
-        async for chunk in stream_brief(
+        async for chunk in _workspace_brief_stream(account_id,
             keyword       = payload.keyword,
             content_type  = payload.content_type,
             funnel_stage  = payload.funnel_stage,
@@ -247,12 +285,14 @@ async def generate_brief_for_item(
                 404, "Content item không tồn tại"
             )
 
+        account_id = scan_account_id(workspace_id, db)
+        expected_revision = _brief_guard(item.brief, payload)
+        content_type = payload.content_type or item.content_type
         # Scrape nếu có URLs
         competitors: list[CompetitorPage] = []
         if payload.competitor_urls:
-            competitors = await scrape_competitors(
-                payload.competitor_urls
-            )
+            with tenant_scope(account_id=account_id):
+                competitors = await _scrape_brief_competitors(payload.competitor_urls)
 
         # Keyword fallback từ item
         keyword = (
@@ -262,13 +302,9 @@ async def generate_brief_for_item(
         )
 
         async def _gen():
-            full_text = ""
-            async for chunk in stream_brief(
+            async for chunk in _workspace_brief_stream(account_id,
                 keyword       = keyword,
-                content_type  = (
-                    payload.content_type
-                    or item.content_type
-                ),
+                content_type = content_type,
                 funnel_stage  = payload.funnel_stage,
                 search_intent = payload.search_intent,
                 language      = payload.language,
@@ -276,20 +312,15 @@ async def generate_brief_for_item(
                 word_count    = payload.word_count,
                 extra_notes   = payload.extra_notes,
             ):
-                # Intercept complete event → save DB
-                try:
-                    data = json.loads(
-                        chunk.removeprefix("data: ")
-                        .strip()
-                    )
-                    if data.get("event") == "complete":
-                        _save_brief_to_db(
-                            item.id, workspace_id, data.get("brief", {})
-                        )
-                except Exception:
-                    pass
-
-                full_text += chunk
+                data = json.loads(chunk.removeprefix("data: ").strip())
+                if data.get("event") == "complete":
+                    try:
+                        _save_brief_to_db(item_id, workspace_id, data["brief"], expected_revision)
+                        data["saved"] = True
+                        chunk = "data: " + json.dumps(data, ensure_ascii=False) + "\n\n"
+                    except Exception:
+                        yield 'data: ' + json.dumps({"event": "error", "code": "BRIEF_SAVE_CONFLICT", "message": "Không lưu được brief. Hãy tải lại để kiểm tra nội dung hiện tại.", "terminal": True, "success": False, "saved": False}, ensure_ascii=False) + '\n\n'
+                        return
                 yield chunk
 
         return StreamingResponse(
@@ -308,15 +339,17 @@ def _save_brief_to_db(
     item_id: int,
     workspace_id: int,
     brief: dict,
+    expected_revision: Optional[str] = None,
 ) -> None:
     """Upsert brief vào DB sau khi stream xong."""
     db = SessionLocal()
     try:
-        item = db.query(CPItem).filter(CPItem.id == item_id).first()
+        item = db.query(CPItem).filter(CPItem.id == item_id, CPItem.workspace_id == workspace_id).with_for_update().first()
         if not item:
-            return
-            
-        existing = item.brief
+            raise ValueError("missing item")
+        existing = db.query(ContentBrief).filter(ContentBrief.item_id == item_id, ContentBrief.workspace_id == workspace_id).with_for_update().first()
+        if _brief_revision(existing) != expected_revision:
+            raise ValueError("brief changed")
 
         fields = {
             "title":                  brief.get("title_suggestions", [""])[0] if brief.get("title_suggestions") else None,
@@ -347,9 +380,9 @@ def _save_brief_to_db(
             db.add(new_brief)
 
         db.commit()
-    except Exception as e:
-        print("Failed to save brief to DB:", e)
+    except Exception:
         db.rollback()
+        raise
     finally:
         db.close()
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 import os
+import asyncio
+import time
 import json
 from datetime import datetime, timezone
 from typing    import AsyncGenerator
@@ -8,6 +10,9 @@ from google import genai
 from google.genai import types as genai_types
 
 from app.services.serp_scraper import CompetitorPage
+
+BRIEF_DEADLINE_SECONDS = 90
+BRIEF_IDLE_SECONDS = 45
 
 # ── Config ─────────────────────────────
 GEMINI_MODEL = os.getenv(
@@ -201,7 +206,6 @@ async def stream_brief(
         extra_notes   = extra_notes,
     )
 
-    client = _get_client()
 
     # Signal: start
     yield _sse_event("start", {
@@ -213,11 +217,14 @@ async def stream_brief(
         ]),
     })
 
+    response = None
     try:
+        client = _get_client()
+        deadline = time.monotonic() + BRIEF_DEADLINE_SECONDS
         full_text = ""
 
         # Gemini streaming — system_instruction tách riêng, giúp model focus đúng role
-        response = await client.aio.models.generate_content_stream(
+        response = await asyncio.wait_for(client.aio.models.generate_content_stream(
             model    = GEMINI_MODEL,
             contents = prompt,
             config   = genai_types.GenerateContentConfig(thinking_config=genai_types.ThinkingConfig(thinking_budget=0), 
@@ -225,9 +232,13 @@ async def stream_brief(
                 temperature       =0.4,
                 max_output_tokens =4096,  # brief JSON ~2-3K tokens, 4096 đủ dư
             ),
-        )
+        ), timeout=max(0.001, min(BRIEF_IDLE_SECONDS, deadline - time.monotonic())))
 
-        async for chunk in response:
+        while True:
+            try:
+                chunk = await asyncio.wait_for(anext(response), timeout=max(0.001, min(BRIEF_IDLE_SECONDS, deadline - time.monotonic())))
+            except StopAsyncIteration:
+                break
             if chunk.text:
                 full_text += chunk.text
                 yield _sse_event("chunk", {
@@ -236,15 +247,28 @@ async def stream_brief(
 
         # Parse JSON khi stream xong
         parsed = _parse_brief_json(full_text)
+        if not isinstance(parsed, dict) or "error" in parsed:
+            raise ValueError("invalid brief")
         yield _sse_event("complete", {
+            "terminal": True, "success": True,
             "brief": parsed,
             "raw":   full_text,
         })
 
-    except Exception as e:
+    except Exception as exc:
+        from app.core.gemini import GeminiNotConfigured
+        code = "GEMINI_NOT_CONFIGURED" if isinstance(exc, GeminiNotConfigured) else ("BRIEF_TIMEOUT" if isinstance(exc, TimeoutError) else "BRIEF_GENERATION_FAILED")
         yield _sse_event("error", {
-            "message": str(e)
+            "code": code, "terminal": True, "success": False,
+            "message": "Chưa cấu hình khoá Gemini cho tài khoản website." if code == "GEMINI_NOT_CONFIGURED" else "Không tạo được brief. Vui lòng thử lại.",
         })
+    finally:
+        if response is not None and hasattr(response, "aclose"):
+            try:
+                await asyncio.wait_for(response.aclose(), timeout=1)
+            except Exception:
+                pass
+
 
 
 

@@ -3,6 +3,9 @@ import React, {
  useState, useRef, useCallback,
  useEffect, useMemo
 } from "react";
+import { readAuthoringStream, STREAM_WAIT_MESSAGE } from '@/lib/authoringWorkflow';
+import { requestBriefGeneration } from '@/lib/briefGeneration';
+import { briefDocument } from '@/components/ContentPlanner/briefDocument';
 import styles from "../ContentEngine.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL
@@ -54,6 +57,7 @@ type Step =
  | "done" // brief hoàn chỉnh
 
 interface Props {
+ initialBrief?: BriefData | null;
  itemId?: string;
  workspaceId?: string;
  initialKeyword?: string;
@@ -67,7 +71,7 @@ interface Props {
 // ═══════════════════════════════════════
 
 export default function BriefGenerator({
- itemId, workspaceId,
+ initialBrief, itemId, workspaceId,
  initialKeyword = "",
  onBriefReady,
  onWriteClick,
@@ -75,7 +79,7 @@ export default function BriefGenerator({
 
  // Form state
  const [keyword, setKeyword] =
- useState(initialKeyword);
+ useState(initialBrief?.primary_keyword || initialKeyword);
  const [contentType, setContentType] =
  useState("blog_post");
  const [funnelStage, setFunnelStage] =
@@ -121,6 +125,7 @@ export default function BriefGenerator({
  // Read prefilled data from sessionStorage
  useEffect(() => {
  try {
+ if (itemId || initialBrief) return;
  const prefillRaw = sessionStorage.getItem("content_engine_prefill");
  if (prefillRaw) {
  const prefill = JSON.parse(prefillRaw);
@@ -158,17 +163,18 @@ export default function BriefGenerator({
 
  // State machine
  const [step, setStep] =
- useState<Step>("form");
+ useState<Step>(initialBrief ? "done" : "form");
  const [competitors, setCompetitors] =
  useState<CompetitorResult[]>([]);
  const [streamText, setStreamText] =
  useState("");
  const [brief, setBrief] =
- useState<BriefData | null>(null);
+ useState<BriefData | null>(initialBrief || null);
  const [error, setError] =
  useState("");
 
  const streamRef = useRef<AbortController | null>(null);
+ useEffect(() => () => { streamRef.current?.abort(); streamRef.current = null; }, []);
  const textareaRef= useRef<HTMLTextAreaElement>(null);
 
  // ── URL input ──────────────────────
@@ -256,23 +262,24 @@ export default function BriefGenerator({
  // ── Generate Brief (SSE) ───────────
  const handleGenerate = useCallback(
  async (comps?: CompetitorResult[]) => {
+ if (streamRef.current) return;
+ const wsTarget = workspaceId || selectedWs;
+ if (!wsTarget) { setError("Hãy chọn workspace."); return; }
  setStep("generating");
  setStreamText("");
- setBrief(null);
  setError("");
 
- // Abort previous stream
- streamRef.current?.abort();
  const controller = new AbortController();
  streamRef.current = controller;
+ const deadline = setTimeout(() => controller.abort(), 120000);
+ const connectIdle = setTimeout(() => controller.abort(), 60000);
 
- const wsTarget = selectedWs || workspaceId || "1";
  const standaloneEndpoint = `${API}/api/content/brief/generate?workspace_id=${wsTarget}`;
  const itemEndpoint = itemId
  ? `${API}/api/content/items/${itemId}/brief/generate-ai?workspace_id=${wsTarget}`
  : null;
 
- const body = JSON.stringify({
+ const body = {
  keyword,
  content_type: contentType,
  funnel_stage: funnelStage,
@@ -285,63 +292,26 @@ export default function BriefGenerator({
  audience ? `Audience: ${audience}` : "",
  extraNotes
  ].filter(Boolean).join("\n"),
- });
+ };
 
  try {
- // Try item-specific endpoint first; fallback to standalone if item not found
- let res = itemEndpoint
- ? await fetch(itemEndpoint, { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" }, body })
- : null;
+ const res = await requestBriefGeneration(itemEndpoint || standaloneEndpoint, body, controller.signal);
+ clearTimeout(connectIdle);
+ if (!res) { setStep(brief ? "done" : "form"); return; }
 
- if (!res || (!res.ok && res.status === 404)) {
- res = await fetch(standaloneEndpoint, { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" }, body });
- }
-
- if (!res.ok) {
- throw new Error(await res.text());
- }
-
- const reader = res.body!
- .getReader();
- const decoder = new TextDecoder();
- let buffer = "";
-
- while (true) {
- const { done, value } =
- await reader.read();
- if (done) break;
-
- buffer += decoder.decode(
- value, { stream: true }
- );
-
- // Parse SSE lines
- const lines = buffer.split("\n");
- buffer = lines.pop() || "";
-
- for (const line of lines) {
- if (!line.startsWith("data: "))
- continue;
- try {
- const data = JSON.parse(
- line.slice(6)
- );
- _handleSSEEvent(data);
- } catch { /* partial SSE frame — skip */ }
- }
- }
+ await readAuthoringStream(res, controller, _handleSSEEvent);
  } catch (e: any) {
- if (e.name !== "AbortError") {
- setError(`Lỗi: ${e.message}`);
- setStep("form");
+ if (streamRef.current === controller) {
+ setError(controller.signal.aborted ? STREAM_WAIT_MESSAGE : `Lỗi: ${e.message}`);
+ setStep(brief ? "done" : "form");
  }
- }
+ } finally { clearTimeout(deadline); clearTimeout(connectIdle); if (streamRef.current === controller) streamRef.current = null; }
  },
  [
  keyword, contentType, funnelStage,
  searchIntent, language, urls,
  wordCount, tone, audience,
- extraNotes, itemId, workspaceId,
+ extraNotes, itemId, workspaceId, selectedWs, brief, onBriefReady,
  ]
  );
 
@@ -380,6 +350,7 @@ export default function BriefGenerator({
  // ── Render ───────────────────────────
  return (
  <div className={styles.briefGen}>
+ {error && <p role="alert" className={styles.errorMsg}>⚠️ {error}</p>}
 
  {/* ── STEP: Form ──────────────── */}
  {(step === "form" || step === "scraped") && (
@@ -674,11 +645,7 @@ export default function BriefGenerator({
  </div>
 
  {/* Error */}
- {error && (
- <p className={styles.errorMsg}>
- ⚠️ {error}
- </p>
- )}
+
 
  {/* CTA */}
  <div className={styles.briefFormFooter}>
@@ -787,7 +754,7 @@ export default function BriefGenerator({
  <div className={styles.briefResultWrap}>
  <BriefResult
  brief={brief}
- onRegenerate={handleReset}
+ onRegenerate={() => handleGenerate()}
  onUpdateBrief={(b) => setBrief(b)}
  />
  {onWriteClick && (
@@ -797,7 +764,7 @@ export default function BriefGenerator({
  <p>Nền móng đã vững, giờ là lúc để AI Tiptap Editor vung vút thành bài nháp.</p>
  </div>
  <button className={styles.btnWrite} onClick={() => onWriteClick(brief)}>
- ✍️ Bắt đầu viết bài
+ ✍️ Mở trình soạn thảo để tạo nội dung
  </button>
  </div>
  )}
@@ -1166,7 +1133,7 @@ function BriefResult({
  {/* Outline */}
  {activeTab === "outline" && (
  <OutlineView
- outline={brief.outline || []}
+ outline={(briefDocument(brief).content || []).map(node => ({ type: node.type === 'heading' ? `H${node.attrs?.level || 2}` : 'INTRO', text: node.content?.map(part => part.text || '').join('') || '', notes: '' }))}
  />
  )}
 
