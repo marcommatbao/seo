@@ -4,7 +4,7 @@
 <h2>Ghi nhận phạm vi lỗi trước</h2>
 <p>Nhập đúng địa chỉ website và lưu thời điểm gặp lỗi kèm múi giờ. Nếu an toàn và thuận tiện, thử bằng trình duyệt hoặc kết nối khác để so sánh. Chỉ một thiết bị lỗi là thông tin hữu ích, nhưng chưa chứng minh thiết bị đó là nguyên nhân. Không cài công cụ lạ hoặc tắt bảo vệ mạng để thử truy cập.</p>
 <ul>
-<li>Tên miền gốc và www có cùng lỗi không?</li>
+<li>Tên miền gốc (example.com) và www (www.example.com) có cùng lỗi không?</li>
 <li>Trình duyệt báo không tìm thấy địa chỉ, kết nối bị từ chối, lỗi máy chủ hay cảnh báo chứng chỉ?</li>
 <li>Website lỗi hoàn toàn hay chỉ một đường dẫn?</li>
 <li>Gần đây có đổi hosting, bản ghi DNS, nameserver, chứng chỉ hoặc cấu hình ứng dụng không?</li>
@@ -17,6 +17,7 @@
 <tbody>
 <tr><td>Không tìm thấy địa chỉ tên miền</td><td>Kiểm tra cách nhập, nameserver và bản ghi hiện có qua kênh quản lý</td><td>Đơn vị quản lý DNS hoặc nhà đăng ký</td></tr>
 <tr><td>Tên miền gốc chạy, www lỗi hoặc ngược lại</td><td>Đối chiếu bản ghi, cấu hình hosting và chứng chỉ cho từng tên</td><td>DNS và hosting</td></tr>
+<tr><td>Kết nối bị từ chối hoặc hết thời gian chờ</td><td>Ghi thông báo, địa chỉ và thời điểm; so sánh trên kết nối khác nếu thuận tiện, không tắt bảo vệ mạng</td><td>Hosting hoặc người quản lý mạng, tùy phạm vi lỗi</td></tr>
 <tr><td>Có kết quả DNS nhưng web báo lỗi máy chủ</td><td>Ghi mã lỗi, đường dẫn và thời điểm; xem trạng thái hosting nếu có quyền</td><td>Hosting hoặc đội ứng dụng</td></tr>
 <tr><td>Trình duyệt cảnh báo HTTPS</td><td>Ghi nguyên văn cảnh báo, tên truy cập và thời gian thiết bị</td><td>Đơn vị quản lý chứng chỉ hoặc hosting</td></tr>
 <tr><td>Tài khoản quản lý báo tên miền hết hạn hoặc bị hạn chế</td><td>Đối chiếu đúng tên miền và yêu cầu nhà đăng ký giải thích trạng thái</td><td>Nhà đăng ký tên miền</td></tr>
@@ -39,5 +40,7 @@
 <ol>
 <li id="triage-source-1"><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/">Cloudflare: quản lý bản ghi DNS</a>. Chỉ dùng cho bản ghi, TTL và cache; không xác nhận toàn bộ bảng chẩn đoán.</li>
 <li id="triage-source-2"><a href="https://www.matbao.net/tin-tuc/ten-mien-het-han-lam-cach-nao-de-keo-dai-su-song-33372">Mắt Bão: tên miền hết hạn</a>. Bối cảnh tham khảo; không kế thừa mốc vòng đời, phí hay quy trình cũ.</li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">MDN: mã trạng thái HTTP</a>. Tham khảo cách phân loại phản hồi HTTP; không dùng để kết luận lỗi DNS hoặc TLS.</li>
+<li><a href="https://developers.cloudflare.com/dns/manage-dns-records/reference/ttl/">Cloudflare: TTL và bộ nhớ đệm</a>. Không coi mọi lỗi website là do chờ DNS.</li>
 </ol>
-<p>Mốc đối chiếu nguồn: 10/12/2026, theo lượt đọc nguồn của main. Các nhánh DNS, hosting, HTTPS và trạng thái tên miền còn chờ duyệt kỹ thuật; biên tập còn chờ.</p>
+<p>Trạng thái: bản nháp, chưa được duyệt để xuất bản.</p>

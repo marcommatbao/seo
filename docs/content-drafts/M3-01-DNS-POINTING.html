@@ -20,8 +20,8 @@
 <li>Nếu có DNSSEC hoặc không rõ trạng thái, nhờ đơn vị quản lý xác nhận kế hoạch chuyển đổi. Không tự tắt bảo vệ hoặc sửa thông tin liên quan chỉ để thử.</li>
 </ul>
 <h2>Nếu giữ nơi quản lý DNS hiện tại</h2>
-<p>Mở kênh quản trị DNS đang có thẩm quyền trả lời cho tên miền, còn gọi là DNS authoritative. Đối chiếu yêu cầu hosting cho từng tên cần phục vụ. Tên miền gốc và www là hai tên khác nhau; việc một tên hoạt động không chứng minh tên còn lại đã được cấu hình.</p>
-<p>Chỉ cập nhật những bản ghi đã xác định phục vụ website. Không xóa hàng loạt bản ghi để “làm sạch”. Nếu có bản ghi trùng tên hoặc không biết giá trị cũ phục vụ việc gì, hỏi nhà cung cấp trước khi sửa. Tài liệu Cloudflare mô tả quản lý bản ghi trong hệ thống của họ; không dùng tài liệu này để suy ra tên nút hoặc đường dẫn giao diện Mắt Bão.<sup><a href="#dns-source-1">[1]</a></sup></p>
+<p>Mở trang quản trị của dịch vụ đang cung cấp DNS có thẩm quyền (authoritative DNS) cho tên miền. Đối chiếu yêu cầu hosting cho từng tên cần phục vụ. Tên miền gốc (ví dụ example.com) và www (www.example.com) là hai tên khác nhau; việc một tên hoạt động không chứng minh tên còn lại đã được cấu hình.</p>
+<p>Chỉ cập nhật những bản ghi đã xác định phục vụ website. Không xóa hàng loạt bản ghi để “làm sạch”. Nhiều bản ghi cùng tên có thể là cấu hình chủ đích; không xóa chỉ vì thấy trùng tên. Nếu không biết giá trị cũ phục vụ việc gì hoặc cấu hình mới có xung đột, hỏi nhà cung cấp trước khi sửa. Bạn có thể tham khảo tài liệu quản lý bản ghi của Cloudflare nếu đang dùng dịch vụ DNS của họ; thao tác trên dịch vụ khác có thể khác.<sup><a href="#dns-source-1">[1]</a></sup></p>
 <h2>Nếu chuyển nameserver</h2>
 <p>Trước khi chuyển, yêu cầu bên tiếp nhận DNS hướng dẫn chuẩn bị vùng DNS và đối chiếu với bản sao cấu hình cũ. Chuyển nameserver có thể ảnh hưởng nhiều dịch vụ ngoài website nếu vùng DNS mới thiếu bản ghi. Chỉ thực hiện theo hướng dẫn hiện hành của đơn vị quản lý tên miền và DNS, sau khi đã thống nhất cách kiểm tra và xử lý nếu có lỗi.</p>
 <p>Bài này không đưa bộ nameserver mặc định hay thao tác DNSSEC dùng chung. Nếu cần quay về cấu hình trước, hãy nhờ bên phụ trách đánh giá bản sao còn phù hợp hay không; không đổi qua lại nhiều lần khi chưa hiểu nguyên nhân.</p>
@@ -37,5 +37,8 @@
 <ol>
 <li id="dns-source-1"><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/">Cloudflare: tạo và quản lý bản ghi DNS</a>. Phạm vi dùng: bản ghi, TTL và cache; không xác nhận giao diện Mắt Bão.</li>
 <li><a href="https://www.matbao.net/tin-tuc/huong-dan-tro-ten-mien-ve-hosting-don-gian-nhat-2672">Mắt Bão: hướng dẫn trỏ tên miền về hosting</a>. Tham khảo bối cảnh hai hướng cấu hình; không kế thừa giao diện hay thời gian trong bài cũ.</li>
+<li><a href="https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/">Cloudflare: thiết lập authoritative DNS</a>. Tham khảo việc kiểm tra bản ghi trước khi chuyển DNS; không phải hướng dẫn thao tác Mắt Bão.</li>
+<li><a href="https://developers.cloudflare.com/dns/manage-dns-records/reference/ttl/">Cloudflare: TTL</a>. Giải thích bộ nhớ đệm, không cam kết thời gian cập nhật cho mọi hệ thống.</li>
+<li><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/email-records/">Cloudflare: bản ghi email</a>. Giá trị cụ thể phải xác nhận với nhà cung cấp email.</li>
 </ol>
-<p>Mốc đối chiếu nguồn: 10/12/2026, theo lượt đọc nguồn của main. Duyệt kỹ thuật và biên tập: còn chờ.</p>
+<p>Trạng thái: bản nháp, chưa được duyệt để xuất bản.</p>

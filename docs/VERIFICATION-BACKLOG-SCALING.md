@@ -44,3 +44,6 @@ Targeted ESLint against CalendarTab, ListView, page, backlog and useBacklogPrevi
 Implementation and offline checks complete. No commit, push, deploy, live service calls, DB writes, secrets or production fixtures. Browser validation remains with main: real three-item set plus explicitly intercepted 30-item fixture, responsive widths, keyboard interaction, storage reload/denial, filter transfer, search/page resets and workspace selection safety. No visual/browser claims made here.
 
 Unrelated edits appeared concurrently in `docs/content-drafts/M3-01-DNS-POINTING.html`, `M3-02-DOMAIN-TRIAGE.html`, `M3-03-EXPIRY-EMAIL.html`; they were not edited or reverted by this task.
+
+
+Main live 2026-12-10: frontend deployment cmxhaibnu018v0i5fi2drry13 succeeded. Authenticated Chromium confirms actual3items preview3 at1440px and1 at375px, collapse hidespreview, reopen works, Xem tất cả3bài switchesList with unscheduledfilter, preservesworkspace2 and displays3/3 page1/1. Synthetic30-item tests provide paginationcoverage, no30fake productionitemscreated. Main standalone planner-discovery tests16passed; workercombined28passed. No Article content/date mutation from UI test.
