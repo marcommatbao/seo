@@ -151,3 +151,8 @@ The generic Article status PATCH rejects `status=scheduled` with
 - No rendered browser E2E, deployment, live capability probe, authorized live POST,
   CMS/provider call or worker activation was performed. The reported BL3-only
   runtime blocker remains; this patch does not make a publish worker available.
+
+
+## Main deployed verification — 2026-12-10
+
+Main live capability check workspace2 returned409 workspace_publication_held; no schedule POST issued, publication hold not changed. Three Article bodySHA256 preserved,statusdraft,scheduled_at null. API APScheduler publish_scheduler exists as an alternative legacy path; this new admission gate verifies Celery critical worker capability only and does not certify or disable that API scheduler. Full end-to-end scheduled publication remains blocked/unverified, not completed.

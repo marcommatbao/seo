@@ -21,3 +21,8 @@ cd frontend && npx tsc --noEmit --pretty false
 ```
 
 Backend test nạp riêng AST helper/route với service giả: không import app/config, không đọc key, không gọi mạng hay DB. Frontend test transpile helper bằng TypeScript đã cài và dùng ProseMirror document thực, không mở trình duyệt. Các test này kiểm chứng dữ liệu/prompt/association, không xác nhận chất lượng ảnh thật hay thay thế kiểm thử browser sau deployment. Main triển khai vào stack hiện có và kiểm tra UI xác nhận phí, heading trùng và ảnh NS/bản ghi bằng quyền vận hành riêng.
+
+
+## Main deployed verification — 2026-12-10
+
+Main live: revision00853fe backend job cmxhh7y1m037j0i5f4bkjx0yx and frontend cmxhh87n7037z0i5f8xrabr51 succeeded. Authenticated Chromium opened actual image tab and Tạo ảnh AI preview; exact confirmation button and section-context preview visible, no write requests. No actual image generation/replacement performed.
