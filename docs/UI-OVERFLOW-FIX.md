@@ -50,3 +50,8 @@ Evidence logs: `/tmp/seo-overflow-tests.log`, `/tmp/seo-overflow-baseline-tests.
 ## Main release verification still required
 
 After main releases, use the authenticated live browser with GET-only behavior; do not trigger save/publish, refresh scoring or providers. At 1920/1440/1366/375 and actual nav widths, measure `document.documentElement.scrollWidth <= document.documentElement.clientWidth`, SEO aside bounding right <= viewport, and every toolbar/Save/Publish button within the viewport horizontally (scroll vertically where needed). Check outline open/closed and quality reachable. Confirm tables/images/long content remain locally contained and controls have no ancestor clipping. Offline fixtures cannot establish the final live result.
+
+
+## Main live verification
+
+Frontend revision b3f683d deployment cmxhd51lb00xs0i5fsymztp4l succeeded. Authenticated Chromium device_scale_factor=1 at1920/1440/1366/768/375 measured documentWidth equal viewport at every width; no oversized elements beyond right edge. Quality heading right edge remains within viewport when disclosure open; at narrow widths quality stacks vertically. Actual1920 screenshot visually inspected; toolbar wraps and full quality column visible. Main reran offline Chromium fixture with external Playwright path: exit0; TypeScript exit0. No save/publish/generation/score requests were triggered. Existing draft changed since prior baseline (user activity possible); no draft writes or overwrites performed during layout fix.
