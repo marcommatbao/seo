@@ -47,7 +47,7 @@ def test_json_credentials_in_memory(monkeypatch, credential_sdk):
     assert s.connect() is bq_client.return_value
     check.assert_not_called()
     credentials.from_service_account_info.assert_called_once_with(
-        info, scopes=['https://www.googleapis.com/auth/bigquery.readonly'])
+        info, scopes=['https://www.googleapis.com/auth/bigquery'])
     bq_client.assert_called_once_with(project=s.PROJECT,
         credentials=credentials.from_service_account_info.return_value, location=s.LOCATION)
 
@@ -102,7 +102,7 @@ def test_path_credentials_preserved(monkeypatch, tmp_path, credential_sdk, varia
     monkeypatch.setenv(variable, str(p))
     assert s.connect() is bq_client.return_value
     credentials.from_service_account_info.assert_called_once_with(
-        info, scopes=['https://www.googleapis.com/auth/bigquery.readonly'])
+        info, scopes=['https://www.googleapis.com/auth/bigquery'])
 
 
 @pytest.mark.parametrize('size,accepted', [(32768, True), (32769, False)])

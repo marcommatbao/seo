@@ -73,8 +73,10 @@ def connect():
             raise ValueError()
         from google.oauth2 import service_account
         from google.cloud import bigquery
+        # jobs.insert requires the BigQuery scope even for SELECT/dry-run jobs.
+        # Dataset IAM stays Data Viewer; fixed SELECT-only code limits operations.
         credentials = service_account.Credentials.from_service_account_info(
-            info, scopes=['https://www.googleapis.com/auth/bigquery.readonly'])
+            info, scopes=['https://www.googleapis.com/auth/bigquery'])
         return bigquery.Client(project=PROJECT, credentials=credentials, location=LOCATION)
     except Exception:
         raise CDPError('not_configured') from None
