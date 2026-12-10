@@ -1,0 +1,41 @@
+<p><strong>Bản nháp — cần duyệt kỹ thuật/biên tập trước khi xuất bản.</strong></p>
+<h2>Trỏ tên miền về hosting: chọn nameserver hay bản ghi DNS?</h2>
+<p>Hãy xác định nơi đang quản lý DNS trước khi trỏ tên miền. Nếu tiếp tục dùng dịch vụ DNS hiện tại, bạn thường cần cập nhật bản ghi website tại đó theo thông tin hosting cung cấp. Chỉ chọn đổi nameserver khi đã xác nhận muốn chuyển nơi quản lý DNS và đã chuẩn bị cấu hình cho các dịch vụ đang dùng. Không áp dụng cùng một cách cho mọi tên miền.</p>
+<h2>Hai lựa chọn khác nhau ở đâu?</h2>
+<p>Nameserver giúp xác định hệ thống trả lời DNS cho tên miền. Nơi mua tên miền, nơi quản lý DNS và nơi đặt website có thể là ba đơn vị khác nhau. Vì vậy, thấy tên miền trong một tài khoản chưa đủ để kết luận bản ghi sửa tại tài khoản đó sẽ có hiệu lực.</p>
+<table>
+<caption>Chọn hướng cấu hình theo nhu cầu</caption>
+<thead><tr><th scope="col">Tình trạng</th><th scope="col">Hướng xem xét</th><th scope="col">Cần xác nhận trước</th></tr></thead>
+<tbody>
+<tr><td>DNS hiện tại đang phục vụ website và email</td><td>Giữ nơi quản lý DNS, sửa bản ghi website cần thiết</td><td>Đích hosting mới và các bản ghi phải giữ</td></tr>
+<tr><td>Muốn chuyển toàn bộ DNS sang nhà cung cấp khác</td><td>Chuẩn bị vùng DNS mới trước khi đổi nameserver</td><td>Danh sách bản ghi, email và phụ thuộc DNSSEC</td></tr>
+<tr><td>Chưa biết DNS do ai quản lý</td><td>Dừng thay đổi, nhờ bên quản lý xác nhận</td><td>Nameserver đang dùng và quyền truy cập hợp lệ</td></tr>
+</tbody>
+</table>
+<h2>Chuẩn bị để tránh làm gián đoạn dịch vụ khác</h2>
+<ul>
+<li>Lấy địa chỉ đích hoặc hướng dẫn kết nối tên miền từ nhà cung cấp hosting qua kênh đã biết. Không lấy IP hay nameserver từ một bài hướng dẫn cho website khác.</li>
+<li>Ghi lại cấu hình DNS hiện tại, gồm tên bản ghi, loại, giá trị và TTL. Lưu bản sao ở nơi chỉ người phụ trách được truy cập; làm sạch thông tin trước khi gửi hỗ trợ.</li>
+<li>Rà các tên đang dùng: tên miền gốc, www, tên miền phụ, email và dịch vụ xác minh. Đặc biệt lưu ý MX cùng các TXT phục vụ email như SPF, DKIM, DMARC.</li>
+<li>Nếu có DNSSEC hoặc không rõ trạng thái, nhờ đơn vị quản lý xác nhận kế hoạch chuyển đổi. Không tự tắt bảo vệ hoặc sửa thông tin liên quan chỉ để thử.</li>
+</ul>
+<h2>Nếu giữ nơi quản lý DNS hiện tại</h2>
+<p>Mở kênh quản trị DNS đang có thẩm quyền trả lời cho tên miền, còn gọi là DNS authoritative. Đối chiếu yêu cầu hosting cho từng tên cần phục vụ. Tên miền gốc và www là hai tên khác nhau; việc một tên hoạt động không chứng minh tên còn lại đã được cấu hình.</p>
+<p>Chỉ cập nhật những bản ghi đã xác định phục vụ website. Không xóa hàng loạt bản ghi để “làm sạch”. Nếu có bản ghi trùng tên hoặc không biết giá trị cũ phục vụ việc gì, hỏi nhà cung cấp trước khi sửa. Tài liệu Cloudflare mô tả quản lý bản ghi trong hệ thống của họ; không dùng tài liệu này để suy ra tên nút hoặc đường dẫn giao diện Mắt Bão.<sup><a href="#dns-source-1">[1]</a></sup></p>
+<h2>Nếu chuyển nameserver</h2>
+<p>Trước khi chuyển, yêu cầu bên tiếp nhận DNS hướng dẫn chuẩn bị vùng DNS và đối chiếu với bản sao cấu hình cũ. Chuyển nameserver có thể ảnh hưởng nhiều dịch vụ ngoài website nếu vùng DNS mới thiếu bản ghi. Chỉ thực hiện theo hướng dẫn hiện hành của đơn vị quản lý tên miền và DNS, sau khi đã thống nhất cách kiểm tra và xử lý nếu có lỗi.</p>
+<p>Bài này không đưa bộ nameserver mặc định hay thao tác DNSSEC dùng chung. Nếu cần quay về cấu hình trước, hãy nhờ bên phụ trách đánh giá bản sao còn phù hợp hay không; không đổi qua lại nhiều lần khi chưa hiểu nguyên nhân.</p>
+<h2>Kiểm tra sau thay đổi</h2>
+<p>Kiểm tra riêng tên miền gốc và www, rồi kiểm tra website qua HTTPS. Nếu có email dùng cùng tên miền, kiểm tra khả năng gửi và nhận theo hướng dẫn của bên cung cấp email. Ghi thời điểm thay đổi và kết quả từng bước để hỗ trợ đối chiếu.</p>
+<p>TTL và bộ nhớ đệm có thể ảnh hưởng thời điểm thấy kết quả DNS mới.<sup><a href="#dns-source-1">[1]</a></sup> Không thể hứa website hoạt động sau một số phút cố định. DNS có kết quả cũng chưa chứng minh hosting, ứng dụng và chứng chỉ đã sẵn sàng. Khi kết quả khác nhau hoặc xuất hiện cảnh báo bảo mật, dừng sửa thử và liên hệ đơn vị phụ trách với tên miền, thời điểm, thông báo lỗi đã làm sạch; không gửi mật khẩu, OTP hay token.</p>
+<h2>Câu hỏi thường gặp</h2>
+<h3>Đổi hosting có bắt buộc đổi nameserver không?</h3>
+<p>Không phải mọi trường hợp. Hãy xác nhận hosting cần bản ghi nào và DNS hiện tại có đáp ứng được không trước khi chọn phương án.</p>
+<h3>Chỉ www vào được thì có nên đổi toàn bộ DNS?</h3>
+<p>Chưa đủ căn cứ. Cần đối chiếu cấu hình của tên miền gốc và www, sau đó kiểm tra hosting và HTTPS cho từng tên.</p>
+<h2>Nguồn tham khảo và phạm vi</h2>
+<ol>
+<li id="dns-source-1"><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/">Cloudflare: tạo và quản lý bản ghi DNS</a>. Phạm vi dùng: bản ghi, TTL và cache; không xác nhận giao diện Mắt Bão.</li>
+<li><a href="https://www.matbao.net/tin-tuc/huong-dan-tro-ten-mien-ve-hosting-don-gian-nhat-2672">Mắt Bão: hướng dẫn trỏ tên miền về hosting</a>. Tham khảo bối cảnh hai hướng cấu hình; không kế thừa giao diện hay thời gian trong bài cũ.</li>
+</ol>
+<p>Mốc đối chiếu nguồn: 10/12/2026, theo lượt đọc nguồn của main. Duyệt kỹ thuật và biên tập: còn chờ.</p>

@@ -1,0 +1,43 @@
+<p><strong>Bản nháp — cần duyệt kỹ thuật/biên tập trước khi xuất bản.</strong></p>
+<h2>Tên miền không truy cập được: cần kiểm tra những gì?</h2>
+<p>Khi website không mở được, hãy ghi lại thông báo lỗi, kiểm tra riêng tên miền gốc và www, rồi đối chiếu trạng thái tên miền qua kênh quản lý đã biết. Một lỗi trên trình duyệt chưa đủ để kết luận tên miền hết hạn, DNS sai hay hosting ngừng hoạt động. Các bước dưới đây giúp thu thập thông tin trước khi sửa cấu hình hoặc liên hệ hỗ trợ.</p>
+<h2>Ghi nhận phạm vi lỗi trước</h2>
+<p>Nhập đúng địa chỉ website và lưu thời điểm gặp lỗi kèm múi giờ. Nếu an toàn và thuận tiện, thử bằng trình duyệt hoặc kết nối khác để so sánh. Chỉ một thiết bị lỗi là thông tin hữu ích, nhưng chưa chứng minh thiết bị đó là nguyên nhân. Không cài công cụ lạ hoặc tắt bảo vệ mạng để thử truy cập.</p>
+<ul>
+<li>Tên miền gốc và www có cùng lỗi không?</li>
+<li>Trình duyệt báo không tìm thấy địa chỉ, kết nối bị từ chối, lỗi máy chủ hay cảnh báo chứng chỉ?</li>
+<li>Website lỗi hoàn toàn hay chỉ một đường dẫn?</li>
+<li>Gần đây có đổi hosting, bản ghi DNS, nameserver, chứng chỉ hoặc cấu hình ứng dụng không?</li>
+</ul>
+<p>Không cần đăng nhập vào website đang có cảnh báo chứng chỉ. Nếu chụp màn hình, che dữ liệu cá nhân, nội dung tài khoản và thông tin bí mật trước khi gửi.</p>
+<h2>Đối chiếu triệu chứng với bước kiểm tra phù hợp</h2>
+<table>
+<caption>Bảng phân loại ban đầu, không phải kết luận nguyên nhân</caption>
+<thead><tr><th scope="col">Triệu chứng</th><th scope="col">Kiểm tra không thay cấu hình</th><th scope="col">Nơi cần phối hợp</th></tr></thead>
+<tbody>
+<tr><td>Không tìm thấy địa chỉ tên miền</td><td>Kiểm tra cách nhập, nameserver và bản ghi hiện có qua kênh quản lý</td><td>Đơn vị quản lý DNS hoặc nhà đăng ký</td></tr>
+<tr><td>Tên miền gốc chạy, www lỗi hoặc ngược lại</td><td>Đối chiếu bản ghi, cấu hình hosting và chứng chỉ cho từng tên</td><td>DNS và hosting</td></tr>
+<tr><td>Có kết quả DNS nhưng web báo lỗi máy chủ</td><td>Ghi mã lỗi, đường dẫn và thời điểm; xem trạng thái hosting nếu có quyền</td><td>Hosting hoặc đội ứng dụng</td></tr>
+<tr><td>Trình duyệt cảnh báo HTTPS</td><td>Ghi nguyên văn cảnh báo, tên truy cập và thời gian thiết bị</td><td>Đơn vị quản lý chứng chỉ hoặc hosting</td></tr>
+<tr><td>Tài khoản quản lý báo tên miền hết hạn hoặc bị hạn chế</td><td>Đối chiếu đúng tên miền và yêu cầu nhà đăng ký giải thích trạng thái</td><td>Nhà đăng ký tên miền</td></tr>
+</tbody>
+</table>
+<h2>Kiểm tra hạn và trạng thái qua kênh độc lập</h2>
+<p>Tự mở địa chỉ quản lý đã lưu hoặc truy cập kênh chính thức bạn đã biết. Đối chiếu đúng tên miền, nhà đăng ký và trạng thái trong tài khoản. Không dùng riêng một email nhắc phí làm bằng chứng tên miền đã hết hạn. Nếu thông tin không rõ hoặc khác nhau giữa các nơi, nhờ nhà đăng ký xác nhận trước khi thanh toán.</p>
+<p>Khả năng gia hạn hoặc khôi phục phụ thuộc loại tên miền, trạng thái và quy trình hiện hành. Bài Mắt Bão về tên miền hết hạn là tài liệu tham khảo cũ, không phải căn cứ áp dụng chung các mốc ngày hay khoản phí.<sup><a href="#triage-source-2">[2]</a></sup> Không suy ra thời gian website hoạt động lại chỉ từ việc đã gửi yêu cầu gia hạn.</p>
+<h2>Nếu vừa thay đổi DNS hoặc hosting</h2>
+<p>Đọc lại cấu hình đã ghi nhận và hướng dẫn đích trỏ do hosting cung cấp. Xác định nơi DNS đang có thẩm quyền trả lời, rồi đối chiếu riêng tên miền gốc và www. Nếu không có quyền truy cập, gửi yêu cầu cho người phụ trách thay vì thử sửa ở một tài khoản khác.</p>
+<p>TTL và cache có thể khiến các nơi thấy kết quả khác nhau, nhưng không phải mọi lỗi đều do chờ cập nhật DNS.<sup><a href="#triage-source-1">[1]</a></sup> Không xóa bản ghi email, đổi nameserver hoặc can thiệp DNSSEC để thử chữa lỗi website. Nếu có thay đổi ngoài dự kiến, dừng thao tác và báo đơn vị quản lý.</p>
+<h2>Nếu DNS có kết quả nhưng website vẫn lỗi</h2>
+<p>Kết quả DNS chỉ là một phần của quá trình truy cập. Hosting, ứng dụng và HTTPS vẫn cần được kiểm tra. Gửi mã lỗi hoặc cảnh báo cho bên phụ trách; không bỏ qua cảnh báo chứng chỉ để tiếp tục đăng nhập. Một lần thử thành công cũng chưa chứng minh mọi người dùng đã truy cập bình thường.</p>
+<h2>Câu hỏi thường gặp</h2>
+<h3>Cần gửi gì cho hỗ trợ?</h3>
+<p>Gửi tên miền, tên gốc hay www gặp lỗi, thời điểm, thông báo lỗi, phạm vi thiết bị hoặc mạng đã thử và thay đổi gần nhất. Chỉ gửi log liên quan đã làm sạch, không gửi mật khẩu, OTP, token hoặc toàn bộ cấu hình.</p>
+<h3>Khi nào nên dừng tự kiểm tra?</h3>
+<p>Dừng khi cần đổi cấu hình mà chưa rõ tác động, gặp cảnh báo bảo mật, mất quyền quản lý hoặc thấy thay đổi không do người phụ trách thực hiện. Liên hệ kênh hỗ trợ đã biết; các quan sát trong bài không thay thế chẩn đoán kỹ thuật.</p>
+<h2>Nguồn tham khảo và phạm vi</h2>
+<ol>
+<li id="triage-source-1"><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/">Cloudflare: quản lý bản ghi DNS</a>. Chỉ dùng cho bản ghi, TTL và cache; không xác nhận toàn bộ bảng chẩn đoán.</li>
+<li id="triage-source-2"><a href="https://www.matbao.net/tin-tuc/ten-mien-het-han-lam-cach-nao-de-keo-dai-su-song-33372">Mắt Bão: tên miền hết hạn</a>. Bối cảnh tham khảo; không kế thừa mốc vòng đời, phí hay quy trình cũ.</li>
+</ol>
+<p>Mốc đối chiếu nguồn: 10/12/2026, theo lượt đọc nguồn của main. Các nhánh DNS, hosting, HTTPS và trạng thái tên miền còn chờ duyệt kỹ thuật; biên tập còn chờ.</p>
