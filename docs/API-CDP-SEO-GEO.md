@@ -1,15 +1,25 @@
 # M2 — Internal evidence review contract
 
-Implemented against `f161241`, 2026-12-10. M2 code only; M1 briefs still need human review.
+Implemented against `f161241`, 2026-12-10. Deployed runtime revision `0398591`; M1 briefs still need human review.
+
+Live readback: backend job `cmxh7g9vp0hlr0i5fxbeig4c9` and frontend job
+`cmxh7ggvr0hmj0i5fqrrdtxax` succeeded. Workspace 2 pilot plan ID 1 is draft;
+items 1/2/3 are idea, article_id/publish_date null. Each has a manual brief and
+version-1 evidence record, review_status=pending; PUT/GET exact readback verified.
+Existing item serializer does not expose evidence; deployed frontend bundle has
+panel code. Browser click-through remains unverified. Main rerun: 32 backend
+tests (including legacy internal superadmin) and 8 frontend tests passed.
+The successful live evidence PUT/GET establishes additive table availability,
+not an independent PostgreSQL index/FK inventory audit.
 No M3 generation, revision approval, CMS/publish, provider queries or paid AI.
 
 ## API and boundary
 
 `GET|PUT /api/v1/content-planner/items/{item_id}/evidence-review?workspace_id=2`
 
-Requires active session, **admin/editor**, internal account 1 (legacy NULL account follows existing internal-account convention),
+Requires active session, **internal superadmin/admin/editor**, internal account 1 (legacy NULL account follows existing internal-account convention),
 workspace access, confirmed site mapping (1 → matbao.in, 2 → matbao.net).
-Viewer, superadmin role, external accounts and mismatched site are denied. Explicit workspace is mandatory.
+Viewer, external accounts and mismatched site are denied. Explicit workspace is mandatory.
 Item and its plan/linked Article, plus reverse Article links, must align with the workspace;
 legacy NULL item ownership does not grant access. No user/actor/workspace/approval in the write body.
 GET of an existing item without evidence returns 200, `version: 0`, `evidence: null`.
