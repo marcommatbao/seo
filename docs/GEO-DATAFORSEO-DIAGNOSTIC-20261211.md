@@ -1,7 +1,31 @@
 # DataForSEO AIO diagnostic — 11/12/2026
 
-Endpoint phục vụ main kiểm chứng trực tiếp, chưa gọi live trong thay đổi này.
-Không có bằng chứng hiện tại rằng provider sẽ trả references.
+Endpoint phục vụ main kiểm chứng trực tiếp. Kết quả live bên dưới được ghi sau
+triển khai; không suy reference đầy đủ từ HTTP thành công.
+
+## Live verification — 2026-12-11
+
+Code `63067e1`, backend deployment `cmxirlcmy02tm0i5fr8wzm1os` / job
+`cmxirlcnd02ty0i5fx86a2u84` succeeded. Main made exactly one authenticated request
+for workspace 1 using existing scoped configured credentials and the query
+“Doanh nghiệp cần lưu trữ hoá đơn điện tử trong bao lâu”. No credential was
+exported, SerpAPI was not disabled, and no scan/business record was written.
+
+Result: **HTTP 200**, provider `dataforseo`, provenance
+`dataforseo_serp_live/advanced`, status `observed`, `has_ai_overview=true`,
+**one sanitized reference at source ordinal 1**: `https://google.com/goto`.
+`references_complete=null`. This is a Google intermediary path, NOT verified
+final publisher content or a brand citation. Query/fragment sanitization means
+no destination is established. No redirect resolution, guessed backfill or
+additional paid query was attempted. Amount billed is unknown; max-one-task
+limit is not a guaranteed USD cap. Private safe evidence:
+`/tmp/geo-dataforseo-direct-live.json`.
+
+Live provider dispatch and reference parsing are demonstrated. Full final-source
+comparison remains **unverified**, not passed. Offline fixtures cover URL/ordinal
+correctness; they do not prove that this returned intermediary is a valid final
+citation. Future verification requires trustworthy original destination evidence,
+not a loop that calls paid queries until a favorable result appears.
 
 ## Request và quyền
 
