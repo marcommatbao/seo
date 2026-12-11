@@ -1,0 +1,1483 @@
+{
+  "schema": 1,
+  "baseline": "491210b",
+  "review": "P0a static classification; external-review entries have unresolved billing, not free",
+  "callsites": [
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:1",
+      "sha256": "b134e0d34d8d254df3753369c1b56b8a6505f4043e6a2149f04094d908bdc2cc",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:2",
+      "sha256": "960f76b3f8d91a4cc30da7986d8c944c4d58069e5f45103e98fc0b97d8f3be31",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:3",
+      "sha256": "d70274b612f819c5690e5a535577beb1ff6fbfcdf0f0c7a6bedf5cfc44b63b01",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:4",
+      "sha256": "95accfe7d041552d7bdb4fa004d43afee51e56c81137a3c127008fcd8d83567a",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:5",
+      "sha256": "46e06aeb45ce3dc25471f48e27a6a40d73a45d8525e1c8cf66b569903c0b22f2",
+      "sink_id": "PAGESPEED",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:6",
+      "sha256": "186e6c5a89f795a873edcf285e7a7335ab796497707e147f798527ba6acaa534",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:7",
+      "sha256": "6a114df465d4cca0433ec816e70f529eb2846efaef509ddae01931b261aca33a",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/account_credentials.py:_verify:c.get:8",
+      "sha256": "ea4e5df46616a8bb3580168a330871b6b9a3b5c58cac92a27501facdb46b810c",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/ai_chat.py:chat.event_stream:client.aio.models.generate_content:1",
+      "sha256": "0f2b7d20cb744cbb92cef93da39e0f4a36a983d2425c77565cf2bf2a74f96ccb",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/ai_visibility.py:generate_brief:client.aio.models.generate_content:1",
+      "sha256": "cde622fa90f1ad1b0359763006c0c2814f6d93de8eb2489b292b188be0619725",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/articles.py:_direct_publish:client.models.generate_content:1",
+      "sha256": "69af892393e9eea1399af558766610541819f00ac91ceb50ea9a165677b7a6c2",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content.py:auto_improve_content:client.models.generate_content:1",
+      "sha256": "8246efdf9892514ff4aefdbb9421b5c8710c7c466e5a369de68340cb57a93cf7",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content.py:content_generate:generate_content:1",
+      "sha256": "0879c91b10424f14bf8c89f14f430e8e45057607309cb25364848e5b83ac155c",
+      "sink_id": "GENERATION-DISPATCH",
+      "classification": "false-positive"
+    },
+    {
+      "id": "backend/app/api/routes/content_ai.py:_article_to_thumbnail_prompt:_client.aio.models.generate_content:1",
+      "sha256": "1e641225b1e500941a1ce70c58f557e4f7f46b0ddc218d8cdd78508b8e45e670",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content_ai.py:_heading_to_imagen_prompt:_client.aio.models.generate_content:1",
+      "sha256": "a687671e376932a3383c690db5ba5dad9c9190a3cd77291e902151f08add5ac1",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content_ai.py:detect_headings:client.aio.models.generate_content:1",
+      "sha256": "fd139800e629910f41e3cadcd40769551f7c317edce1c958541c3e46dbc2aac6",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content_ai.py:optimize_uploaded_article._pipeline:client.aio.models.generate_content:1",
+      "sha256": "03bfd9bf85fd682eb7fda047513e566b9c91e5f9374481ca7b79da6ed717ba68",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content_ai.py:optimize_uploaded_article._pipeline:client.aio.models.generate_content:2",
+      "sha256": "d1a2622fe14c787fbf414187353d29e8fa8ed93cc9d42447dc4ab8997228db35",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/content_planner.py:ai_content_advisory.event_stream:client.aio.models.generate_content:1",
+      "sha256": "f83a00a74f4bd6cbcd2535f52381222e261aab5df59490cb760f13f39216d41b",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/geo.py:aio_patterns_endpoint:client.get:1",
+      "sha256": "fc4455436ad83beac0ad208bf7a84ff3e79751ee7a3901a2e511f5c3386016fe",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/api/routes/gsc_command_center.py:coverage_ai_analysis:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/gsc_command_center.py:daily_report:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/index_mgr.py:bulk_scan_progress._event_stream:redis_client.get:1",
+      "sha256": "4d76596616776b4878b5379c6a73534bd1e480459c919ff07e41b3b869436824",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/api/routes/index_mgr.py:bulk_scan_progress_poll:redis_client.get:1",
+      "sha256": "4d76596616776b4878b5379c6a73534bd1e480459c919ff07e41b3b869436824",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/api/routes/seo_audit.py:ai_analyze_cwv:client.models.generate_content:1",
+      "sha256": "07711023aadb66b708b2ba46b8e9dd5344e7b83ec7f94ff25c9ec59f62e50f4d",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/seo_audit.py:ai_fix_suggestion:client.models.generate_content:1",
+      "sha256": "0b1a26f3dc0238bfb7cc17b01fe2117d512bd023ae30cf4cf81f8da43b0b1fdc",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/api/routes/seo_audit.py:robots_fix_preview:client.get:1",
+      "sha256": "1f73aeeb058443ffddcb6c893d2cb30f39c680c95ca0812600d6f782faf78bc5",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/api/routes/settings.py:_dataforseo_balance:client.get:1",
+      "sha256": "42aec45c79cf74b9c86f3d115b808d5e58c3ab25a434081c6bdae439717ffd6c",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/api/routes/workspace.py:test_workspace_connection:client.get:1",
+      "sha256": "e0af745c0579239bcbafd3b45401d17eed8823dc09f718a9fa7ece7032cbf1d7",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/backlink_catalog/safe_fetch.py:_run:session.request:1",
+      "sha256": "1035e2649ee046c601d8f8234ea84ef554f6fd6fc9665b052b0e2b489b27cab8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/cdp/service.py:read_rows:client.query:1",
+      "sha256": "b2c4e7b3d829af98e71aa5eb7d018c39575f319a8523d459a7fa5d83f772f63e",
+      "sink_id": "BQ-DRY-RUN",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/cdp/service.py:read_rows:client.query:2",
+      "sha256": "27263e23b0e965d43f0fe3b9a20fa7f23c0b4511fd8d039d8bf833a046429549",
+      "sink_id": "BQ-EXECUTE",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/core/gemini.py:GeminiModel.generate_content:_get_client().models.generate_content:1",
+      "sha256": "6ede03d3c5a5a2b9b7ba4c9054df28af621c50d7851f4ab76d192240dae089db",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/core/gemini.py:GeminiModel.generate_content:_get_client().models.generate_content_stream:1",
+      "sha256": "0f8be9c272ccea4c791347febf20afe468b9512f2bb53001bf0ac483645c2473",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/core/gemini.py:GeminiModel.generate_content_async:_get_client().aio.models.generate_content:1",
+      "sha256": "b50d2773bf484483744db8a0f32a2309fb64b3f86f0003c09f506342f6e2f294",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/infrastructure/circuit_breaker.py:_send_circuit_alert._alert:client.post:1",
+      "sha256": "e58ff83962f8c191229d056e48a1840ba2a0c579a9705583be5d7d96077c7136",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/infrastructure/error_classifier.py:send_classified_alert:client.post:1",
+      "sha256": "e58ff83962f8c191229d056e48a1840ba2a0c579a9705583be5d7d96077c7136",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/infrastructure/fallback_chains.py:serpapi_fallback:client.get:1",
+      "sha256": "d92abec02f9a3a0e5f70a47ec50238d7506c8d460d3f3207bfac5c5226e44744",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/infrastructure/fallback_chains.py:unsplash_fallback:client.get:1",
+      "sha256": "4f3b5317076bb558919632b461a08ea122edccafd67b2cbdff34700d9cb4711b",
+      "sink_id": "UNSPLASH",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/infrastructure/health_monitor.py:run_startup_health_check:client.post:1",
+      "sha256": "e58ff83962f8c191229d056e48a1840ba2a0c579a9705583be5d7d96077c7136",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/google_connection.py:broker_post:c.post:1",
+      "sha256": "b68b9ad0b54d40a9ded3ca31c644922167219a034032a582ab25c49f3144fd18",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/google_connection.py:exchange_code:c.post:1",
+      "sha256": "faa6133e1e527009a96c461c4cf965c441920c5b75a127c1a520d24091d88b3a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/google_connection.py:list_ga4_properties:c.get:1",
+      "sha256": "c81fe985e5aab76009feb1f1b73db88619ed387bd2be992c1226a140933c3e31",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/google_connection.py:list_gsc_sites:c.get:1",
+      "sha256": "39d14295daea744fb69f714cc8944c5f43d2114d0274cb0922614cca9a05ec51",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/google_connection.py:revoke:c.post:1",
+      "sha256": "ada3f53d483b662a12d3c43ead2506e8f46e55347d628ba0ee8723595c400a6c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/image_generator.py:generate_featured_image:client.aio.models.generate_content:1",
+      "sha256": "19b2d5faf596deebd48c3e342aca4849a8f6f5f1849b7a959db6a2fcaf1d5183",
+      "sink_id": "GEMINI-IMAGE",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/integrations/microsoft_oauth.py:exchange_code_for_token:client.post:1",
+      "sha256": "d9d9a28ffad75732d3dcfd9a6ff0ac0c74f7af5bd67d3959b8c36cbb2ec8a0ef",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/microsoft_oauth.py:get_microsoft_user:client.get:1",
+      "sha256": "7b244869561a42a8f4bb43906739ee0f453dd81b7e98f1ad2fbb0fb697be81fb",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/integrations/serpapi_client.py:serpapi_search:client.get:1",
+      "sha256": "f404b935c67031dc542b2d32276b97c400a074c4c003908b77573bf070ef992b",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/account_purge.py:_revoke_token:c.post:1",
+      "sha256": "ada3f53d483b662a12d3c43ead2506e8f46e55347d628ba0ee8723595c400a6c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness.py:_check_dns_aid:client.get:1",
+      "sha256": "73233825af27b3ddb5522d933ec9f7a512dcd763456f208be8da2eb4aa539f78",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness.py:_check_markdown_negotiation:client.get:1",
+      "sha256": "9b448987dffbbba659e507974f222d23220e4668722629e1368a0eaac3c84b8c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness.py:_fetch:client.get:1",
+      "sha256": "c141e9234b97e6ecd328ac3ef548d99858754a3566fbfb4d1751fb0918b32eac",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness.py:trace_redirects:client.get:1",
+      "sha256": "8c6ae91ef02177a4ba828523b0196fde1b733fb2a329ddb776b52e99f35db857",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness_recheck.py:recheck_one:client.get:1",
+      "sha256": "9b448987dffbbba659e507974f222d23220e4668722629e1368a0eaac3c84b8c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness_recheck.py:recheck_one:client.get:2",
+      "sha256": "e782b9ce8c32abe412fcd38e45cd11c4cbb75ab74795efec718f8b18dff09257",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/agent_readiness_stacks.py:detect_stack:client.get:1",
+      "sha256": "bbe115414733caa1d3494a13b89ee0f305e6ff6c733ed4559b8178013fef6a1c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_copilot.py:AICoPilot._call_gemini:client.aio.models.generate_content:1",
+      "sha256": "a7e00705852952bd832d266cb6e1b6ccabede71b023da57b1343bbfd0659ebd2",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_copilot.py:AICoPilot._call_gemini_text:client.aio.models.generate_content:1",
+      "sha256": "bad050a557bd2e516d9220dadf493a321e94cae38a4a7ce30ffb11e54bf27909",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_defense_service.py:CitationOptimizerService.analyze_url:client.get:1",
+      "sha256": "2428274677c5d58d9cac09c7c5a6c663ab2d988957230b3b7fbdd262365df37c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_defense_service.py:EntityAuthorityService.check_entity:client.get:1",
+      "sha256": "8f433342b4f1522f51ae2c45abc02623d1061ada0e67f4c7931c7a6cffcdb953",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_defense_service.py:EntityAuthorityService.check_entity:client.get:2",
+      "sha256": "011045550939f86f76180c0a2e76eadb7fbb1e266019f8e9f447a8bb43c12bf9",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_defense_service.py:_call_gemini:client.models.generate_content:1",
+      "sha256": "c0fec33f689cef65a6cff852647a22ee0f891ac326ac1bb6cc9d28e95d3a6c43",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_engine.py:AIAssistant.generate_seo_analysis:client.aio.models.generate_content:1",
+      "sha256": "08c1e9ab2efda05490f7ab6f8ed0bef484a205cbd11f3f964c892d60f96119dd",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._analyze_sentiment:client.aio.models.generate_content:1",
+      "sha256": "97647c97448f31c15f64a24f60a47f1e6b14501d9affcb81a9e8e7b7680f5e9b",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._check_gemini:client.aio.models.generate_content:1",
+      "sha256": "e5e502d829a5fda6d2ed190bf767d699fb18777fcff03f88e6893b8fbb9ca3ab",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._check_openai_compatible:client.chat.completions.create:1",
+      "sha256": "d3d70474c701994a219387c421ebb26a14362d34d0e792b6d028417fb85ffe8a",
+      "sink_id": "GEO-OPENAI-COMPAT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._check_perplexity:client.post:1",
+      "sha256": "957aac9bda7ba65c3056d9c5c440417cbf2fb963d1f4e9686a0de22896d2d240",
+      "sink_id": "PERPLEXITY",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._check_wikipedia_entry:client.get:1",
+      "sha256": "6f8a2c19333adab3eb6230f75cb648096f22c1838e8640b008ab632168247f2c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._cluster_topics:client.aio.models.generate_content:1",
+      "sha256": "561d1cdb1009b34655d3c6828b1444dd87b28e28c467a49337bc6f031179ca9c",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._detect_competitors:client.aio.models.generate_content:1",
+      "sha256": "97647c97448f31c15f64a24f60a47f1e6b14501d9affcb81a9e8e7b7680f5e9b",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._generate_prompts:client.aio.models.generate_content:1",
+      "sha256": "05276a172a97dcd972b3649708654bd741ea519ab23ee27ecdf251e1f4338b32",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService._send_change_alert:client.post:1",
+      "sha256": "4d83658dae76939650dc3acd394ce54a07aca7e892a8b699ef8348298ae59e3a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/ai_visibility_service.py:AIVisibilityService.suggest_prompts:client.aio.models.generate_content:1",
+      "sha256": "07c1c70d3335682112a1e41d641f7c0b7013b54661b141cecc197ba1378ae0b9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/aio_intelligence_service.py:PerplexityAnalyzer.analyze:client.post:1",
+      "sha256": "97cbedfdcebec9b1df75ca318866cc85d7cdb872a40ef1b6b9d9421262390635",
+      "sink_id": "PERPLEXITY",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_brightdata:client.get:1",
+      "sha256": "9a93d39e28edc43eb9c875da4e01b8d4badd9695edd6d33e488558d56e48bbae",
+      "sink_id": "BRIGHTDATA",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_dataforseo:client.get:1",
+      "sha256": "42aec45c79cf74b9c86f3d115b808d5e58c3ab25a434081c6bdae439717ffd6c",
+      "sink_id": "DATAFORSEO",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_gemini:model.generate_content:1",
+      "sha256": "ffb67bb2b9c1f03bcb00d8d76841779d7571551590897516dce0ef646e1d00e0",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_matbao_search:client.post:1",
+      "sha256": "786839b8d332159f93609b05bc44741d97fc2c5e1223a2c9010899e428d86ef6",
+      "sink_id": "MATBAO-SEARCH",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_originality:client.get:1",
+      "sha256": "c1f756b97e974b0a77ab9af1027e018346721355a172471cc4d447c3118d150e",
+      "sink_id": "ORIGINALITY",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_perplexity:client.post:1",
+      "sha256": "89e9b06cac16646ca620c8307ebbc8435641a45bce1f60b32ad58e41a98a9708",
+      "sink_id": "PERPLEXITY",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_serpapi:client.get:1",
+      "sha256": "a395db764a684a09c479071d7429d43b267e1792fa3dd2fa3f4aac51226e546a",
+      "sink_id": "SERPAPI",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_telegram:client.get:1",
+      "sha256": "ec1329208956863e804291b2a0989c373bf45984b9f446fec575dcca32c8c5c8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_telegram:client.post:1",
+      "sha256": "c63e8048b596d5ab6a4f0134159099cab623dda70494b095c97d54aa4ed4cfa8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/api_health_service.py:check_valueserp:client.get:1",
+      "sha256": "334ff616dc666271f6fd5ab4db9e32b2fcc7590b5b87498624dabe20dd39d5ab",
+      "sink_id": "VALUESERP",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/audit_scheduler.py:AuditSchedulerService._weekly_app_health_audit:client.get:1",
+      "sha256": "228c99544aed006c9ce19aeb18b86921a9e88309ec90d47c4c04f45d5afc32d1",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/audit_scheduler.py:AuditSchedulerService._weekly_app_health_audit:client.get:2",
+      "sha256": "42aec45c79cf74b9c86f3d115b808d5e58c3ab25a434081c6bdae439717ffd6c",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/auto_optimizer.py:schedule_auto_refreshes:generate_content:1",
+      "sha256": "ffc4323d81cbaf279c86d9f47801f07ab3ab0224f34ecc5ca3cb1c0906ff1b32",
+      "sink_id": "GENERATION-DISPATCH",
+      "classification": "false-positive"
+    },
+    {
+      "id": "backend/app/services/auto_optimizer.py:schedule_auto_refreshes:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/autofix_manager.py:_send_wordpress_webhook:httpx.post:1",
+      "sha256": "69e663e9a8e4ea02f4e4030ae03d2830458be06df7826afad016376ef0d399a7",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/backlink_service.py:_dataforseo_request:client.post:1",
+      "sha256": "dc63e4da5fc01b00aff4c71b7eb29fd9d48f4649e923bf50d46b6f3caffa163b",
+      "sink_id": "DATAFORSEO",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/backlink_service.py:ai_score_backlink:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/backlink_service.py:analyze_competitor_gap:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/backlink_service.py:generate_outreach_email:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/brief_generator.py:generate_brief_stream:model.generate_content:1",
+      "sha256": "65af3958a73b73d0da9b6b4eee9fa00ccabe5fc8423283ac5dd7804a1dcc0f14",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/calendar_service.py:_ai_schedule_topics:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/calendar_service.py:_generate_single_article:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/calendar_service.py:smart_frequency_recommend:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:cms_login:client.post:1",
+      "sha256": "88e728991b3e5c54abafc885115bd880384a3a0bdb232de9cc12afca1090f42d",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:list_cms_articles:client.get:1",
+      "sha256": "54604c88954655147059ade7a8923bf414ef18660f5476c045f6f18072ee43e1",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:list_cms_categories:client.get:1",
+      "sha256": "48d5c7a685b15954b35dc40e6ebf2825edc6f4cd29527528fcff63422bf4e0b9",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:publish_to_cms:client.patch:1",
+      "sha256": "33dbb213b5a4957391e7639aa34ed1fe272ad549d89e10bc1579a46725aeaa1e",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:publish_to_cms:client.patch:2",
+      "sha256": "ee253c56069947b59dcfc16ac1656ae8daaf7a30c66111e64e19365da4aaa9a7",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:publish_to_cms:client.post:1",
+      "sha256": "5ead99c2207540ab3c6ebca61b8aaded31a106f61485f8188b08149f50efc70f",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:publish_to_cms:client.post:2",
+      "sha256": "5ead99c2207540ab3c6ebca61b8aaded31a106f61485f8188b08149f50efc70f",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_headless_service.py:unpublish_article_from_cms:client.delete:1",
+      "sha256": "b6aacaf62466abe9c8b5538739e05b61c3285f3e2145e88cf65dc54bc760c2f9",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_link_source.py:fetch_cms_article:client.get:1",
+      "sha256": "ed7704c675e10265ffa18cfcdb497e976cbb9627807eb1ab18b25b7cf0362776",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/cms_link_source.py:update_cms_article_content:client.patch:1",
+      "sha256": "274fdca28cccb90d76f05933270bae767535b592962683d50c11117bcb3e9d52",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:CompetitorRadarService._fetch_rss:client.get:1",
+      "sha256": "2b021cd0ada321d6afe46d48f3f2f5c594c4abad7140daceccc32f42bbf5f379",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:CompetitorRadarService._fetch_sitemap_urls:client.get:1",
+      "sha256": "c8e859df7856ab95a2c2c970e0da6b099d190b2d36c2ae18c237c3d3ebb1bb13",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:call_gemini_json:client.post:1",
+      "sha256": "9a227ef994d81f9db416ab31516b5fd04fead8d5cd0a69636f7dc57cefd51aed",
+      "sink_id": "GEMINI-REST",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:matbao_search:client.post:1",
+      "sha256": "10fc19350ecd052bc0bfda21d415aaab01f4c91198c7c3b63f34d0f5ce9cd512",
+      "sink_id": "MATBAO-SEARCH",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:serpapi_google_trends:client.get:1",
+      "sha256": "ec6a5f02eff97152b78c00845c1cf188d40284608e2c4e6d3e6620d53eb0ad1c",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/competitive_intel_service.py:serpapi_search:client.get:1",
+      "sha256": "ec6a5f02eff97152b78c00845c1cf188d40284608e2c4e6d3e6620d53eb0ad1c",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/competitor_analyzer.py:analyze_competitor_url:gemini_client.aio.models.generate_content:1",
+      "sha256": "9b79da9adf7c231363d171688f32ae7e4232e518f74cbe618049e1fb7612bc14",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/connectors/cloudflare_connector.py:CloudflareConnector._purge:c.post:1",
+      "sha256": "d8c0482a1cae5d86eb0bb4f17f5f4dcd0b2340bcdcae40e23e6820d08438648b",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/cloudflare_connector.py:CloudflareConnector._read_wellknown:c.get:1",
+      "sha256": "c94f6519b6c4f851d0da3299500a83d4660259f281bad72d59fef1a7a96e47d1",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/cloudflare_connector.py:CloudflareConnector.test:c.get:1",
+      "sha256": "5c1ac1674e26a9daf3b35f3d843c030db3a3e190297aee46d8ebcabafea0f15d",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector._patch_robots:c.get:1",
+      "sha256": "b034d901160cb7fe1e5bf6a7ef8931946b26bd4a3d30f7b51399fc03308a4a52",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector._read_robots:c.get:1",
+      "sha256": "b034d901160cb7fe1e5bf6a7ef8931946b26bd4a3d30f7b51399fc03308a4a52",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector._read_wellknown:c.get:1",
+      "sha256": "f0d6881729b85fbfa1616423557a7cfaf342df910bf361fbe84789d852a45af4",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector.test:c.get:1",
+      "sha256": "84b7acd259dd46c01c1dc7f5500cb00a6d8814bd0dd2348b90258296f671d5f1",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector.test:c.get:2",
+      "sha256": "7097f5c08f3cb187af2e361d63a57b989fda05139d9901235b07f5da6581a30b",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/connectors/wordpress.py:WordPressConnector.test:c.get:3",
+      "sha256": "4bea92ebeaca2342f870e0a9cab5e9485b93df59da5d6fe43b63197f9ebac7b4",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/contact_finder.py:ContactFinderService.find_contacts:client.get:1",
+      "sha256": "c283a5e7a5bb321ab8b19e5099480dce275d8d7d31c1ca2cabdd9a37eebf4c89",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/content_decay.py:auto_rewrite_critical:generate_content:1",
+      "sha256": "ffc4323d81cbaf279c86d9f47801f07ab3ab0224f34ecc5ca3cb1c0906ff1b32",
+      "sink_id": "GENERATION-DISPATCH",
+      "classification": "false-positive"
+    },
+    {
+      "id": "backend/app/services/content_engine.py:ContentEngine.generate:client.aio.models.generate_content:1",
+      "sha256": "979a6471df0c3d497512852625ac7ad38fabd7a202866acee2c81bbdaed3bf88",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_engine.py:ContentEngine.generate:client.aio.models.generate_content:2",
+      "sha256": "6e03798ac46f15f1fa51bdba1937335e2a17e603d02b51f2a68fa610f58b1e79",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_engine.py:_get_or_create_system_cache:client.aio.caches.create:1",
+      "sha256": "ae25713d1a03386fa12be06a69a586490f258041bb3ee9f4435e912f49479b54",
+      "sink_id": "GEMINI-CACHE",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_image_generator.py:ContentImageGenerator.analyze_sections_for_images:client.aio.models.generate_content:1",
+      "sha256": "89c072e6e471cdb5bdcdd5ecce889b96972f24a1081c716a2887f7093be86f34",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_image_generator.py:ContentImageGenerator.generate_single_image:client.aio.models.generate_content:1",
+      "sha256": "0537eca626446334cc018f7b854220e727f488365207e5db713f5f64dcf28985",
+      "sink_id": "GEMINI-IMAGE",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_image_generator.py:ContentImageGenerator.upload_images_to_wordpress:client.post:1",
+      "sha256": "a0be78b4de2b6725eec47522a4ae8ee8698f1ea8dd82be6b761b524b76dc9629",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/content_image_generator.py:ContentImageGenerator.upload_images_to_wordpress:client.post:2",
+      "sha256": "c6008288f750acff61e070b24ad4f68ae3ebda721d37a8cc3e0b0ed31e801b64",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/content_quality.py:check_ai_detection:client.post:1",
+      "sha256": "c4bace92d7ccbd095871d1e9ad58263588d515c2013c566df542c09101039916",
+      "sink_id": "ORIGINALITY",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/content_quality.py:check_plagiarism_copyleaks:client.post:1",
+      "sha256": "e9832bdb440570feb76eec11fa6423edd3c3d7f899c0a187e3ea195b74b9eec8",
+      "sink_id": "COPYLEAKS",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/content_quality.py:check_plagiarism_copyleaks:client.post:2",
+      "sha256": "f7bf79fda5c37ab06b2ebeca984d508cb21eb99b9893b7191586038ba4f6d69a",
+      "sink_id": "COPYLEAKS",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/content_quality_free.py:check_with_gemini._run:client.models.generate_content:1",
+      "sha256": "c0117133acff551906d8935c68b69f8a05ae0a38d5a1f416c36bd8927c567762",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/content_quality_free.py:check_with_gptzero:client.post:1",
+      "sha256": "d6edc823500925e125138c31390146f49e792dff1d2a56a95b5eb2e234750aaa",
+      "sink_id": "GPTZERO",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/cwv_service.py:fetch_cwv:client.get:1",
+      "sha256": "21a2f481cac372ed61daac21973759610229e0a3744b8c26df46555da0f5c2fa",
+      "sink_id": "PAGESPEED",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/dataforseo_service.py:DataForSEOService._post:client.post:1",
+      "sha256": "890a39b5ce5c1837751f4cb3a7a9ec3fe6f2a7ec2e26f536a95028104e34a558",
+      "sink_id": "DATAFORSEO",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/dataforseo_service.py:DataForSEOService.get_balance:client.get:1",
+      "sha256": "adbfed648df62de11958a5d948c9035223f867f970a4f23b61cd59604b5fac40",
+      "sink_id": "DATAFORSEO",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/decay_analyzer.py:_call_gemini_structured:client.models.generate_content:1",
+      "sha256": "d5c368262649d5a559a3e0ef491bc5bff13b1c69443ea770bbb50a97201fe1d1",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/decay_analyzer.py:_call_perplexity:client.post:1",
+      "sha256": "22d55d1286142cf250c27790396a1c891431b653f6466ed39c13da0606614e17",
+      "sink_id": "PERPLEXITY",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/deindex_monitor_service.py:send_deindex_telegram:client.post:1",
+      "sha256": "aa66c626429f96fa5f441010e2bb474186aee7fd9a868a3d9bcfa5fb38d961cf",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/gemini_article.py:stream_full_article:client.aio.models.generate_content_stream:1",
+      "sha256": "010028af72e9e2677bb4ec38b428f22f378aa321b8f59cfa21b9683f511c98be",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/gemini_brief.py:stream_brief:client.aio.models.generate_content_stream:1",
+      "sha256": "94ee43880279661be3063b44038d63f7a5afff96bfa99370f7eca7e04097e91e",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/gemini_inline.py:stream_inline_action._run_stream:client.models.generate_content_stream:1",
+      "sha256": "32a04a7b9ffa708309f3f4dc895f721fdfb330097a30ab9f350188b0afe730ea",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/geo_audit.py:audit_url_readiness:client.aio.models.generate_content:1",
+      "sha256": "55c506161ad3104a29204e750628dbdeefec73f948d597f155ff6782b1a72d87",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/geo_monitor.py:GEOMonitor._generate_advisory:client.aio.models.generate_content:1",
+      "sha256": "7f91f3345c9fac5359cedc84431076fa9d841a7aee4d1bfbaf1d207991a3d357",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/image_pipeline.py:generate_image:client.aio.models.generate_content:1",
+      "sha256": "bc0e611e18d43b23ff80fb6003c17453f42eb1dcaad643604d950276cbf26d5d",
+      "sink_id": "GEMINI-IMAGE",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/image_pipeline.py:upload_image_to_wordpress:client.patch:1",
+      "sha256": "c1b68620c14d68d80f3bb5836788b0c3afbfc90c2ee432085785657a3839dd98",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/image_pipeline.py:upload_image_to_wordpress:client.post:1",
+      "sha256": "a0567666b3704e80a667fb42d7c6fd8b30129c8a3548daa0db395a916bf58949",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/imagen_service.py:generate_image._run:client.models.generate_content:1",
+      "sha256": "e88372b0c99fbf3dfda1386311640ac94679abff3201d1d70a5300095ba5444b",
+      "sink_id": "GEMINI-IMAGE",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/index_boost.py:indexnow_submit:c.post:1",
+      "sha256": "0f6b3a08b9f44f57e107805fcf0d58032b0ab6d673c6579e61c25e5d728da98b",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost.py:publish_wp_hub:c.post:1",
+      "sha256": "fb0b7e44764289422f0f7965b78e8d0559d9fbe55dfd4a90f5206f461960a166",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost.py:publish_wp_hub:c.post:2",
+      "sha256": "54f6fb03780000d050c4dda2d2b37b8d79024e00468ccffb9eb728bb6ed371c8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost.py:push_wp_key:c.post:1",
+      "sha256": "5812c2ddea0153a940813c075ee8d671767be8caebcbdcbacf3f468db67dc332",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost.py:verify_key:c.get:1",
+      "sha256": "14ab9d2787105c509abb1606a78afd21ef3220791d3a1e3ff106edcf86d5b319",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost_setup.py:check_setup:c.get:1",
+      "sha256": "db527e306b975d0c02b5aa01a4c4403fe17f1a4d10394515ed551b0e2a66bcf0",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost_setup.py:check_setup:c.get:2",
+      "sha256": "958c5f1c33de4b22de69b47d28df3ffcc48fc5b67a2a5184873a07fa64a0aa60",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_boost_setup.py:detect_platform:c.get:1",
+      "sha256": "812968b58cb44cec1ba9091358d2e5ed64dac2e4b517b08efcebed6dd99bc904",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._check_single_url:client.get:1",
+      "sha256": "7c59777ee81d26006273c3dd022b516b076926b535aac8f549b342f9b2fd7136",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._fetch_sitemap_urls:client.get:1",
+      "sha256": "a83eed66734b6d7359a4627225a683fca7141dd28d666cc7fd0219a89e13381c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._fetch_sitemap_urls:client.get:2",
+      "sha256": "108bcad25ab893ed2cf8b34e899e5af3cb81d853a06777ee829358d4f3a1eb43",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._get_google_access_token:client.post:1",
+      "sha256": "efa34aeff758c5b05c291cc7c6e2ab6a9c1501ead0f0fb18f26cdb9fffd6202b",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._get_google_access_token_searchconsole:client.post:1",
+      "sha256": "96fab1860550d99de870646a90c6db50ac705aa165d30e642c10b5dce7fa0c77",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._ping_bing_sitemap:client.get:1",
+      "sha256": "f0338143c59d56beb31301e7d482851e5a407341bac43263c701d2eb222f8403",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager._submit_google_indexing_api:client.post:1",
+      "sha256": "d76306ecbdec5371de23200b2e6b7711487f1a552eb4a4548ba9b03f57d6d2fe",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager.check_single_url_hybrid:client.get:1",
+      "sha256": "7c59777ee81d26006273c3dd022b516b076926b535aac8f549b342f9b2fd7136",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager.check_via_google_search:client.get:1",
+      "sha256": "6bff0cadd8a2b02ca276921069654fd4b12576c90f8dc44d09b6e5a4a6c23e7a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/index_manager.py:IndexManager.inspect_url_via_gsc:client.post:1",
+      "sha256": "8013e02a6f9dbd1015c7104b6abb1da72da5bccf32bf65e72a25af85da5ddbd0",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery._fetch_all_posts:client.get:1",
+      "sha256": "818ae9fb4a37927eb21aed3a6f0293e21fc459a83f67e3ae61a5bb6973fe247e",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery._find_wp_post_id:client.get:1",
+      "sha256": "c4af77a13665628e110aefa0afd0b8b2898e3f91494cbff80e21ecaba853faa1",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery.approve_and_apply:client.get:1",
+      "sha256": "023f5ba648272b815ecf59e2d0d5dd78310c6876cd812885f6f214c85a674c4a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery.approve_and_apply:client.get:2",
+      "sha256": "023f5ba648272b815ecf59e2d0d5dd78310c6876cd812885f6f214c85a674c4a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery.approve_and_apply:client.get:3",
+      "sha256": "023f5ba648272b815ecf59e2d0d5dd78310c6876cd812885f6f214c85a674c4a",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery.approve_and_apply:client.post:1",
+      "sha256": "83b1283ccbd04bd25eb20b08927c59f82ecf1909e16f7c54402954d7f3976c84",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_discovery.py:InternalLinkDiscovery.get_scan_progress:redis_client.get:1",
+      "sha256": "b2fe3c4b82cdecb1bcda81350455c2a17ae42ddf4b31c0225d39ae9b6aceffe9",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_injector.py:inject_internal_links:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/internal_link_suggester.py:_fetch_wp_posts:client.get:1",
+      "sha256": "1e102c125ccb52567968910e4d5fc319870d2d19dc82a0577682048b00690fb6",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/internal_link_suggester.py:suggest_internal_links:gemini_client.aio.models.generate_content:1",
+      "sha256": "87e7c62d57d53af0e56ca0df1e82933975decd9a2e848c69b46b6dd9d4ccac08",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/keyword_cannibalization.py:detect_cannibalization:client.aio.models.generate_content:1",
+      "sha256": "68a69c86f52f194153180f5b80379ba6c646724549ce6de63be58423da0e6ec9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/keyword_intelligence.py:_call_gemini:client.aio.models.generate_content:1",
+      "sha256": "256c53126a3841161ffb7adec07c836ba2fec317f2e6ffa46a767e0da2b84c1e",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/keyword_intent_classifier.py:classify_intents:client.aio.models.generate_content:1",
+      "sha256": "9642af832948d5ef529f43b1414828d46eb5f92788ffa87f72a528ca1c1e6ca2",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/keyword_sources/google_autocomplete.py:get_autocomplete_keywords:client.get:1",
+      "sha256": "20486514852a8bac91615eb0f4b72c509faf9e6e2b8735b88f60ff3b33fd6c16",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/keyword_sources/serper_service.py:get_paa_keywords:client.post:1",
+      "sha256": "00d98f9ebf87ced77d880e8496f41e9f5232b327434264c3c5b7b0b66fa46bbc",
+      "sink_id": "SERPER",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/knowledge_intel_service.py:ingest_all:httpx.get:1",
+      "sha256": "c2bb4b9e2afebf846aeaf88c5a44fe3f4ec192f08fd20f5fa017b67f25b91a0b",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/link_building_service.py:OutreachEmailService.generate_email:model.generate_content_async:1",
+      "sha256": "4188d4289e4741cc640100ac4aec90cb68948674423c871c8780dbc6b32b00c9",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/local_seo_service.py:GBPService.generate_gbp_post:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/local_seo_service.py:GBPService.generate_review_reply:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/news_publisher_service.py:list_news:client.post:1",
+      "sha256": "5f2008336159bc3aef3bbaeea4162fb68c523ae753c26de3b9e3fa56fdefee54",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/news_publisher_service.py:test_news_connection:client.post:1",
+      "sha256": "fb1c9fd93dbc61044677e1ba3f54fa4176c1498a432dba2da22e3dbc9099de7b",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/news_publisher_service.py:upsert_news:client.post:1",
+      "sha256": "9f9677ffedb6f17f30e24ef9ad88eac6d5d62325929c0bfcbcb94216db32c7d2",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/nextjs_publisher_service.py:publish_post_to_nextjs:client.post:1",
+      "sha256": "5f2008336159bc3aef3bbaeea4162fb68c523ae753c26de3b9e3fa56fdefee54",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/nextjs_publisher_service.py:pull_posts_from_nextjs:client.get:1",
+      "sha256": "227128fd11c2207eeb1b3d8ecc09e8b9d2252bde5c3c9524c2aae6a7f8ce3ec6",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/nextjs_publisher_service.py:unpublish_post_on_nextjs:client.post:1",
+      "sha256": "5f2008336159bc3aef3bbaeea4162fb68c523ae753c26de3b9e3fa56fdefee54",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/policy_engine_service.py:_draft_policy_ai:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/publisher_service.py:publish_post_to_wordpress:client.post:1",
+      "sha256": "222b7877dda5b42c8969ec280e909f4100c5a3bfa0cd49538005136482beaa92",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/quota_tracker_service.py:QuotaTrackerService.check_dataforseo:client.get:1",
+      "sha256": "42aec45c79cf74b9c86f3d115b808d5e58c3ab25a434081c6bdae439717ffd6c",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/quota_tracker_service.py:QuotaTrackerService.check_serpapi:client.get:1",
+      "sha256": "a395db764a684a09c479071d7429d43b267e1792fa3dd2fa3f4aac51226e546a",
+      "sink_id": "PROVIDER-METADATA",
+      "classification": "metadata"
+    },
+    {
+      "id": "backend/app/services/rank_tracker_service.py:_dataforseo_serp:client.post:1",
+      "sha256": "f453f3c2d92e8f3ccbfad30983fe205ddd70b22b15598d081f98b1da494eb998",
+      "sink_id": "DATAFORSEO",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/rank_tracker_service.py:check_serp_rankings.fetch_serp:client.get:1",
+      "sha256": "1e09ab04e3fe3dd88e465901058b71a90b5834d5ae5c0980b4cd3e4b302a7aef",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/rank_tracker_service.py:fetch_keyword_volumes:client.get:1",
+      "sha256": "b67a85c1ebf1359bb3dce7c68650575dd1e1720520f42257dc11f7b9b4cb002d",
+      "sink_id": "VALUESERP",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/roi_service.py:generate_monthly_report:model.generate_content:1",
+      "sha256": "3253e332925ef66379ec5dc2a46d65201633024eaae67615dbdf372c6e1c4383",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/seo_audit_crawler.py:_fetch_psi:client.get:1",
+      "sha256": "e8b665c63863db93e4bb2e032ece1a2c1fe6cec82ff3b44ece2a997244ad7d81",
+      "sink_id": "PAGESPEED",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/serp_analysis.py:get_serp_overview:client.post:1",
+      "sha256": "fb8c28410929e127102a329de4c250ac61eee981b9b257a70d2fc69e270fb7cd",
+      "sink_id": "SERPER",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/serp_content_advisor.py:analyze_serp_for_content:client.models.generate_content:1",
+      "sha256": "605ab4c86aa8f60f1789d0a19290ba2e9483fbcbea570551c875ffde75441f31",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/serp_scraper.py:scrape_url:client.get:1",
+      "sha256": "db52b94765c5485c4595e6e473b1f14067a4d15aadf9be55a04433ad519bade7",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/serp_service.py:check_single_keyword:client.get:1",
+      "sha256": "c68aa8663bcc135e84c0fffd8a99fa3fca204ea168f62572d9280edb5e4f9466",
+      "sink_id": "VALUESERP",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/serp_service.py:fetch_search_volumes:client.get:1",
+      "sha256": "3e2240eeeaa284023200e2371cb7c534dd4fe9780d99f9b5b199299761269cf6",
+      "sink_id": "VALUESERP",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/sitemap_crawler.py:_parse_sitemap_recursive:client.get:1",
+      "sha256": "108ddcf32621474ebc2e271b9b0b9c1ca7aedc9242ad288bfa2d12404d7212d4",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/sitemap_crawler.py:detect_and_get_urls:client.get:1",
+      "sha256": "be3ec64784f90718f64b1c6b15a57b8df7a5b447bdfac2c6b18077f6072e6270",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/sitemap_crawler.py:detect_and_get_urls:client.get:2",
+      "sha256": "ffa22cb0fcd71c0f0c9b51e437e414b0c385fc4bfa4019c1d37dbf1ae9bd7440",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/sitemap_crawler.py:get_sitemap_from_robots:client.get:1",
+      "sha256": "6535a8c1c56a535e09163fd0eb290c78802ae775d07d0423647cbc759ed2b8f6",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/smart_scheduler.py:generate_smart_schedule:client.models.generate_content:1",
+      "sha256": "da459a1a3a23d484dfbb1223826aa79e0836125381ef1d7859a9a8906c6d1d12",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/social_publisher.py:SocialPublisherService.post_to_blogger:client.post:1",
+      "sha256": "c9a446d111cb0ace6d2746023dcb01403c5dd9c6f884cbce860d92188241612c",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/social_publisher.py:SocialPublisherService.post_to_tumblr:client.post:1",
+      "sha256": "c9a446d111cb0ace6d2746023dcb01403c5dd9c6f884cbce860d92188241612c",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/technical_auditor.py:TechnicalAuditor._check_crawlability:client.get:1",
+      "sha256": "6c4d2d249a3d44a320006921432a9a13edf060a6b41ed0dc8b570bd94d02d3a6",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/technical_auditor.py:TechnicalAuditor._check_cwv:client.get:1",
+      "sha256": "ec31c7cedad482cbcdc7e837d69560aa1d49dabd252e8f49adf136b1e6ac4e15",
+      "sink_id": "PAGESPEED",
+      "classification": "potential-paid"
+    },
+    {
+      "id": "backend/app/services/technical_auditor.py:TechnicalAuditor._fetch_url:client.get:1",
+      "sha256": "d0b1bda3a53b8fc6035a40ad358ee5289235ec383b77c7716064e0b819ab12d8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/telegram_service.py:_send_telegram:client.post:1",
+      "sha256": "12fb3122b5abd9c8e0a3868206e49534f2729dbcec2da09db35cc3b77b0554d1",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/traffic_anomaly.py:TrafficAnomalyDetector._generate_ai_summaries:client.models.generate_content:1",
+      "sha256": "f475a97873baf7fec130dcb31a197368a3522bbaa00744d6c8f15763511d60d8",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/web_scraper.py:get_aio_text_via_valueserp:client.get:1",
+      "sha256": "851e78d6fb457ebbfca6df0cccbb57b78f3facb1c0cbf5efb35b2666621df956",
+      "sink_id": "VALUESERP",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/web_scraper.py:scrape_url:client.get:1",
+      "sha256": "c283a5e7a5bb321ab8b19e5099480dce275d8d7d31c1ca2cabdd9a37eebf4c89",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/web_scraper.py:serp_via_serpapi:client.get:1",
+      "sha256": "938a48a39da7a1dc440f2d36c3be37a04457e862fa772071a3f94551fb894ff8",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/web_scraper.py:serp_via_serpapi:client2.get:1",
+      "sha256": "f3592b3e034c292683bcfe3f671a5d372ab40ae6537e624062dcdb1cd5dc9349",
+      "sink_id": "SERPAPI",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/web_scraper.py:serp_via_serper:client.post:1",
+      "sha256": "71e7e247a60425cfe615bfc2fa87bc28dff31707fadd5e407608c7759b03c298",
+      "sink_id": "SERPER",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/weekly_summary.py:_generate_ai_summary:client.aio.models.generate_content:1",
+      "sha256": "9b6d9404879e50f4aa9f6960a29d261933d22201334b6b77acdf326afb5415c1",
+      "sink_id": "GEMINI-TEXT",
+      "classification": "paid"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.fix_alt_text:client.patch:1",
+      "sha256": "0d1dcfcb85077dd79aef8b232cfafb00d8c397b06e55dd6d5f398b5c1f88dd7b",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.fix_categories_tags:client.patch:1",
+      "sha256": "76b3125b9e3dbf56ed039a3fa711bb0e490b9191ae34713f1a90748c7e373c49",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.fix_content:client.patch:1",
+      "sha256": "76b3125b9e3dbf56ed039a3fa711bb0e490b9191ae34713f1a90748c7e373c49",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.fix_schema:client.patch:1",
+      "sha256": "76b3125b9e3dbf56ed039a3fa711bb0e490b9191ae34713f1a90748c7e373c49",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.fix_seo_title_meta:client.patch:1",
+      "sha256": "76b3125b9e3dbf56ed039a3fa711bb0e490b9191ae34713f1a90748c7e373c49",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.get_post_by_id:client.get:1",
+      "sha256": "47e39fc1ea162ab62a96ef9946e4c9aa8481fda4e4355d1cf9984e2b1a9e7ae6",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.get_post_by_url:client.get:1",
+      "sha256": "eb80b757251ddc07051205a22eedceaf52a203041af92528770749b358e35eb5",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.list_categories:client.get:1",
+      "sha256": "e3a7edfb30dbf3fcd26cc8265f1f6b381769f282a3eabb46603feb7f63f52f11",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.list_posts._fetch_rm:client.get:1",
+      "sha256": "87309d1d03f0b38f7f37587d18abbca6083304130b0aaf8fad62d3d9d9c3f93c",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.list_posts:client.get:1",
+      "sha256": "b0368da3a826cec39dd2d2078cce8a3577c54f939afae9373f74021bb23efe5b",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.test_connection:client.get:1",
+      "sha256": "46e9c7319628f0db98939713a1b7313cfc93d68a12cca80a73fc52bc2fdc3598",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wordpress_client.py:WordPressClient.undo_fix:client.patch:1",
+      "sha256": "76b3125b9e3dbf56ed039a3fa711bb0e490b9191ae34713f1a90748c7e373c49",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wp_media.py:upload_to_wp_media:client.post:1",
+      "sha256": "4486f6120a68df07dff9fa016ac863701476c70ee86d6e2795c915e42c8e68dd",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/services/wp_media.py:upload_to_wp_media:client.post:2",
+      "sha256": "86eb1969a34535360c543ef0b18d17ad6c2a62f857a4ffcee82ccf9ec10c194e",
+      "sink_id": "CMS-EXTERNAL",
+      "classification": "external-review"
+    },
+    {
+      "id": "backend/app/utils/url_validator.py:safe_fetch:client.request:1",
+      "sha256": "32d7b4f8782737cab9f7c05b8dcc856b6cae2320e8419bcf1391c1c5476208e8",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "connect/app/google.py:exchange_code:c.post:1",
+      "sha256": "f4a3e947e01ebe5d001e999bd67f7b4afbd4dea53267784e27ee29fb2cc58380",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "connect/app/google.py:refresh:c.post:1",
+      "sha256": "32610fab288eed4490d1b57cd7905b9e5234c03fe4282ac43e428eeb19b49464",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    },
+    {
+      "id": "connect/app/google.py:revoke:c.post:1",
+      "sha256": "ada3f53d483b662a12d3c43ead2506e8f46e55347d628ba0ee8723595c400a6c",
+      "sink_id": "EXTERNAL-REVIEW",
+      "classification": "external-review"
+    }
+  ]
+}
