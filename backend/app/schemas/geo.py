@@ -109,7 +109,7 @@ class GEOMonitorResponse(BaseModel):
     """Response: Kết quả phân tích GEO."""
     success: bool = True
     brand_name: str
-    geo_score: int = Field(..., ge=0, le=100, description="GEO Score tổng")
+    geo_score: Optional[int] = Field(None, ge=0, le=100, description="GEO Score tổng")
 
     share_of_voice: AIShareOfVoice = Field(default_factory=AIShareOfVoice)
     citation_quality: CitationQuality = Field(default_factory=CitationQuality)

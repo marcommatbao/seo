@@ -59,6 +59,11 @@ async def scan_visibility(
 ):
     """Run full AI Visibility scan across all providers."""
     assert_workspace_access(request.workspace_id, current_user, db)
+    if request.workspace_id <= 0:
+        raise HTTPException(status_code=422, detail="workspace_id must be positive")
+    from app.models.workspace import Workspace
+    if db.query(Workspace.id).filter(Workspace.id == request.workspace_id).first() is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
     try:
         from app.core.geo_scan_context import geo_scan_scope
         with geo_scan_scope(request.workspace_id, db):
@@ -79,6 +84,7 @@ async def scan_visibility(
                 brand_name=request.brand_name,
                 domain=domain,
                 prompts=request.prompts,
+                auto_generate_prompts=request.auto_generate_prompts,
                 industry=request.industry,
                 competitors=request.competitors,
                 engines=engines,
@@ -99,7 +105,12 @@ async def get_overview(workspace_id: int = Depends(require_workspace_access), db
     if not result:
         return {
             "workspace_id": workspace_id,
-            "visibility_score": 0,
+            "visibility_score": None,
+            "geo_score": None,
+            "scores_available": False,
+            "measurement_complete": False,
+            "measurement_coverage": {"valid_count": 0, "missing_count": 0, "error_count": 0,
+                                     "feature_valid_count": 0, "citation_valid_count": 0, "mention_valid_count": 0},
             "total_mentions": 0,
             "total_citations": 0,
             "cited_pages_count": 0,
@@ -449,9 +460,12 @@ from app.models.ai_visibility import GEOSavedPromptSet
 from app.schemas.geo_prompt_sets import SavedPromptSetCreate
 
 
-def _prompt_set_workspace(workspace_id: int = Depends(require_workspace_access)):
+def _prompt_set_workspace(workspace_id: int = Depends(require_workspace_access), db: Session = Depends(get_db)):
     if workspace_id <= 0:
         raise HTTPException(status_code=422, detail="workspace_id must be positive")
+    from app.models.workspace import Workspace
+    if db.query(Workspace.id).filter(Workspace.id == workspace_id).first() is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
     return workspace_id
 
 

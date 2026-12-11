@@ -18,7 +18,7 @@ class AIVisibilityScanRequest(BaseModel):
     brand_name: str
     domain: Optional[str] = None
     prompts: list[str] = []           # Custom prompts to check
-    auto_generate_prompts: bool = True  # Let AI generate prompts from industry
+    auto_generate_prompts: bool = False  # Explicit expansion opt-in; empty input always generates
     industry: Optional[str] = None
     competitors: list[str] = []
     # Cost control: default scan hits only the CHEAP engines (AI Overview +
@@ -68,8 +68,15 @@ class AIVisibilityOverview(BaseModel):
     brand_name: str
     domain: Optional[str] = None
     
+    # Available scores may use only a measured subset; completeness is separate.
+    measurement_coverage: Optional[dict[str, int]] = None
+    scores_available: bool = False
+    measurement_complete: bool = False
+    geo_score: Optional[float] = None
+    enrichment_carried_forward: bool = False
+    enrichment_measured_at: Optional[datetime] = None
     # Core metrics
-    visibility_score: float = 0.0
+    visibility_score: Optional[float] = None
     total_mentions: int = 0
     total_citations: int = 0
     cited_pages_count: int = 0
@@ -98,4 +105,4 @@ class AIVisibilityHistoryPoint(BaseModel):
     mentions: int = 0
     citations: int = 0
     cited_pages: int = 0
-    visibility_score: float = 0.0
+    visibility_score: Optional[float] = None

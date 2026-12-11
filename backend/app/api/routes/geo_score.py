@@ -69,8 +69,8 @@ def geo_summary(workspace_id: int = Depends(require_workspace_access), db: Sessi
     if not snap:
         return {
             "workspace_id": workspace_id,
-            "geo_score": 0.0,
-            "geo_score_change": 0.0,
+            "geo_score": None,
+            "geo_score_change": None,
             "total_keywords": 0,
             "engines": [],
             "trend": [],
@@ -92,18 +92,8 @@ def geo_summary(workspace_id: int = Depends(require_workspace_access), db: Sessi
         .all()
     }
 
-    # GEO Score: prefer the persisted value; fall back to computing it from the
-    # snapshot's per-engine citation counts over engines that actually ran (so
-    # snapshots taken before geo_score existed still show a score).
-    geo_score = snap.geo_score or 0.0
-    if not geo_score and total_kw:
-        from app.core.geo_engines import compute_geo_score
-        ratios = {
-            GEO_ENGINES[k]["platform"]: (getattr(snap, f'{GEO_ENGINES[k]["platform"]}_citations', 0) or 0) / total_kw
-            for k in SCORING_ENGINES
-            if GEO_ENGINES[k]["platform"] in checked_platforms
-        }
-        geo_score = compute_geo_score(ratios)
+    # Persisted NULL means unavailable; never reconstruct unknown as zero.
+    geo_score = snap.geo_score
 
     # Change vs previous snapshot
     prev = (
@@ -115,18 +105,8 @@ def geo_summary(workspace_id: int = Depends(require_workspace_access), db: Sessi
         .order_by(desc(AIVisibilitySnapshot.scan_date))
         .first()
     )
-    def _effective_geo(s):
-        if s.geo_score:
-            return s.geo_score
-        tk = s.total_prompts_scanned or 0
-        if not tk:
-            return 0.0
-        from app.core.geo_engines import compute_geo_score
-        return compute_geo_score({
-            GEO_ENGINES[k]["platform"]: (getattr(s, f'{GEO_ENGINES[k]["platform"]}_citations', 0) or 0) / tk
-            for k in SCORING_ENGINES
-        })
-    geo_change = round(geo_score - _effective_geo(prev), 1) if prev else 0.0
+    geo_change = (round(geo_score - prev.geo_score, 1)
+                  if prev and geo_score is not None and prev.geo_score is not None else None)
 
     # Per-engine breakdown (live engines only; disabled engines reported as N/A)
     engines = []
@@ -171,8 +151,8 @@ def geo_summary(workspace_id: int = Depends(require_workspace_access), db: Sessi
     trend = [
         {
             "date": r.scan_date.isoformat() if r.scan_date else None,
-            "geo_score": r.geo_score or 0.0,
-            "visibility_score": r.visibility_score or 0.0,
+            "geo_score": r.geo_score,
+            "visibility_score": r.visibility_score,
         }
         for r in reversed(trend_rows)
     ]
@@ -181,7 +161,7 @@ def geo_summary(workspace_id: int = Depends(require_workspace_access), db: Sessi
         "workspace_id": workspace_id,
         "geo_score": geo_score,
         "geo_score_change": geo_change,
-        "visibility_score": snap.visibility_score or 0.0,
+        "visibility_score": snap.visibility_score,
         "total_keywords": total_kw,
         "engines": engines,
         "trend": trend,

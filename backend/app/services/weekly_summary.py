@@ -546,19 +546,11 @@ def _fetch_geo_score(db, workspace_id: int) -> dict:
         if not total:
             return {"has_data": False}
 
-        def _eff(s):
-            if s.geo_score:
-                return s.geo_score
-            tk = s.total_prompts_scanned or 0
-            if not tk:
-                return 0.0
-            return compute_geo_score({
-                GEO_ENGINES[k]["platform"]: (getattr(s, f'{GEO_ENGINES[k]["platform"]}_citations', 0) or 0) / tk
-                for k in SCORING_ENGINES
-            })
-
-        geo_score = _eff(snap)
-        change = round(geo_score - _eff(snaps[1]), 1) if len(snaps) > 1 else 0.0
+        geo_score = snap.geo_score
+        if geo_score is None:
+            return {"has_data": False}
+        change = (round(geo_score - snaps[1].geo_score, 1)
+                  if len(snaps) > 1 and snaps[1].geo_score is not None else None)
 
         engines = []
         worst = None

@@ -204,7 +204,7 @@ class GEOMonitor:
             "key_attributes": vis.get("brand_attributes", []),
             "competitors_detected": competitors_detected,
             "share_of_voice": vis.get("share_of_voice", 0.0),
-            "geo_score": vis.get("geo_score", 0.0),
+            "geo_score": vis.get("geo_score"),
         }
 
         advisory = await self._generate_advisory(brand_name, request.website_url, real_summary)
@@ -245,7 +245,8 @@ class GEOMonitor:
         return GEOMonitorResponse(
             success=True,
             brand_name=brand_name,
-            geo_score=min(100, max(0, int(round(real_summary["geo_score"])))),
+            geo_score=(min(100, max(0, int(round(real_summary["geo_score"])))))
+                       if real_summary["geo_score"] is not None else None,
             share_of_voice=AIShareOfVoice(
                 brand_mention_count=real_summary["brand_mention_count"],
                 competitor_mentions=competitor_mentions,
@@ -349,7 +350,7 @@ class GEOMonitor:
         return GEOMonitorResponse(
             success=False,
             brand_name=brand_name,
-            geo_score=0,
+            geo_score=None,
             summary=[f"GEO analysis thất bại: {error}"],
             error=error,
         )

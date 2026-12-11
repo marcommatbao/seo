@@ -30,8 +30,8 @@ export interface OverviewSummary {
   impressions?: number;
   ctr?: number;
   avg_position_gsc?: number;
-  ai_visibility_score?: number;
-  geo_score?: number;
+  ai_visibility_score?: number | null;
+  geo_score?: number | null;
   ai_mentions?: number;
   ai_citations?: number;
   ai_cited_pages?: number;

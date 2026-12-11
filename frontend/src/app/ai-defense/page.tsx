@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
  Shield, TrendingDown, Eye, AlertTriangle, Zap,
  CheckCircle, XCircle, Target, ArrowRight, BarChart3,
@@ -17,8 +17,40 @@ import { glossaryTitle } from "@/lib/metric-glossary";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
+// Each load owns its completion state; cleanup blocks stale responses after refresh/unmount.
+function useDefenseLoad(load: (signal: AbortSignal) => Promise<void>) {
+ const [request, setRequest] = useState(0);
+ const [completed, setCompleted] = useState(-1);
+ const refresh = useCallback(() => setRequest(value => value + 1), []);
+ useEffect(() => {
+   const controller = new AbortController();
+   void load(controller.signal).finally(() => {
+     if (!controller.signal.aborted) setCompleted(request);
+   });
+   return () => controller.abort();
+ }, [load, request]);
+ return { loading: completed !== request, refresh };
+}
+
 type Tab = "impact" | "citation" | "zeroclick" | "entity" | "geo_attack" | "geo_score";
 type Workspace = { id: number; name: string; site_url?: string };
+
+type ImpactReference = { url?: string; domain?: string };
+type CitationChecklist = { check: string; label: string; passed: boolean; weight: number; fix_action?: string | null };
+type CitationResult = { id: number; url: string; keyword?: string | null; page_title?: string | null; citation_readiness_score?: number; has_direct_answer?: boolean; has_faq_schema?: boolean; has_definition_box?: boolean; has_authoritative_sources?: boolean; has_eeat_signals?: boolean; has_table_data?: boolean; has_list_format?: boolean; has_recent_update?: boolean; currently_cited?: boolean; cited_competitors?: string[] | null; auto_fix_applied?: boolean; checklist?: CitationChecklist[]; total_passed?: number; total_checks?: number; gemini_analysis?: string | null };
+type ZeroClickKeyword = { id: number; keyword: string; search_volume?: number; intent_type?: string | null; has_ai_overview?: boolean; has_featured_snippet?: boolean; has_knowledge_panel?: boolean; has_paa?: boolean; data_source?: string; ai_estimated?: boolean; zero_click_risk?: string | null; estimated_ctr?: number; recommended_action?: string | null; pivot_suggestion?: string | null; opportunity_score?: number };
+type ImpactResult = { id: number; keyword: string; url?: string | null; impressions?: number; clicks?: number; ctr_current?: number; ctr_previous?: number; ctr_drop_pct?: number; position?: number | null; has_ai_overview?: boolean; data_source?: string; is_brand_cited?: boolean; ai_overview_references?: ImpactReference[]; ai_overview_source_count?: number; traffic_lost_estimate?: number; severity?: string };
+
+
+type OrganicConversions = { sessions?: number; conversions?: number; conversion_rate?: number; revenue: number };
+type EntityRecord = { id: number; entity_name: string; authority_score: number };
+type EntityCheck = { entity_id: number; error?: string; authority_score?: number; mentions?: Record<string, number>; signals?: Record<string, boolean>; recommendations?: { priority: string; action: string; impact: string }[] };
+type CitationSignal = { domain: string; aio_score?: number; reason: string; key_signals: string[] };
+type OptimizeResult = { keyword?: string; status?: string; error_message?: string; gap_checklist?: { topic?: string; has_it?: boolean; missing?: boolean; recommendation?: string; priority?: string }[]; missing_entities?: string[]; missing_h2_topics?: string[]; schema_suggestions?: string[]; faq_suggestions?: (string | { q?: string; a?: string })[]; improvement_plan?: string };
+type GeoEngine = { engine: string; name: string; icon: string; status?: string; coverage_pct?: number | null; cited?: number | null; total: number; note?: string; checked?: boolean; state?: string; citation_position?: number | null; answer_snippet?: string; citation_url?: string };
+type GeoSummary = { has_data?: boolean; geo_score?: number | null; geo_score_change?: number | null; visibility_score?: number | null; total_keywords?: number; scanned_at?: string | null; engines?: GeoEngine[] };
+type GeoMatrix = { engines?: GeoEngine[]; rows?: { keyword: string; color?: string; cells?: Record<string, { state: string; url?: string; position?: number | null }> }[] };
+type GeoKeywordDetail = { search_volume: number; engines: GeoEngine[] };
 
 const tab_cfg: Record<Tab, { label: string; icon: React.ReactNode; color: string }> = {
  impact: { label: "AI Overview Impact", icon: <TrendingDown size={14} />, color: "red" },
@@ -88,12 +120,12 @@ export default function AIDefensePage() {
  })}
  </div>
 
- {activeTab === "impact" && <ImpactTab workspaceId={selectedWs} />}
- {activeTab === "citation" && <CitationTab workspaceId={selectedWs} />}
- {activeTab === "zeroclick" && <ZeroClickTab workspaceId={selectedWs} />}
- {activeTab === "entity" && <EntityTab workspaceId={selectedWs} />}
- {activeTab === "geo_attack" && <GeoAttackTab workspaceId={selectedWs} />}
- {activeTab === "geo_score" && <GeoScoreTab workspaceId={selectedWs} />}
+ {activeTab === "impact" && <ImpactTab key={selectedWs} workspaceId={selectedWs} />}
+ {activeTab === "citation" && <CitationTab key={selectedWs} workspaceId={selectedWs} />}
+ {activeTab === "zeroclick" && <ZeroClickTab key={selectedWs} workspaceId={selectedWs} />}
+ {activeTab === "entity" && <EntityTab key={selectedWs} workspaceId={selectedWs} />}
+ {activeTab === "geo_attack" && <GeoAttackTab key={selectedWs} workspaceId={selectedWs} />}
+ {activeTab === "geo_score" && <GeoScoreTab key={selectedWs} workspaceId={selectedWs} />}
  </div>
  );
 }
@@ -123,8 +155,7 @@ function ScanButton({ onClick, loading, label }: { onClick: () => void; loading:
  ════════════════════════════════════════════════════════════ */
 
 function ImpactTab({ workspaceId }: { workspaceId: number }) {
- const [data, setData] = useState<any>(null);
- const [loading, setLoading] = useState(false);
+ const [data, setData] = useState<ImpactResult[]>([]);
  const [scanning, setScanning] = useState(false);
  const [usingMock, setUsingMock] = useState(false);
  const [gscConnected, setGscConnected] = useState<boolean | null>(null);
@@ -136,16 +167,14 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
      .catch((err) => { console.error("GSC check failed:", err); setGscConnected(false); });
  }, [workspaceId]);
 
- const fetchResults = useCallback(() => {
- setLoading(true);
- fetch(`${API}/api/v1/ai-defense/impact/results?workspace_id=${workspaceId}`)
+ const load = useCallback((signal: AbortSignal) => {
+ return fetch(`${API}/api/v1/ai-defense/impact/results?workspace_id=${workspaceId}`, { signal })
  .then(r => r.json())
- .then(setData)
- .catch((err) => { console.error("Defense data load failed:", err); setData([]); })
- .finally(() => setLoading(false));
+ .then(value => { if (!signal.aborted) setData(value); })
+ .catch((err) => { if (signal.aborted) return; console.error("Defense data load failed:", err); setData([]); });
  }, [workspaceId]);
 
- useEffect(() => { fetchResults(); }, [fetchResults]);
+ const { loading, refresh: fetchResults } = useDefenseLoad(load);
 
  const handleScan = async () => {
  setScanning(true);
@@ -166,9 +195,9 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  if (loading) return <div className="space-y-3">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>;
 
  const results = Array.isArray(data) ? data : [];
- const ai_count = results.filter((r: any) => r.has_ai_overview).length;
- const ctr_drop_count = results.filter((r: any) => (r.ctr_drop_pct || 0) < -2).length;
- const total_lost = results.reduce((s: number, r: any) => s + (r.traffic_lost_estimate || 0), 0);
+ const ai_count = results.filter((r) => r.has_ai_overview).length;
+ const ctr_drop_count = results.filter((r) => (r.ctr_drop_pct || 0) < -2).length;
+ const total_lost = results.reduce((s: number, r) => s + (r.traffic_lost_estimate || 0), 0);
 
  return (
  <div className="space-y-5">
@@ -199,7 +228,7 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  </div>
  <div className="flex items-center gap-2">
    <span className="text-gray-400">Nguồn dữ liệu:</span>
-   {results.some((r: any) => r.data_source === "dataforseo") ? (
+   {results.some((r) => r.data_source === "dataforseo") ? (
      <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">DataForSEO (Real SERP)</span>
    ) : usingMock ? (
      <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 font-semibold border border-blue-500/20">Demo Data</span>
@@ -240,7 +269,7 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  {results.length === 0 ? (
  <div className="p-8 text-center text-gray-500 text-sm">
  <Shield size={32} className="mx-auto mb-3 text-gray-700" />
- <p>Chưa có dữ liệu. Nhấn <strong>"Scan GSC + AI"</strong> để phân tích.</p>
+ <p>Chưa có dữ liệu. Nhấn <strong>&quot;Scan GSC + AI&quot;</strong> để phân tích.</p>
  </div>
  ) : (
  <>
@@ -260,7 +289,7 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  <th className="p-3 whitespace-nowrap cursor-help decoration-dotted underline underline-offset-4 decoration-gray-700" title={glossaryTitle("aid_traffic_lost")}>Traffic Lost</th>
  <th className="p-3 whitespace-nowrap cursor-help decoration-dotted underline underline-offset-4 decoration-gray-700" title={glossaryTitle("aid_severity")}>Severity</th>
  </tr></thead>
- <tbody>{results.map((r: any, i: number) => (
+ <tbody>{results.map((r, i: number) => (
  <tr key={i} className="border-b border-gray-800/50 hover:bg-gray-800/20">
  <td className="p-3"><span className="text-white font-medium">{r.keyword}</span><br /><span className="text-[10px] text-gray-600">{r.url}</span></td>
  <td className="p-3 text-center text-gray-400">{(r.impressions || 0).toLocaleString()}</td>
@@ -277,7 +306,7 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  <div className="absolute z-10 hidden group-hover:block w-64 bg-gray-800 text-left p-2 rounded-lg shadow-xl border border-gray-700 right-0 top-full mt-1">
  <p className="text-[10px] font-bold text-gray-300 mb-1">Các nguồn đang được AIO cite ({r.ai_overview_source_count}):</p>
  <ul className="text-[9px] text-gray-400 space-y-1 max-h-32 overflow-y-auto">
- {r.ai_overview_references.slice(0, 5).map((ref: any, idx: number) => (
+ {r.ai_overview_references.slice(0, 5).map((ref, idx: number) => (
  <li key={idx} className="truncate">
  <a href={ref.url} target="_blank" rel="noreferrer" className="hover:text-emerald-400 hover:underline">
  {ref.domain || ref.url}
@@ -310,27 +339,25 @@ function ImpactTab({ workspaceId }: { workspaceId: number }) {
  ════════════════════════════════════════════════════════════ */
 
 function CitationTab({ workspaceId }: { workspaceId: number }) {
- const [results, setResults] = useState<any[]>([]);
- const [loading, setLoading] = useState(false);
+ const [results, setResults] = useState<CitationResult[]>([]);
  const [analyzing, setAnalyzing] = useState(false);
  const [inputUrl, setInputUrl] = useState("");
  const [inputKw, setInputKw] = useState("");
- const [activeResult, setActiveResult] = useState<any>(null);
+ const [selectedResult, setActiveResult] = useState<CitationResult | null>(null);
+ const activeResult = selectedResult ?? results[0] ?? null;
 
- const fetchResults = useCallback(() => {
- setLoading(true);
- fetch(`${API}/api/v1/ai-defense/citation/results?workspace_id=${workspaceId}`)
+ const load = useCallback((signal: AbortSignal) => {
+ return fetch(`${API}/api/v1/ai-defense/citation/results?workspace_id=${workspaceId}`, { signal })
  .then(r => r.json())
  .then(data => {
+ if (signal.aborted) return;
  const list = Array.isArray(data) ? data : [];
  setResults(list);
- if (list.length > 0 && !activeResult) setActiveResult(list[0]);
  })
- .catch((err) => { console.error("Defense scan failed:", err); setResults([]); })
- .finally(() => setLoading(false));
+ .catch((err) => { if (signal.aborted) return; console.error("Defense scan failed:", err); setResults([]); });
  }, [workspaceId]);
 
- useEffect(() => { fetchResults(); }, [fetchResults]);
+ const { loading, refresh: fetchResults } = useDefenseLoad(load);
 
  const handleAnalyze = async () => {
  if (!inputUrl || !inputKw) return;
@@ -375,7 +402,7 @@ function CitationTab({ workspaceId }: { workspaceId: number }) {
  {/* Previous Results Selector */}
  {results.length > 1 && (
  <div className="flex gap-2 flex-wrap">
- {results.map((r: any, i: number) => (
+ {results.map((r, i: number) => (
  <button key={i} onClick={() => setActiveResult(r)}
  className={`text-[10px] px-3 py-1.5 rounded-lg border transition-all ${activeResult?.id === r.id ? "bg-violet-500/15 text-violet-400 border-violet-500/30" : "bg-[#1A1D21] text-gray-500 border-gray-800 hover:border-gray-700"}`}>
  {r.url?.replace(/https?:\/\//, "").substring(0, 40)}...
@@ -393,7 +420,7 @@ function CitationTab({ workspaceId }: { workspaceId: number }) {
  <span className="text-[10px] text-gray-500 truncate max-w-[150px]">{activeResult.keyword}</span>
  </div>
  <div className="space-y-2">
- {checklist.map((c: any, i: number) => (
+ {checklist.map((c, i: number) => (
  <div key={i} className={`flex items-center justify-between p-2.5 rounded-lg ${c.passed ? "bg-emerald-500/5 border border-emerald-500/10" : "bg-red-500/5 border border-red-500/10"}`}>
  <div className="flex items-center gap-2">
  {c.passed ? <CheckCircle size={14} className="text-emerald-400" /> : <XCircle size={14} className="text-red-400" />}
@@ -466,10 +493,9 @@ function CitationTab({ workspaceId }: { workspaceId: number }) {
  ════════════════════════════════════════════════════════════ */
 
 function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
- const [data, setData] = useState<any>(null);
- const [loading, setLoading] = useState(false);
+ const [data, setData] = useState<ZeroClickKeyword[] | null>(null);
  const [scanning, setScanning] = useState(false);
- const [ga4Data, setGa4Data] = useState<any>(null);
+ const [ga4Data, setGa4Data] = useState<OrganicConversions | null>(null);
  const [ga4Period, setGa4Period] = useState("30daysAgo");
  const [gscConnected, setGscConnected] = useState<boolean | null>(null);
 
@@ -487,16 +513,14 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
      .catch((err) => { console.error("GA4 data load failed:", err); setGa4Data(null); });
  }, [workspaceId, ga4Period]);
 
- const fetchResults = useCallback(() => {
- setLoading(true);
- fetch(`${API}/api/v1/ai-defense/zero-click/results?workspace_id=${workspaceId}`)
+ const load = useCallback((signal: AbortSignal) => {
+ return fetch(`${API}/api/v1/ai-defense/zero-click/results?workspace_id=${workspaceId}`, { signal })
  .then(r => r.json())
- .then(setData)
- .catch((err) => { console.error("Defense data load failed:", err); setData([]); })
- .finally(() => setLoading(false));
+ .then(value => { if (!signal.aborted) setData(value); })
+ .catch((err) => { if (signal.aborted) return; console.error("Defense data load failed:", err); setData([]); });
  }, [workspaceId]);
 
- useEffect(() => { fetchResults(); }, [fetchResults]);
+ const { loading, refresh: fetchResults } = useDefenseLoad(load);
 
  const handleScan = async () => {
  setScanning(true);
@@ -518,15 +542,15 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  if (loading) return <div className="space-y-3">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>;
 
  const keywords = Array.isArray(data) ? data : [];
- const risk_extreme = keywords.filter((k: any) => k.zero_click_risk === "extreme").length;
- const risk_high = keywords.filter((k: any) => k.zero_click_risk === "high").length;
- const risk_medium = keywords.filter((k: any) => k.zero_click_risk === "medium").length;
- const risk_low = keywords.filter((k: any) => k.zero_click_risk === "low").length;
- const avg_ctr = keywords.length > 0 ? (keywords.reduce((s: number, k: any) => s + (k.estimated_ctr || 0), 0) / keywords.length).toFixed(1) : "0";
+ const risk_extreme = keywords.filter((k) => k.zero_click_risk === "extreme").length;
+ const risk_high = keywords.filter((k) => k.zero_click_risk === "high").length;
+ const risk_medium = keywords.filter((k) => k.zero_click_risk === "medium").length;
+ const risk_low = keywords.filter((k) => k.zero_click_risk === "low").length;
+ const avg_ctr = keywords.length > 0 ? (keywords.reduce((s: number, k: ZeroClickKeyword) => s + (k.estimated_ctr || 0), 0) / keywords.length).toFixed(1) : "0";
 
- const boost_kws = keywords.filter((k: any) => k.recommended_action === "boost");
- const pivot_kws = keywords.filter((k: any) => k.recommended_action === "pivot");
- const depri_kws = keywords.filter((k: any) => k.recommended_action === "deprioritize");
+ const boost_kws = keywords.filter((k) => k.recommended_action === "boost");
+ const pivot_kws = keywords.filter((k) => k.recommended_action === "pivot");
+ const depri_kws = keywords.filter((k) => k.recommended_action === "deprioritize");
 
  return (
  <div className="space-y-5">
@@ -561,7 +585,7 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
      )}
      <span className="text-gray-600">|</span>
      <span className="text-gray-400">Phân tích:</span>
-     {keywords.some((k: any) => k.data_source === "dataforseo") ? (
+     {keywords.some((k) => k.data_source === "dataforseo") ? (
        <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">DataForSEO + Gemini</span>
      ) : keywords.length > 0 ? (
        <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-semibold border border-amber-500/20">GSC + Gemini AI</span>
@@ -610,7 +634,7 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  {keywords.length === 0 ? (
  <div className="p-8 text-center text-gray-500 text-sm">
  <Target size={32} className="mx-auto mb-3 text-gray-700" />
- <p>Nhấn <strong>"Scan với AI"</strong> để phân tích zero-click risk từ GSC keywords.</p>
+ <p>Nhấn <strong>&quot;Scan với AI&quot;</strong> để phân tích zero-click risk từ GSC keywords.</p>
  </div>
  ) : (
  <>
@@ -625,12 +649,12 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  <th className="p-3 whitespace-nowrap">Opportunity</th>
  <th className="p-3 whitespace-nowrap">Action</th>
  </tr></thead>
- <tbody>{keywords.map((k: any, i: number) => {
+ <tbody>{keywords.map((k, i: number) => {
  const riskColor = k.zero_click_risk === "extreme" ? "bg-red-500/10 text-red-400" : k.zero_click_risk === "high" ? "bg-amber-500/10 text-amber-400" : k.zero_click_risk === "medium" ? "bg-yellow-500/10 text-yellow-400" : "bg-emerald-500/10 text-emerald-400";
  const intentColor = k.intent_type === "transactional" ? "bg-emerald-500/10 text-emerald-400" : k.intent_type === "commercial" ? "bg-cyan-500/10 text-cyan-400" : "bg-gray-500/10 text-gray-400";
  const actionLabel = k.recommended_action === "boost" ? "BOOST 🚀" : k.recommended_action === "keep" ? "KEEP 📌" : k.recommended_action === "pivot" ? "PIVOT 🔄" : "DEPRI ⬇️";
  const actionColor = k.recommended_action === "boost" ? "bg-emerald-500/10 text-emerald-400" : k.recommended_action === "keep" ? "bg-cyan-500/10 text-cyan-400" : k.recommended_action === "pivot" ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400";
- const ctrColor = k.estimated_ctr >= 10 ? "text-emerald-400" : k.estimated_ctr >= 5 ? "text-amber-400" : "text-red-400";
+ const ctrColor = k.estimated_ctr != null && k.estimated_ctr >= 10 ? "text-emerald-400" : k.estimated_ctr != null && k.estimated_ctr >= 5 ? "text-amber-400" : "text-red-400";
  // ai_estimated === false: Gemini lỗi nên Volume / Risk / Est. CTR / Opportunity /
  // Action của DÒNG NÀY là hằng số mặc định, không phải ước tính của AI. Làm mờ +
  // gắn dấu ~ như cột AI Quality ở Backlink Monitor để không lẫn với số AI thật.
@@ -663,7 +687,7 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  })}</tbody>
  </table>
  </div>
- {keywords.some((k: any) => k.data_source === "dataforseo") && (
+ {keywords.some((k) => k.data_source === "dataforseo") && (
  <p className="px-4 pb-3 text-[9px] text-gray-600 flex items-start gap-1.5">
  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 shrink-0"></span>
  <span>SERP features (AI Overview / Featured Snippet / Knowledge Panel / PAA) đo từ SERP thực tế. Volume, Risk, Est. CTR, Opportunity và Action là ước tính của AI.</span>
@@ -683,9 +707,9 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  {keywords.length > 0 && (
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
  {[
- { cluster: "🚀 BOOST — Transactional", color: "emerald", kws: boost_kws.map((k: any) => k.keyword), reason: "AI Overview hiếm khi xuất hiện" },
- { cluster: "🔄 PIVOT — Chuyển intent", color: "amber", kws: pivot_kws.map((k: any) => k.pivot_suggestion || k.keyword), reason: "Chuyển informational → commercial" },
- { cluster: "⬇️ DEPRIORITIZE — AI-Heavy", color: "red", kws: depri_kws.map((k: any) => k.keyword), reason: "AI chiếm >90% click" },
+ { cluster: "🚀 BOOST — Transactional", color: "emerald", kws: boost_kws.map((k) => k.keyword), reason: "AI Overview hiếm khi xuất hiện" },
+ { cluster: "🔄 PIVOT — Chuyển intent", color: "amber", kws: pivot_kws.map((k) => k.pivot_suggestion || k.keyword), reason: "Chuyển informational → commercial" },
+ { cluster: "⬇️ DEPRIORITIZE — AI-Heavy", color: "red", kws: depri_kws.map((k) => k.keyword), reason: "AI chiếm >90% click" },
  ].map((c, i) => (
  <div key={i} className={`bg-[#1A1D21] border rounded-xl p-4 ${c.color === "emerald" ? "border-emerald-500/20" : c.color === "amber" ? "border-amber-500/20" : "border-red-500/20"}`}>
  <h4 className={`font-bold text-xs mb-2 ${c.color === "emerald" ? "text-emerald-400" : c.color === "amber" ? "text-amber-400" : "text-red-400"}`}>{c.cluster}</h4>
@@ -711,27 +735,25 @@ function ZeroClickTab({ workspaceId }: { workspaceId: number }) {
  ════════════════════════════════════════════════════════════ */
 
 function EntityTab({ workspaceId }: { workspaceId: number }) {
- const [entities, setEntities] = useState<any[]>([]);
- const [activeEntity, setActiveEntity] = useState<any>(null);
- const [loading, setLoading] = useState(false);
+ const [entities, setEntities] = useState<EntityRecord[]>([]);
+ const [activeEntity, setActiveEntity] = useState<EntityCheck | null>(null);
  const [checking, setChecking] = useState(false);
  const [creating, setCreating] = useState(false);
  const [newName, setNewName] = useState("");
  const [newType, setNewType] = useState("Organization");
 
- const fetchEntities = useCallback(() => {
- setLoading(true);
- fetch(`${API}/api/v1/ai-defense/entity/list?workspace_id=${workspaceId}`)
+ const load = useCallback((signal: AbortSignal) => {
+ return fetch(`${API}/api/v1/ai-defense/entity/list?workspace_id=${workspaceId}`, { signal })
  .then(r => r.json())
  .then(data => {
+ if (signal.aborted) return;
  const list = Array.isArray(data) ? data : [];
  setEntities(list);
  })
- .catch(() => setEntities([]))
- .finally(() => setLoading(false));
+ .catch(() => { if (!signal.aborted) setEntities([]); });
  }, [workspaceId]);
 
- useEffect(() => { fetchEntities(); }, [fetchEntities]);
+ const { loading, refresh: fetchEntities } = useDefenseLoad(load);
 
  const handleCreate = async () => {
  if (!newName) return;
@@ -788,7 +810,7 @@ function EntityTab({ workspaceId }: { workspaceId: number }) {
 
  {entities.length > 0 && (
  <div className="flex gap-2 flex-wrap">
- {entities.map((e: any) => (
+ {entities.map((e) => (
  <button key={e.id} onClick={() => handleCheck(e.id)} disabled={checking}
  className={`text-xs px-3 py-2 rounded-lg border transition-all flex items-center gap-2 ${activeEntity?.entity_id === e.id ? "bg-amber-500/15 text-amber-400 border-amber-500/30" : "bg-[#111315] text-gray-400 border-gray-800 hover:border-gray-700"}`}>
  {checking && activeEntity?.entity_id !== e.id ? <Loader2 size={10} className="animate-spin" /> : <Award size={10} />}
@@ -863,7 +885,7 @@ function EntityTab({ workspaceId }: { workspaceId: number }) {
  <div className="bg-[#1A1D21] border border-gray-800 rounded-xl p-5">
  <h3 className="text-white font-bold text-sm mb-3 flex items-center gap-2"><Zap size={14} className="text-cyan-400" />Hành động cải thiện</h3>
  <div className="space-y-2">
- {recs.length > 0 ? recs.map((r: any, i: number) => (
+ {recs.length > 0 ? recs.map((r, i: number) => (
  <div key={i} className="flex items-center justify-between bg-[#111315] border border-gray-800/50 rounded-lg p-2.5">
  <div className="flex items-center gap-2">
  <span className={`text-[9px] px-1.5 py-0.5 rounded ${r.priority === "critical" ? "bg-red-500/10 text-red-400" : r.priority === "high" ? "bg-amber-500/10 text-amber-400" : "bg-gray-500/10 text-gray-400"}`}>{r.priority}</span>
@@ -1010,7 +1032,7 @@ function AIOSourceMapping({ aioText, citations, keyword }: {
   );
 
   // Shared source row renderer
-  function SourceRow({ c, pct, matchedHeading, excerpt }: { c: AIODetail["citations"][number]; pct: number; matchedHeading: any; excerpt: string }) {
+  function SourceRow({ c, pct, matchedHeading, excerpt }: { c: AIODetail["citations"][number]; pct: number; matchedHeading: { tag: string; text: string } | undefined; excerpt: string }) {
     const matchColor = pct >= 70 ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
       : pct >= 50 ? "text-amber-400 bg-amber-500/10 border-amber-500/20"
       : "text-gray-400 bg-gray-500/10 border-gray-500/20";
@@ -1058,7 +1080,7 @@ function AIOSourceMapping({ aioText, citations, keyword }: {
         <div className="border border-emerald-500/25 rounded-lg overflow-hidden">
           <div className="bg-emerald-500/8 px-3 py-2 border-b border-emerald-500/15 flex items-center gap-2">
             <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-wider">Từ khóa mục tiêu</span>
-            <span className="text-[10px] text-white font-semibold">"{keyword}"</span>
+            <span className="text-[10px] text-white font-semibold">&quot;{keyword}&quot;</span>
             <span className="text-[8px] text-gray-500 ml-auto">Đối thủ cover keyword này như thế nào</span>
           </div>
           <div className="divide-y divide-gray-800/30">
@@ -1072,7 +1094,7 @@ function AIOSourceMapping({ aioText, citations, keyword }: {
       {/* AIO Sentence → Source mapping */}
       {matches.length === 0 ? (
         <div className="text-[10px] text-gray-600 italic p-2">
-          Chưa tìm được mapping — đối thủ cần được scrape nội dung đầy đủ. Kiểm tra cột "Từ" trong tab Đối Thủ AIO: site nào có &gt;0 từ mới có content để so sánh.
+          Chưa tìm được mapping — đối thủ cần được scrape nội dung đầy đủ. Kiểm tra cột &quot;Từ&quot; trong tab Đối Thủ AIO: site nào có &gt;0 từ mới có content để so sánh.
         </div>
       ) : (
         <div className="space-y-2">
@@ -1089,7 +1111,7 @@ function AIOSourceMapping({ aioText, citations, keyword }: {
               <div key={i} className="border border-gray-800/60 rounded-lg overflow-hidden">
                 {/* AIO sentence + citation type badge */}
                 <div className="bg-blue-500/5 px-3 py-2 border-b border-gray-800/40 flex items-start gap-2">
-                  <p className="text-[11px] text-blue-300 leading-relaxed italic flex-1">"{m.sentence}"</p>
+                  <p className="text-[11px] text-blue-300 leading-relaxed italic flex-1">&quot;{m.sentence}&quot;</p>
                   <span title={citationType.tip}
                     className={`shrink-0 text-[7px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap mt-0.5 cursor-help ${citationType.cls}`}>
                     {citationType.label}
@@ -1118,7 +1140,7 @@ function AIOSourceMapping({ aioText, citations, keyword }: {
 function CompetitorIntelView({ citations, aioText, analysisId }: {
   citations: AIODetail["citations"]; aioText: string; analysisId: number;
 }) {
-  const [signals, setSignals] = useState<any[] | null>(null);
+  const [signals, setSignals] = useState<CitationSignal[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [signalsError, setSignalsError] = useState("");
 
@@ -1300,7 +1322,7 @@ function CompetitorIntelView({ citations, aioText, analysisId }: {
         {signalsError && <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-2 mb-2"><p className="text-[10px] text-red-400">{signalsError}</p></div>}
         {signals && signals.length > 0 && (
           <div className="space-y-2">
-            {signals.map((s: any, i: number) => (
+            {signals.map((s, i: number) => (
               <div key={i} className="bg-[#111315] border border-gray-800/50 rounded-lg p-3">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs text-emerald-400 font-bold">{s.domain}</span>
@@ -1333,7 +1355,8 @@ function HeadingTreeView({ citations }: { citations: AIODetail["citations"] }) {
  const toggle = (id: number) => {
    setExpanded(prev => {
      const next = new Set(prev);
-     next.has(id) ? next.delete(id) : next.add(id);
+     if (next.has(id)) next.delete(id);
+     else next.add(id);
      return next;
    });
  };
@@ -1518,13 +1541,13 @@ function AIOTextViewer({ text }: { text: string }) {
 }
 
 /* ---- OptimizeResultPanel ---- */
-function OptimizeResultPanel({ result }: { result: any }) {
+function OptimizeResultPanel({ result }: { result: OptimizeResult | null }) {
  if (!result) return null;
 
  const keyword = result.keyword || "";
  const status = result.status || "completed";
  // Gemini returns gap_checklist with {topic, missing, priority, covered_by} — normalise to {topic, has_it, recommendation}
- const gapChecklist: { topic: string; has_it: boolean; recommendation: string }[] = (result.gap_checklist || []).map((item: any) => ({
+ const gapChecklist: { topic: string; has_it: boolean; recommendation: string }[] = (result.gap_checklist || []).map((item) => ({
    topic: item.topic || "",
    has_it: item.has_it !== undefined ? item.has_it : item.missing === false,
    recommendation: item.recommendation || item.priority || "",
@@ -1533,7 +1556,7 @@ function OptimizeResultPanel({ result }: { result: any }) {
  const missingH2Topics: string[] = result.missing_h2_topics || [];
  const schemaSuggestions: string[] = result.schema_suggestions || [];
  // Gemini returns faq_suggestions as [{q, a}] objects — normalise to strings
- const faqSuggestions: string[] = (result.faq_suggestions || []).map((f: any) =>
+ const faqSuggestions: string[] = (result.faq_suggestions || []).map((f) =>
    typeof f === "string" ? f : f?.q ? `${f.q}${f.a ? ` — ${f.a}` : ""}` : String(f)
  );
  const improvementPlan: string = result.improvement_plan || "";
@@ -1670,7 +1693,7 @@ function OptimizeResultPanel({ result }: { result: any }) {
 
 /* ---- CitationSignalsView ---- */
 function CitationSignalsView({ citations, aioText, analysisId }: { citations: AIODetail["citations"]; aioText: string; analysisId: number }) {
-  const [signals, setSignals] = useState<any[] | null>(null);
+  const [signals, setSignals] = useState<CitationSignal[] | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Auto-computed structural signals from scraped data
@@ -1719,7 +1742,7 @@ function CitationSignalsView({ citations, aioText, analysisId }: { citations: AI
           setSignalsError("Gemini không trả về kết quả. Thử lại hoặc kiểm tra Gemini API key.");
         }
       }
-    } catch (e) {
+    } catch {
       setSignalsError("Lỗi kết nối API. Kiểm tra backend logs.");
     }
     setLoading(false);
@@ -1826,7 +1849,7 @@ function CitationSignalsView({ citations, aioText, analysisId }: { citations: AI
 
         {signals && signals.length > 0 && (
           <div className="space-y-3">
-            {signals.map((s: any, i: number) => (
+            {signals.map((s, i: number) => (
               <div key={i} className="bg-[#111315] border border-gray-800/50 rounded-lg p-3">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs text-emerald-400 font-bold">{s.domain}</span>
@@ -1864,7 +1887,6 @@ function CitationSignalsView({ citations, aioText, analysisId }: { citations: AI
 function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
  const [analyses, setAnalyses] = useState<AIOAnalysis[]>([]);
  const [selected, setSelected] = useState<AIODetail | null>(null);
- const [loading, setLoading] = useState(false);
  const [analyzing, setAnalyzing] = useState(false);
  const [keyword, setKeyword] = useState("");
  const [batchText, setBatchText] = useState("");
@@ -1881,22 +1903,20 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
  const [optimizeUrl, setOptimizeUrl] = useState("");
  const [optimizeArticleId, setOptimizeArticleId] = useState<string>("");
  const [articles, setArticles] = useState<{ id: string; title: string }[]>([]);
- const [optimizeResult, setOptimizeResult] = useState<any>(null);
+ const [optimizeResult, setOptimizeResult] = useState<OptimizeResult | null>(null);
  const [optimizing, setOptimizing] = useState(false);
  const [optimizeResultId, setOptimizeResultId] = useState<number | null>(null);
 
  const toast = (msg: string) => { setToastMsg(msg); setTimeout(() => setToastMsg(""), 3500); };
 
- const fetchList = useCallback(() => {
-   setLoading(true);
-   fetch(`${API}/api/v1/aio/results?workspace_id=${workspaceId}&limit=50`)
+ const load = useCallback((signal: AbortSignal) => {
+     return fetch(`${API}/api/v1/aio/results?workspace_id=${workspaceId}&limit=50`, { signal })
      .then(r => r.json())
-     .then(d => setAnalyses(d.items || []))
-     .catch(() => {})
-     .finally(() => setLoading(false));
+     .then(d => { if (!signal.aborted) setAnalyses(d.items || []); })
+     .catch(() => {});
  }, [workspaceId]);
 
- useEffect(() => { fetchList(); }, [fetchList]);
+ const { loading, refresh: fetchList } = useDefenseLoad(load);
 
  // Poll running analyses every 3s
  useEffect(() => {
@@ -1906,10 +1926,6 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
    return () => clearTimeout(timer);
  }, [analyses, fetchList]);
 
- // Reset detailTab when selected changes
- useEffect(() => {
-   setDetailTab("analysis");
- }, [selected?.id]);
 
  // Fetch articles when mode = "optimize"
  useEffect(() => {
@@ -1944,10 +1960,21 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
    return () => { cancelled = true; };
  }, [optimizeResultId]);
 
+ const detailRequest = useRef<AbortController | null>(null);
+ useEffect(() => () => detailRequest.current?.abort(), []);
  const fetchDetail = async (id: number) => {
-   const resp = await fetch(`${API}/api/v1/aio/results/${id}`);
-   const data = await resp.json();
-   setSelected(data);
+   detailRequest.current?.abort();
+   const controller = new AbortController();
+   detailRequest.current = controller;
+   try {
+     const resp = await fetch(`${API}/api/v1/aio/results/${id}`, { signal: controller.signal });
+     const data = await resp.json();
+     if (controller.signal.aborted) return;
+     if (selected?.id !== data.id) setDetailTab("analysis");
+     setSelected(data);
+   } catch (error) {
+     if (!controller.signal.aborted) console.error("AIO detail load failed:", error);
+   }
  };
 
  const handleAnalyze = async () => {
@@ -2003,7 +2030,7 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
    setOptimizing(true);
    setOptimizeResult(null);
    try {
-     const body: Record<string, any> = {
+     const body: Record<string, unknown> = {
        workspace_id: workspaceId,
        keyword: kw,
        analysis_id: optimizeAnalysisId,
@@ -2053,7 +2080,7 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
      } else {
        toast(`❌ Lỗi: ${data.detail || "Không tạo được bài viết"}`);
      }
-   } catch (err) {
+   } catch {
      toast(`❌ Lỗi kết nối API`);
    }
    setPushingId(null);
@@ -2073,8 +2100,8 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
    const mappingLines: string[] = sentences.map(sentence => {
      const words = sentence.toLowerCase().split(/\s+/).filter(w => w.length > 4);
      const matched = citations.filter(c => {
-       const content = ((c as any).content_text || "").toLowerCase() + " " +
-         ((c.headings || []).map((h: any) => h.text).join(" ")).toLowerCase();
+       const content = (c.content_text || "").toLowerCase() + " " +
+         ((c.headings || []).map((h) => h.text).join(" ")).toLowerCase();
        const hits = words.filter(w => content.includes(w));
        return hits.length >= Math.max(2, Math.floor(words.length * 0.35));
      });
@@ -2085,7 +2112,7 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
 
    // Gap topics
    const topicCounts: Record<string, number> = {};
-   citations.forEach(c => (c.headings || []).filter((h: any) => h.tag?.toUpperCase() === "H2").forEach((h: any) => {
+   citations.forEach(c => (c.headings || []).filter((h) => h.tag?.toUpperCase() === "H2").forEach((h) => {
      const t = h.text.toLowerCase().trim();
      topicCounts[t] = (topicCounts[t] || 0) + 1;
    }));
@@ -2553,33 +2580,44 @@ function GeoAttackTab({ workspaceId }: { workspaceId: number }) {
    GEO Score — Visibility across AI engines
  ════════════════════════════════════════════════════════════ */
 
+function CheckNowBtn({ checking, onCheck, className = "" }: { checking: boolean; onCheck: () => void; className?: string }) {
+  return (
+    <button
+      onClick={onCheck}
+      disabled={checking}
+      className={`flex items-center gap-1.5 bg-blue-500/10 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all ${className}`}
+    >
+      {checking ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
+      {checking ? "Đang quét..." : "🔄 Check ngay"}
+    </button>
+  );
+}
+
 function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
-  const [summary, setSummary] = useState<any>(null);
-  const [matrix, setMatrix] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<GeoSummary | null>(null);
+  const [matrix, setMatrix] = useState<GeoMatrix | null>(null);
+   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<string | null>(null);
   const [expandedKeyword, setExpandedKeyword] = useState<string | null>(null);
-  const [keywordDetails, setKeywordDetails] = useState<Record<string, any>>({});
+  const [keywordDetails, setKeywordDetails] = useState<Record<string, GeoKeywordDetail | null>>({});
   const [loadingDetail, setLoadingDetail] = useState<string | null>(null);
 
-  const fetchData = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    Promise.all([
-      fetch(`${API}/api/v1/geo/score/summary?workspace_id=${workspaceId}`).then(r => r.json()),
-      fetch(`${API}/api/v1/geo/score/compare-engines?workspace_id=${workspaceId}`).then(r => r.json()),
+  const load = useCallback((signal: AbortSignal) => {
+    return Promise.all([
+      fetch(`${API}/api/v1/geo/score/summary?workspace_id=${workspaceId}`, { signal }).then(r => r.json()),
+      fetch(`${API}/api/v1/geo/score/compare-engines?workspace_id=${workspaceId}`, { signal }).then(r => r.json()),
     ])
       .then(([s, m]) => {
+        if (signal.aborted) return;
+        setError(null);
         setSummary(s);
         setMatrix(m);
       })
-      .catch(() => setError("Không thể tải dữ liệu GEO Score. Thử lại sau."))
-      .finally(() => setLoading(false));
+      .catch(() => { if (!signal.aborted) setError("Không thể tải dữ liệu GEO Score. Thử lại sau."); });
   }, [workspaceId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  const { loading, refresh: fetchData } = useDefenseLoad(load);
 
   const handleCheckNow = async () => {
     setChecking(true);
@@ -2646,25 +2684,16 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
   }
 
   const hasData = summary?.has_data === true;
-  const geoScore: number = summary?.geo_score ?? 0;
-  const geoChange: number = summary?.geo_score_change ?? 0;
-  const visibilityScore: number = summary?.visibility_score ?? 0;
+  const geoScore: number | null = summary?.geo_score ?? null;
+  const geoChange = summary?.geo_score_change ?? null;
+  const visibilityScore: number | null = summary?.visibility_score ?? null;
   const totalKeywords: number = summary?.total_keywords ?? 0;
   const scannedAt: string | null = summary?.scanned_at ?? null;
-  const engines: any[] = summary?.engines ?? [];
-  const matrixEngines: any[] = matrix?.engines ?? [];
-  const matrixRows: any[] = matrix?.rows ?? [];
+  const engines: GeoEngine[] = summary?.engines ?? [];
+  const matrixEngines: GeoEngine[] = matrix?.engines ?? [];
+  const matrixRows: NonNullable<GeoMatrix["rows"]> = matrix?.rows ?? [];
 
-  const CheckNowBtn = ({ className = "" }: { className?: string }) => (
-    <button
-      onClick={handleCheckNow}
-      disabled={checking}
-      className={`flex items-center gap-1.5 bg-blue-500/10 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all ${className}`}
-    >
-      {checking ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
-      {checking ? "Đang quét..." : "🔄 Check ngay"}
-    </button>
-  );
+
 
   // Empty state
   if (!hasData) {
@@ -2677,7 +2706,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
             Bấm &quot;Check ngay&quot; — hệ thống tự tạo prompt gợi ý + quét Google AI Overview, Gemini, Perplexity (ChatGPT cần OpenAI key riêng). Hoặc tự chọn prompt ở <strong className="text-gray-300">GEO Monitor</strong>.
           </p>
         </div>
-        <CheckNowBtn />
+        <CheckNowBtn checking={checking} onCheck={handleCheckNow} />
         {checkMsg && <p className="text-xs text-blue-400 mt-1">{checkMsg}</p>}
       </div>
     );
@@ -2691,16 +2720,16 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-baseline gap-3">
-              <span className="text-5xl font-black text-white">{geoScore}</span>
+              <span className="text-5xl font-black text-white">{geoScore ?? "—"}</span>
               <span className="text-xl text-gray-500 font-semibold">/100</span>
-              {geoChange !== 0 && (
+              {geoChange !== null && geoChange !== 0 && (
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${geoChange >= 0 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : "bg-red-500/10 text-red-400 border-red-500/30"}`}>
                   {geoChange >= 0 ? `📈 +${geoChange}` : `📉 ${geoChange}`} vs lần trước
                 </span>
               )}
             </div>
             <p className="text-gray-400 text-sm">
-              Domain xuất hiện trong <strong className="text-white">{visibilityScore}%</strong> câu trả lời AI
+              Domain xuất hiện trong <strong className="text-white">{visibilityScore ?? "—"}%</strong> câu trả lời AI
             </p>
             <p className="text-gray-600 text-xs">
               {totalKeywords} keyword
@@ -2708,7 +2737,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
             </p>
           </div>
           <div className="flex flex-col items-start md:items-end gap-2">
-            <CheckNowBtn />
+            <CheckNowBtn checking={checking} onCheck={handleCheckNow} />
             {checkMsg && <p className="text-[11px] text-blue-400">{checkMsg}</p>}
           </div>
         </div>
@@ -2717,7 +2746,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
       {/* ── Engine Cards ── */}
       {engines.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {engines.map((eng: any) => {
+          {engines.map((eng) => {
             const isOff = eng.status === "off";
             const isNotChecked = eng.status === "not_checked";
             const coveragePct = eng.coverage_pct != null ? `${eng.coverage_pct}%` : "N/A";
@@ -2780,7 +2809,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
                 <thead>
                   <tr className="border-b border-gray-800 text-gray-500">
                     <th className="p-3 text-left whitespace-nowrap">Keyword</th>
-                    {matrixEngines.map((e: any) => (
+                    {matrixEngines.map((e) => (
                       <th key={e.engine} className="p-3 text-center whitespace-nowrap">
                         <span className="mr-1">{e.icon}</span>{e.name}
                       </th>
@@ -2788,7 +2817,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {matrixRows.map((row: any, i: number) => {
+                  {matrixRows.map((row, i: number) => {
                     const isExpanded = expandedKeyword === row.keyword;
                     const rowBg =
                       row.color === "green" ? "bg-emerald-500/5" :
@@ -2810,7 +2839,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
                               <span className={`font-medium ${isExpanded ? "text-blue-300" : "text-white"}`}>{row.keyword}</span>
                             </span>
                           </td>
-                          {matrixEngines.map((e: any) => {
+                          {matrixEngines.map((e) => {
                             const cell = row.cells?.[e.engine];
                             if (!cell || cell.state === "na") {
                               return <td key={e.engine} className="p-3 text-center text-gray-600">–</td>;
@@ -2858,7 +2887,7 @@ function GeoScoreTab({ workspaceId }: { workspaceId: number }) {
                                     {/* Engine cards grid */}
                                     {detail.engines?.length > 0 ? (
                                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        {detail.engines.map((eng: any) => {
+                                        {detail.engines.map((eng) => {
                                           const isNa = !eng.checked || eng.state === "na";
                                           const stateBadge =
                                             eng.state === "cited"

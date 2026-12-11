@@ -5,7 +5,7 @@ import { PromptSetLibrary } from "@/components/geo-prompt-sets/PromptSetLibrary"
 import { wording as promptSetWording } from "@/components/geo-prompt-sets/wording";
 import { parsePrompts, validScanPrompts } from "@/components/geo-prompt-sets/contracts";
 import { useRouter } from "next/navigation";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Globe, TrendingUp, TrendingDown, Map, ChevronDown, ChevronUp,
   Send, Loader2, AlertCircle, Target, Search, BarChart3,
@@ -25,8 +25,8 @@ import { aioCounts, aioText, featureEligible, observationNote, signal, type GeoA
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 type GeoTopic = { topic_name: string; topic_name_vi?: string; visibility_score: number; your_mentions: number; competitor_mentions: number; ai_volume?: number; prompts_count?: number; topic_prompts?: string[]; intent_distribution?: Record<string, number> };
-type GeoOverview = { visibility_score?: number; total_mentions?: number; total_citations?: number; cited_pages_count?: number; distribution_by_llm?: Array<{ platform: string; mentions: number }>; topics?: GeoTopic[]; results?: GeoResult[]; total_prompts_scanned?: number; mentions_change_pct?: number; citations_change_pct?: number; ai_overview_citations?: number; sentiment_overall?: string; sentiment_score?: number; brand_attributes?: string[]; share_of_voice?: number; brand_name?: string; competitors_detected?: Array<{ name: string; mentions: number }>; enrichment_carried_forward?: boolean; enrichment_measured_at?: string | null; cited_pages_detail?: Array<{ url: string; count: number }>; error?: string };
-type GeoHistory = { mentions?: number; citations?: number; cited_pages?: number; date?: string; visibility_score?: number; total_mentions?: number; total_citations?: number; platforms?: Record<string, number> };
+type GeoOverview = { visibility_score?: number | null; scores_available?: boolean; measurement_complete?: boolean; measurement_coverage?: { valid_count: number; missing_count: number; error_count: number; feature_valid_count: number; citation_valid_count: number; mention_valid_count: number }; total_mentions?: number; total_citations?: number; cited_pages_count?: number; distribution_by_llm?: Array<{ platform: string; mentions: number }>; topics?: GeoTopic[]; results?: GeoResult[]; total_prompts_scanned?: number; mentions_change_pct?: number; citations_change_pct?: number; ai_overview_citations?: number; sentiment_overall?: string; sentiment_score?: number; brand_attributes?: string[]; share_of_voice?: number; brand_name?: string; competitors_detected?: Array<{ name: string; mentions: number }>; enrichment_carried_forward?: boolean; enrichment_measured_at?: string | null; cited_pages_detail?: Array<{ url: string; count: number }>; error?: string };
+type GeoHistory = { mentions?: number; citations?: number; cited_pages?: number; date?: string; visibility_score?: number | null; total_mentions?: number; total_citations?: number; platforms?: Record<string, number> };
 
 type GeoResult = import("@/lib/aio-observation").Observation & {
   platform: string; prompt: string; citation_position?: number | null;
@@ -145,6 +145,13 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
   const [suggestedPromptsModal, setSuggestedPromptsModal] = useState<string[] | null>(null);
   const [tabError, setTabError] = useState("");
 
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
+
   const handleSuggestPrompts = async () => {
     if (!scanForm.brand_name || !scanForm.industry) return;
     setSuggestingPrompts(true);
@@ -197,11 +204,14 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
       setScanError(promptSetWording.scanInvalid);
       return;
     }
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted) return;
     setScanning(true);
     setScanError(null);
     try {
       const resp = await fetch(`${API_BASE}/api/v1/geo/visibility/scan`, {
         method: "POST",
+        signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workspace_id: workspaceId,
@@ -210,11 +220,12 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
           industry: scanForm.industry.trim() || null,
           prompts: parsePrompts(scanForm.prompts),
           competitors: scanForm.competitors.split(",").map(s => s.trim()).filter(Boolean),
-          auto_generate_prompts: true,
+          auto_generate_prompts: parsePrompts(scanForm.prompts).length === 0,
           full_scan: fullScan,
         }),
       });
       const result = await resp.json();
+      if (signal.aborted) return;
       if (!resp.ok) {
         throw new Error(result.error || result.detail || "Có lỗi xảy ra khi scan.");
       }
@@ -223,14 +234,15 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
       fetchHistory();
       onScanComplete?.();  // Notify parent → re-sync TopicsTab
     } catch (e: unknown) {
-      setScanError(errorMessage(e, "Lỗi kết nối đến server"));
+      if (!signal.aborted) setScanError(errorMessage(e, "Lỗi kết nối đến server"));
     }
-    setScanning(false);
+    if (!signal.aborted) setScanning(false);
   };
 
   if (loading) return <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="animate-pulse bg-gray-800 rounded-lg h-16 w-full" />)}</div>;
 
-  const score = data?.visibility_score || 0;
+  const scoreKnown = data?.scores_available !== false && typeof data?.visibility_score === "number";
+  const score = data?.visibility_score ?? 0;
   const mentions = data?.total_mentions || 0;
   const citations = data?.total_citations || 0;
   const cited_pages = data?.cited_pages_count || 0;
@@ -238,8 +250,8 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
   const results = data?.results || [];
   const aioCoverage = aioCounts(aioKeywords);
 
-  const scoreColor = score >= 70 ? "text-emerald-400" : score >= 40 ? "text-amber-400" : "text-red-400";
-  const scoreBg = score >= 70 ? "stroke-emerald-500" : score >= 40 ? "stroke-amber-500" : "stroke-red-500";
+  const scoreColor = !scoreKnown ? "text-gray-400" : score >= 70 ? "text-emerald-400" : score >= 40 ? "text-amber-400" : "text-red-400";
+  const scoreBg = !scoreKnown ? "stroke-gray-500" : score >= 70 ? "stroke-emerald-500" : score >= 40 ? "stroke-amber-500" : "stroke-red-500";
 
   // LLM colors
   const llmColors: Record<string, { bg: string; text: string; label: string }> = {
@@ -349,21 +361,21 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                 {/* Score Text */}
                 <div className="absolute top-16 w-full text-center flex flex-col items-center">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-white">{Math.round(score)}</span>
+                    <span className="text-3xl font-bold text-white">{scoreKnown ? Math.round(score) : "—"}</span>
                     <span className="text-[10px] text-gray-500">/100</span>
                   </div>
-                  <span className={`text-xl font-bold ${scoreColor} mt-0.5`}>{score >= 70 ? "High" : score >= 40 ? "Medium" : "Low"}</span>
+                  <span className={`text-xl font-bold ${scoreColor} mt-0.5`}>{!scoreKnown ? "—" : score >= 70 ? "High" : score >= 40 ? "Medium" : "Low"}</span>
                 </div>
               </div>
             </div>
 
             {/* Note box */}
-            {score < 40 && (
+            {scoreKnown && score < 40 && (
               <div className="bg-amber-500/10 border border-amber-500/20 text-amber-500/80 rounded-lg p-3 text-xs mt-4 leading-relaxed">
                 Rarely mentioned in LLM outputs compared to competitors.
               </div>
             )}
-            {score >= 40 && (
+            {scoreKnown && score >= 40 && (
               <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-500/80 rounded-lg p-3 text-xs mt-4 leading-relaxed">
                 Good presence across LLM outputs.
               </div>
@@ -439,7 +451,7 @@ function VisibilityTab({ workspaceId, onScanComplete }: { workspaceId: number; o
                       <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mb-1">
                         <span className="w-2 h-2 rounded-full bg-purple-500" /> Total Visibility
                       </div>
-                      <div className="text-2xl font-bold text-purple-400">{score.toFixed(1)}</div>
+                      <div className="text-2xl font-bold text-purple-400">{scoreKnown ? score.toFixed(1) : "—"}</div>
                     </div>
                     {distribution.map((d) => {
                       const cfg = llmColors[d.platform] || { bg: "bg-gray-500", text: "text-gray-400", label: d.platform };

@@ -110,3 +110,12 @@ def metric_coverage(results):
         feature_valid_count=sum(r.get('platform') == 'ai_overview' and r.get('measurement_status') == 'observed' and type(r.get('has_ai_overview')) is bool for r in results),
         citation_valid_count=sum(eligible(r, 'is_cited') for r in results),
         mention_valid_count=sum(eligible(r, 'is_mentioned') for r in results))
+
+
+def enrichment_origin(snapshot):
+    """Original enrichment date; never relabel an undated carried value as fresh."""
+    measured = getattr(snapshot, "enrichment_measured_at", None)
+    if measured is not None or getattr(snapshot, "enrichment_carried_forward", False):
+        return measured
+    # Legacy full snapshots predate explicit enrichment dates.
+    return getattr(snapshot, "created_at", None)

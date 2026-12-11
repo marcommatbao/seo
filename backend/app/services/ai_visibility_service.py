@@ -204,9 +204,12 @@ class AIVisibilityService:
         competitors: list[str] = [],
         db=None,
         engines: Optional[list[str]] = None,
+        auto_generate_prompts: bool = False,
     ) -> dict:
         """
         Run AI visibility scan across providers.
+
+        Empty input always generates; nonempty input expands only on explicit opt-in.
 
         `engines`: optional subset of platform names to query
         ('ai_overview', 'gemini', 'openai', 'perplexity', 'deepseek', 'grok').
@@ -224,7 +227,10 @@ class AIVisibilityService:
 
         # 5-minute dedup cache — prevents double-run on rapid re-submit
         _vis_sig = hashlib.md5(
-            json.dumps({"brand": brand_name, "domain": domain, "prompts": sorted(prompts),
+            json.dumps({"brand": brand_name, "domain": domain, "prompts": prompts,
+                        "auto_generate_prompts": auto_generate_prompts,
+                        "industry": industry, "competitors": competitors,
+                        "prompt_policy": 2, "evidence_policy": 2,
                         "engines": sorted(_engine_set) if _engine_set else "all"},
                        ensure_ascii=False).encode()
         ).hexdigest()[:12]
@@ -247,11 +253,15 @@ class AIVisibilityService:
             logger.info(f"📌 Normalized domain: {domain}")
 
         # Step 1: Auto-generate prompts if needed
-        if not prompts or len(prompts) < 3:
+        if not prompts or auto_generate_prompts:
             generated = await self._generate_prompts(brand_name, domain, industry, competitors)
-            prompts = list(set(prompts + generated))[:15]
-        else:
-            prompts = prompts[:15]  # cap user-supplied prompts, 15 là đủ cho visibility signal
+            # Preserve supplied order/duplicates; append only new generated prompts.
+            prompts = list(prompts)
+            for prompt in generated:
+                if len(prompts) >= 15:
+                    break
+                if prompt not in prompts:
+                    prompts.append(prompt)
 
         # Step 1.5: Pre-batch AIO check
         # Priority: SerpAPI (rẻ hơn + có AIO data) → DataForSEO (fallback cho enterprise)
@@ -350,7 +360,7 @@ class AIVisibilityService:
         if db:
             _prev_snapshot_for_scan = db.query(AIVisibilitySnapshot).filter(
                 AIVisibilitySnapshot.workspace_id == workspace_id
-            ).order_by(AIVisibilitySnapshot.created_at.desc()).first()
+            ).order_by(AIVisibilitySnapshot.created_at.desc(), AIVisibilitySnapshot.id.desc()).first()
 
         _carried_from: str | None = None
         _carried_from_dt = None    # same value as a real datetime, for the DB column
@@ -364,6 +374,8 @@ class AIVisibilityService:
                 self._detect_competitors(all_results, brand_name, competitors),
                 _fetch_volumes(),
             )
+            _carried_from_dt = datetime.now()
+            _carried_from = _carried_from_dt.isoformat()
         else:
             # Quick check — this is meant to be the CHEAP engine subset
             # (AIO+Gemini core prompt-checking only). The 3 enrichment calls
@@ -385,7 +397,10 @@ class AIVisibilityService:
                 # sentiment/competitor figures, and without this flag the UI
                 # showed both as if they were measured together.
                 _enrichment_carried = True
-                _carried_from_dt = _prev_snapshot_for_scan.created_at
+                # A chain of quick scans must retain the original measurement date.
+                # Legacy carried rows with no date stay undated.
+                from app.services.aio_integrity import enrichment_origin
+                _carried_from_dt = enrichment_origin(_prev_snapshot_for_scan)
                 _carried_from = (
                     _carried_from_dt.isoformat() if _carried_from_dt else None
                 )
@@ -451,12 +466,13 @@ class AIVisibilityService:
                 ).delete()
             db.flush()
 
+            from sqlalchemy import null
             snapshot = AIVisibilitySnapshot(
                 workspace_id=workspace_id,
                 brand_name=brand_name,
                 domain=domain,
-                visibility_score=metrics["visibility_score"],
-                geo_score=metrics.get("geo_score", 0.0),
+                visibility_score=metrics["visibility_score"] if metrics["visibility_score"] is not None else null(),
+                geo_score=metrics["geo_score"] if metrics["geo_score"] is not None else null(),
                 total_mentions=metrics["total_mentions"],
                 total_citations=metrics["total_citations"],
                 cited_pages_count=metrics["cited_pages_count"],
@@ -551,6 +567,7 @@ class AIVisibilityService:
             except Exception as e:
                 logger.error(f"DB save error: {e}")
                 db.rollback()
+                raise  # Do not report/cache an unpersisted scan as successful.
 
             # Telegram change alert (non-blocking)
             asyncio.create_task(
@@ -563,6 +580,7 @@ class AIVisibilityService:
             "domain": domain,
             "measurement_coverage": metrics["measurement_coverage"],
             "scores_available": metrics["scores_available"],
+            "measurement_complete": metrics.get("measurement_complete", False),
             "visibility_score": metrics["visibility_score"],
             "geo_score": metrics.get("geo_score", 0.0),
             "total_mentions": metrics["total_mentions"],
@@ -1505,8 +1523,9 @@ CHỈ TRẢ VỀ JSON."""
         return {
             "measurement_coverage": coverage,
             "scores_available": bool(results),
-            "visibility_score": visibility_score,
-            "geo_score": geo_score,
+            "measurement_complete": bool(raw_results) and coverage["valid_count"] == len(raw_results),
+            "visibility_score": visibility_score if results else None,
+            "geo_score": geo_score if coverage["citation_valid_count"] else None,
             "total_mentions": total_mentions,
             "total_citations": total_citations,
             "cited_pages_count": len(cited_urls),
@@ -1565,7 +1584,7 @@ CHỈ TRẢ VỀ JSON."""
         snapshots = (
             db.query(AIVisibilitySnapshot)
             .filter(AIVisibilitySnapshot.workspace_id == workspace_id)
-            .order_by(desc(AIVisibilitySnapshot.scan_date))
+            .order_by(desc(AIVisibilitySnapshot.scan_date), desc(AIVisibilitySnapshot.id))
             .limit(2)
             .all()
         )
@@ -1597,6 +1616,11 @@ CHỈ TRẢ VỀ JSON."""
             AIVisibilityTopic.snapshot_id == snapshot.id
         ).all()
 
+        from app.services.aio_integrity import metric_coverage
+        evidence = [dict(platform=r.platform, is_mentioned=r.is_mentioned,
+                         is_cited=r.is_cited, **observation_fields(r)) for r in results]
+        valid, coverage = metric_coverage(evidence)
+
         distribution = []
         for platform in ["openai", "gemini", "ai_overview", "perplexity"]:
             m = getattr(snapshot, f"{platform}_mentions", 0)
@@ -1613,7 +1637,11 @@ CHỈ TRẢ VỀ JSON."""
             "workspace_id": workspace_id,
             "brand_name": snapshot.brand_name,
             "domain": snapshot.domain,
-            "visibility_score": snapshot.visibility_score,
+            "measurement_coverage": coverage,
+            "scores_available": bool(valid),
+            "measurement_complete": bool(evidence) and coverage["valid_count"] == len(evidence),
+            "visibility_score": snapshot.visibility_score if valid else None,
+            "geo_score": snapshot.geo_score if coverage["citation_valid_count"] else None,
             "total_mentions": snapshot.total_mentions,
             "total_citations": snapshot.total_citations,
             "cited_pages_count": snapshot.cited_pages_count,

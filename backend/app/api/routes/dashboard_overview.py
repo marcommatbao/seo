@@ -550,9 +550,9 @@ async def dashboard_overview(
     try:
         from app.services.ai_visibility_service import ai_visibility_service
         ov = ai_visibility_service.get_latest_overview(workspace_id, db)
-        if ov and (ov.get("total_mentions") or ov.get("visibility_score")):
-            summary["ai_visibility_score"] = ov.get("visibility_score", 0)
-            summary["geo_score"] = ov.get("geo_score", 0)
+        if ov:
+            summary["ai_visibility_score"] = ov.get("visibility_score")
+            summary["geo_score"] = ov.get("geo_score")
             summary["ai_mentions"] = ov.get("total_mentions", 0)
             summary["ai_citations"] = ov.get("total_citations", 0)
             summary["ai_cited_pages"] = ov.get("cited_pages_count", 0)
