@@ -84,3 +84,32 @@ def test_aio_request_preserves_default_locale_and_depth(outbound):
         'device': 'desktop', 'os': 'windows', 'depth': 50,
         'load_async_ai_overview': True,
     }])
+
+
+def test_diagnostic_single_task_depth10_transport(outbound):
+    service, requests, _ = outbound
+    asyncio.run(service.check_serp_ai_overview(['fixture query'], 2704, 'vi', 10))
+    assert len(requests) == 1
+    assert_request(requests[0], [{
+        'keyword': 'fixture query', 'location_code': 2704, 'language_code': 'vi',
+        'device': 'desktop', 'os': 'windows', 'depth': 10,
+        'load_async_ai_overview': True,
+    }])
+
+
+def test_diagnostic_failed_transport_never_retries(outbound, monkeypatch):
+    service, requests, breaker = outbound
+    calls = []
+    client_class = httpx.AsyncClient
+    def fail(request):
+        calls.append(request)
+        return httpx.Response(503, json={'error': 'offline-private-error'})
+    # outbound patched AsyncClient; capture the underlying actual class from a client.
+    actual_class = type(client_class())
+    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kw: actual_class(
+        transport=httpx.MockTransport(fail), **kw))
+    result = asyncio.run(service.check_serp_ai_overview(['fixture query'], 2704, 'vi', 10))
+    assert len(calls) == 1
+    assert result['fixture query']['check_failed'] is True
+    assert 'offline-private-error' not in str(result)
+    breaker.record_failure.assert_called_once()

@@ -6,11 +6,22 @@ Endpoints for keyword analysis, domain metrics, and balance check.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
+
+from app.core.credentials import resolve_field
+from app.core.geo_scan_context import geo_scan_scope
+from app.core.rate_limiter import limiter
+from app.models.database import get_db
+from app.services.aio_integrity import safe_url
+from app.middleware.auth_middleware import (
+    assert_workspace_access, require_admin, require_mfa_if_admin,
+)
 
 from app.middleware.auth_middleware import require_platform_admin
 from app.services.dataforseo_service import dataforseo_service
@@ -32,6 +43,73 @@ class KeywordRequest(BaseModel):
 
 class DomainRequest(BaseModel):
     domain: str
+
+
+class AIODiagnosticRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int = Field(gt=0, strict=True)
+    keyword: str = Field(min_length=1, max_length=200, strict=True)
+
+    @field_validator("keyword")
+    @classmethod
+    def single_keyword(cls, value: str) -> str:
+        value = value.strip()
+        if not value or any(ord(c) < 32 for c in value) or "://" in value or value.lower().startswith("www."):
+            raise ValueError("Provide one nonempty keyword, not a URL or keyword list")
+        return value
+
+
+@router.post("/aio-diagnostic")
+@limiter.limit("1/minute")
+async def aio_diagnostic(
+    request: Request,
+    payload: AIODiagnosticRequest,
+    current_user=Depends(require_admin),
+    _mfa=Depends(require_mfa_if_admin),
+    db: Session = Depends(get_db),
+):
+    """One bounded paid task; no scan persistence or provider fallback."""
+    assert_workspace_access(payload.workspace_id, current_user, db)
+    with geo_scan_scope(payload.workspace_id, db):
+        # None prevents env fallback even for internal accounts.
+        if not all(resolve_field(field, None) for field in
+                   ("DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD")):
+            raise HTTPException(409, "Scoped DataForSEO credentials unavailable")
+        try:
+            result = await asyncio.wait_for(
+                dataforseo_service.check_serp_ai_overview(
+                    [payload.keyword], location_code=2704, language_code="vi", depth=10,
+                ), timeout=25.0,
+            )
+        except asyncio.TimeoutError:
+            raise HTTPException(504, "DataForSEO diagnostic timed out; do not automatically retry")
+        except Exception:
+            raise HTTPException(502, "DataForSEO diagnostic unavailable")
+
+    observation = result.get(payload.keyword) if isinstance(result, dict) else None
+    observed = (isinstance(observation, dict) and not observation.get("check_failed")
+                and type(observation.get("has_ai_overview")) is bool)
+    references = []
+    if observed:
+        raw_refs = observation.get("references")
+        for ref in (raw_refs if isinstance(raw_refs, list) else [])[:100]:
+            url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
+            if url:
+                ordinal = ref.get("_source_ordinal")
+                references.append({"url": url, "source_ordinal":
+                    ordinal if type(ordinal) is int and ordinal > 0 else None})
+    return {
+        "provider": "dataforseo",
+        "observation_provenance": "dataforseo_serp_live/advanced",
+        "measurement_status": "observed" if observed else "unknown",
+        "has_ai_overview": observation["has_ai_overview"] if observed else None,
+        "references": references,
+        "reference_count": len(references),
+        "references_complete": None,
+        "limits": {"max_tasks": 1, "depth": 10, "language_code": "vi",
+                   "location_code": 2704, "device": "desktop", "timeout_seconds": 25,
+                   "monetary_cap_guaranteed": False},
+    }
 
 
 # ══════════════════════════════════════════════════════════════════════
