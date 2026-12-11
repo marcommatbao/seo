@@ -57,3 +57,8 @@ Changed files (repo-relative):
 - `frontend/src/components/measurement-baseline/MeasurementPanel.tsx`
 - `frontend/tests/measurement-baseline.test.mjs`
 - `docs/M4-INAPP-BASELINE.md`
+
+
+## Main live acceptance — 2026-12-11
+
+Revision d67d67c: backend deployment cmxibrzi20eyt0i5fws6waji8 and frontend cmxibs8940ez90i5f9goewkpk succeeded. Main independently ran106backend/21frontend tests and full TypeScript: passed. POST baseline item1/workspace2 with existing report58370511-5f7f-4daf-a893-a138632fa11e followed by exact GET equality passed; Article body hash matched live draft, selected cohort60observations/30questions in2batches, statusprepared, canonicalunverified, publication/intervention/postwindow/upliftnull. Authenticated Chromium selected plan1 then item1 Measurement: HTTP200, pinnedrevision and platformknown/unknown table rendered. Same-title item4 exists without Article linkage; it legitimately returns409, was not merged/deleted. Initial browser selection opened that item; baseline itself was not recreated. No provider refresh, paid GEO, publication or actual schedule. Full M4 comparison/impact remains incomplete.
