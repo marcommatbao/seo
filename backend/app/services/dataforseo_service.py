@@ -610,7 +610,7 @@ class DataForSEOService:
         }]
 
         try:
-            response = await self._post("/v3/serp/google/organic/live/advanced", payload)
+            response = await self._post("/serp/google/organic/live/advanced", payload)
             advertisers = []
 
             tasks = response.get("tasks", [])
@@ -692,7 +692,7 @@ class DataForSEOService:
                 })
 
             try:
-                response = await self._post("/v3/serp/google/organic/live/advanced", payload)
+                response = await self._post("/serp/google/organic/live/advanced", payload)
                 tasks = response.get("tasks", [])
                 
                 for task in tasks:
