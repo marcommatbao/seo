@@ -164,6 +164,7 @@ async def serp_via_serpapi(
 
         logger.info("SerpAPI SERP for '%s': has_aio=%s, organic=%d", keyword, has_aio, len(organic_results))
         return {
+            "provider": "serpapi",
             "has_ai_overview": has_aio,
             "references": references,
             "organic_results": organic_results,

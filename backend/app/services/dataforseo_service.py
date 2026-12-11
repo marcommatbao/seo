@@ -14,6 +14,9 @@ from __future__ import annotations
 import base64
 import logging
 from typing import Optional
+from urllib.parse import urlsplit
+
+from app.services.aio_integrity import safe_url
 
 import httpx
 
@@ -713,6 +716,21 @@ class DataForSEOService:
                     has_ai_overview = False
                     aio_text_from_dfs = ""
                     references = []
+                    seen_reference_urls = set()
+                    source_ordinal = 0
+
+                    def add_references(raw):
+                        nonlocal source_ordinal
+                        if not isinstance(raw, list):
+                            return
+                        for ref in raw:
+                            source_ordinal += 1
+                            url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
+                            if url and url not in seen_reference_urls:
+                                seen_reference_urls.add(url)
+                                references.append({"domain": urlsplit(url).hostname, "url": url,
+                                                   "_source_ordinal": source_ordinal})
+
                     organic_results = []
                     serp_features = set()
 
@@ -725,19 +743,14 @@ class DataForSEOService:
                             has_ai_overview = True
                             # Extract AIO text + cited references
                             aio_text_parts = []
-                            for aio_item in item.get("items", []):
+                            for aio_item in (item.get("items") or []):
+                                if not isinstance(aio_item, dict):
+                                    continue
                                 # DataForSEO nests text in sub-items
                                 t = aio_item.get("text") or aio_item.get("snippet") or aio_item.get("description") or ""
                                 if t:
                                     aio_text_parts.append(t.strip())
-                                for ref in aio_item.get("references", []):
-                                    ref_domain = ref.get("domain", "")
-                                    ref_url = ref.get("url", "")
-                                    if ref_domain and ref_domain not in [r["domain"] for r in references]:
-                                        references.append({
-                                            "domain": ref_domain,
-                                            "url": ref_url,
-                                        })
+                                add_references(aio_item.get("references"))
                             # Also check top-level text fields
                             if not aio_text_parts:
                                 top_text = item.get("text") or item.get("snippet") or item.get("description") or ""
@@ -746,11 +759,7 @@ class DataForSEOService:
                             aio_text_from_dfs = " ".join(aio_text_parts)[:5000]
 
                             # Also check top-level references (some DFS responses put them here)
-                            for ref in item.get("references", []):
-                                ref_domain = ref.get("domain", "")
-                                ref_url = ref.get("url", "")
-                                if ref_domain and ref_domain not in [r["domain"] for r in references]:
-                                    references.append({"domain": ref_domain, "url": ref_url})
+                            add_references(item.get("references"))
 
                         elif item_type == "organic" and len(organic_results) < 10:
                             url = item.get("url", "")
@@ -781,6 +790,8 @@ class DataForSEOService:
                         # reporting "no AI Overview" as if it had been measured.
                         results[kw] = {"has_ai_overview": False, "references": [], "serp_features": [], "check_failed": True, "error_reason": "provider_request_failed"}
 
+        for observation in results.values():
+            observation["provider"] = "dataforseo"
         return results
 
 

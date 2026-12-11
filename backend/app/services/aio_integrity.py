@@ -32,11 +32,15 @@ def observe(prompt, brand, domain, competitors, cache):
     data = (cache or {}).get(prompt)
     row = dict(prompt=prompt, platform="ai_overview", is_mentioned=None, is_cited=None,
         has_ai_overview=None, measurement_status="unavailable", error_reason="missing_cache",
-        observation_provenance="dataforseo_serp_cache/v1", observed_at=None,
+        observation_provenance=None, model=None, observed_at=None,
         references_complete=None, source_references=None, real_call_verified=False,
         citation_url=None, citation_position=None, snippet="", competitor_aio_domains=[])
     if not isinstance(data, dict):
         return row
+    provider = data.get("provider")
+    if provider in ("serpapi", "dataforseo"):
+        row.update(observation_provenance=f"{provider}_serp_cache/v1",
+                   model=f"google_aio_{provider}")
     if data.get("check_failed"):
         reason = data.get("error_reason")
         allowed = {"quota_exhausted", "rate_limited", "provider_task_failed", "provider_request_failed"}
@@ -59,7 +63,10 @@ def observe(prompt, brand, domain, competitors, cache):
         url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
         if url:
             safe_refs.append({"url": url, "domain": urlsplit(url).hostname})
-            positions.append(source_position)
+            # Adapter-owned ordinal counts raw entries before filtering/dedup.
+            # Legacy caches have no ordinal; never use provider rank/position fields.
+            ordinal = ref.get("_source_ordinal", source_position)
+            positions.append(ordinal if type(ordinal) is int and 1 <= ordinal <= 100 else None)
         else:
             complete = False
     row.update(source_references=safe_refs, references_complete=True if complete else None)

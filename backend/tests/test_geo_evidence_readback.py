@@ -147,3 +147,51 @@ def test_equal_snapshot_dates_choose_latest_evidence(isolated):
     db.commit(); db.expunge_all()
     overview = service.get_latest_overview(1, db)
     assert overview['measurement_coverage']['valid_count'] == 1
+
+
+@pytest.mark.parametrize('provider', ['serpapi', 'dataforseo'])
+def test_provider_cache_observe_persist_readback(isolated, monkeypatch, provider):
+    service, db, _ = isolated
+    payload = {'has_ai_overview': True, 'references': [{'url': 'https://brand.test/page'}],
+               'provider': provider}
+    if provider == 'serpapi':
+        monkeypatch.setattr(module, 'get_settings', lambda: SimpleNamespace(SERPAPI_KEY='fixture-only'))
+        from app.services import web_scraper
+        monkeypatch.setattr(web_scraper, 'serp_via_serpapi', AsyncMock(return_value=payload))
+    else:
+        data = sys.modules['app.services.dataforseo_service']
+        data.dataforseo_service = SimpleNamespace(_configured=True,
+            check_serp_ai_overview=AsyncMock(return_value={'query': payload}))
+    scanned = asyncio.run(service.scan_visibility(1, 'Brand', 'brand.test', ['query'],
+        db=db, engines=['ai_overview']))
+    db.expunge_all()
+    loaded = service.get_latest_overview(1, db)
+    stored = db.query(AIVisibilityResult).one()
+    for row in (scanned['results'][0], loaded['results'][0]):
+        assert row['model'] == f'google_aio_{provider}'
+        assert row['observation_provenance'] == f'{provider}_serp_cache/v1'
+        assert row['is_cited'] is True
+    assert stored.model == f'google_aio_{provider}'
+    assert stored.observation_provenance == f'{provider}_serp_cache/v1'
+
+
+@pytest.mark.parametrize('prefix,expected', [
+    ([{'url': 'javascript:bad'}], 2),
+    ([{'url': 'https://other.test/a'}, {'url': 'https://other.test/a'}], 3),
+])
+def test_dfs_original_ordinal_persists_and_reads_back(isolated, prefix, expected):
+    from test_geo_aio_parser_patch import dfs_cache
+    service, db, _ = isolated
+    cache = dfs_cache({'type': 'ai_overview',
+                       'references': prefix + [{'url': 'https://brand.test/page'}]})
+    row = observe('query', 'Brand', 'brand.test', [], cache)
+    scanned = run_scan(service, db, [row], engines=('ai_overview',))
+    db.expunge_all()
+    loaded = service.get_latest_overview(1, db)
+    stored = db.query(AIVisibilityResult).one()
+    assert stored.citation_position == expected
+    for result in (scanned['results'][0], loaded['results'][0]):
+        assert result['citation_position'] == expected
+        assert result['citation_url'] == 'https://brand.test/page'
+        assert result['references_complete'] is None
+        assert result['observation_provenance'] == 'dataforseo_serp_cache/v1'

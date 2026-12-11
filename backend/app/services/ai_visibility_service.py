@@ -780,7 +780,6 @@ class AIVisibilityService:
     async def _check_google_aio(self, prompt: str, brand: str, domain: Optional[str], competitors: list[str] = [], aio_cache: dict = {}) -> Optional[dict]:
         from app.services.aio_integrity import observe
         row = observe(prompt, brand, domain, competitors, aio_cache)
-        row["model"] = "google_aio_dataforseo"
         return row
 
     # ── Future: Perplexity Sonar ─────────────────────────────────────
