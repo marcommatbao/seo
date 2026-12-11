@@ -25,4 +25,12 @@ Phạm vi đã được giao: kiểm kê paid sinks và xác minh đo lường G
 3. Rate card/FX/fees và nguồn usage có bằng chứng; thiết kế reserve/reconcile tổng hai site chưa nhầm với ledger pilot.
 4. Hard-cap implementation và race PostgreSQL chỉ báo đạt khi đã thực sự chạy; không lấy unit/mock thay operational acceptance.
 
-Hiện chưa tăng ngân sách, chưa bật automation/publish/worker hay thực hiện API AI trả phí trong lượt P0 này. Đây là tiến độ, không phải completion artifact.
+## Kết quả P0a/P0b — 2026-12-11
+
+- P0a inventory + static drift checker đã hoàn thành; 246 candidate callsites được phân loại trong manifest. Đây không phải số request hoặc bằng chứng hard-cap. Audit command exit0; main 15 inventory/ledger tests pass (1 HTTP deselected).
+- P0b diagnostics đã triển khai revision3c75e69, backend jobcmxifr01w0zz30i5f3mtqd8i0 succeeded. Main kiểm độc lập23tests P0 (dependency GA4 cài trong /tmp test-only), thử đọc thực hai property cùng kỳ2026-11-11..12-08 thành công.
+- Net: observed key-event counts có ở first_visit/page_view; không dùng làm đơn hàng hoặc lead đủ điều kiện. In: có observed purchase/generate_lead, vẫn chưa đối soát giao dịch. Không suy countingMethod hoặc cấu hình marked-key-event từ DataAPI đếm. Số liệu chi tiết lưu private ngoàiGit, không đưa vào bài.
+- Chưa thay tracking/key-events/consent hoặc IAM, chưa bật worker/publish/paidautomation. Metadata AdminAPI/countingmethod và businessdefinitions còn cần xác minh.
+- Slice tiếp: atomic budget admission tổng1triệuVND/tháng hai site theo MINI-SPEC-GENSEO-P0-BUDGET.md, mặc định chưaactivate và thiếu rate/FX thì blocked trướcdispatch. Không đóng toàn bộP0 khi chưa triển khai đủcoverage và test concurrencyPostgreSQL.
+
+Hiện chưa tăng ngân sách, chưa bật automation/publish/worker hay thực hiện API AI trả phí trong lượt P0 này. P0 tổng thể vẫn đang thực hiện.
