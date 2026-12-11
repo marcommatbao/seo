@@ -94,3 +94,8 @@ quality POST after applying the patch; inspect scheduling capability with GET
 only and leave publishing permission/worker activation to the separate authorized
 operational process. Reverting these four source files restores prior behavior;
 there is no migration or content mutation to roll back.
+
+
+## Main live verification — 2026-12-11
+
+Revision62cd7c9 deployed successfully: backend cmxicsdez0feu0i5fexr463o0, frontend cmxicsnea0ffg0i5fhnbc0w2y. Main independent related backend87passed; exact SQLite response frontend fixture passed and full TypeScript passed. Actual quality POST item2 and item4 workspace2 returnedHTTP200, correct linkedArticle IDs, source local_deterministic, ai_score=null and similarity=null with no corpus. Capability GET returned409 structured WORKSPACE_PUBLICATION_HELD. No publication flags/worker activation/schedule/publish POST performed. Four live Article bodySHA256 unchanged, allstatusdraft scheduled_atnull. API quality check records generic activity only; does not approve content or prove factual/Internet plagiarism correctness. Browser response rendering is covered by component fixture; live button-click rendering was not separately repeated in this checkpoint.
