@@ -93,9 +93,12 @@ def test_workspace_job_sets_owner_context_and_keys(env, monkeypatch):
 
 def test_publish_scheduler_skips_inactive_and_scopes(env, monkeypatch):
     from app.models.article import Article
+    from app.models.workspace import Workspace
     import app.api.routes.articles as articles
     from app.core.credentials import current_account_id
     from app.services import publish_scheduler
+    for workspace_id in (10, 20, 40):
+        env.db.get(Workspace, workspace_id).publishing_enabled = True
     past = datetime.utcnow() - timedelta(minutes=5)
     for aid, ws in (("a-mb", 10), ("a-trial", 20), ("a-susp", 40)):
         env.db.add(Article(id=aid, workspace_id=ws, title=aid, status="scheduled", scheduled_at=past))
@@ -109,6 +112,35 @@ def test_publish_scheduler_skips_inactive_and_scopes(env, monkeypatch):
     assert sorted(calls) == [("a-mb", 10, 1), ("a-trial", 20, 2)]
     env.db.expire_all()
     assert env.db.get(Article, "a-susp").status == "scheduled"     # giữ nguyên, mở lại gói thì đăng tiếp
+
+
+def test_publish_scheduler_holds_active_workspace_without_opt_in(env, monkeypatch):
+    from app.models.article import Article
+    from app.models.workspace import Workspace
+    import app.api.routes.articles as articles
+    from app.services import publish_scheduler
+    from app.services.publication_permission import HOLD_REASON
+    from app.services.tenant_jobs import active_workspace_ids
+
+    assert 20 in active_workspace_ids(env.db)
+    assert env.db.get(Workspace, 20).publishing_enabled is False
+    past = datetime.utcnow() - timedelta(minutes=5)
+    env.db.add(Article(id="a-held", workspace_id=20, title="held",
+                       status="scheduled", scheduled_at=past))
+    env.db.commit()
+    calls = []
+
+    async def fake_publish(*args, **kwargs):
+        calls.append((args, kwargs))
+
+    monkeypatch.setattr(articles, "_direct_publish", fake_publish)
+    asyncio.run(publish_scheduler._run_due_publishes())
+    env.db.expire_all()
+    held = env.db.get(Article, "a-held")
+    assert held.status == "scheduled"
+    assert held.scheduled_at == past
+    assert held.error_message == HOLD_REASON
+    assert calls == []
 
 
 def test_rank_job_platform_cap_does_not_starve_tenants(env, monkeypatch):

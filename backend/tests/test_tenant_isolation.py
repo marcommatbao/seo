@@ -195,18 +195,106 @@ T2_ALLOWED = {
 }
 
 
+def _guard_tree(call):
+    """AST of the function body only (comments/decorators are not evidence)."""
+    import ast
+    import textwrap
+    try:
+        return ast.parse(textwrap.dedent(inspect.getsource(call))).body[0]
+    except (OSError, TypeError, SyntaxError):
+        return None
+
+
+def _statement_call(node, name, args):
+    import ast
+    value = node.value if isinstance(node, (ast.Expr, ast.Assign, ast.Return)) else None
+    return (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+            and value.func.id == name
+            and [ast.unparse(a) for a in value.args] == args and not value.keywords)
+
+
+def _explicit_helper_guard(call):
+    """Only audited edges, exact callable identities and AST argument forwarding.
+
+    No generic recursive source search: each supported edge below is bounded and
+    paired with HTTP regression/negative controls in test_tenant_guard_chains.py.
+    """
+    from app.cdp import routes as cdp
+    from app.geo_evaluations import service as evaluations
+    from app.api.routes import content_planner as planner
+    import ast
+    catalog_access = (getattr(call, '__module__', None) == 'app.backlink_catalog.router'
+                      and getattr(call, '__qualname__', None) == 'create_router.<locals>.access')
+    if call not in (cdp.scope, evaluations.access, planner._evidence_item,
+                    planner._draft_review_item, planner._measurement_item) and not catalog_access:
+        return False
+    tree = _guard_tree(call)
+    if tree is None:
+        return False
+    if call is cdp.scope:
+        return (call.__globals__.get('assert_workspace_access') is assert_workspace_access
+                and any(_statement_call(n, 'assert_workspace_access', ['workspace_id', 'user', 'db'])
+                        for n in tree.body))
+    if call is evaluations.access:
+        return (call.__globals__.get('assert_workspace_access') is assert_workspace_access
+                and any(isinstance(n, ast.For) and ast.unparse(n.target) == 'wid'
+                        and ast.unparse(n.iter) == 'workspaces'
+                        and any(_statement_call(b, 'assert_workspace_access', ['wid', 'user', 'db'])
+                                for b in n.body) for n in tree.body))
+    if call is planner._evidence_item:
+        imports_scope = any(isinstance(n, ast.ImportFrom) and n.module == 'app.cdp.routes'
+                            and any(a.name == 'scope' and a.asname is None for a in n.names)
+                            for n in tree.body)
+        return (imports_scope and _explicit_helper_guard(cdp.scope)
+                and any(_statement_call(n, 'scope', ['db', 'user', 'workspace_id']) for n in tree.body))
+    if call in (planner._draft_review_item, planner._measurement_item):
+        return (call.__globals__.get('_evidence_item') is planner._evidence_item
+                and _explicit_helper_guard(planner._evidence_item)
+                and any(_statement_call(n, '_evidence_item', ['db', 'user', 'workspace_id', 'item_id'])
+                        for n in tree.body))
+    if (call.__module__ == 'app.backlink_catalog.router'
+            and call.__qualname__ == 'create_router.<locals>.access'):
+        closure = inspect.getclosurevars(call).nonlocals
+        return (closure.get('workspace_guard') is assert_workspace_access
+                and any(_statement_call(n, 'workspace_guard', ['workspace_id', 'user']) for n in tree.body))
+    return False
+
+
 def _has_guard(route) -> bool:
     def walk(dep):
         call = getattr(dep, "call", None)
-        if call is require_workspace_access:
+        if call is require_workspace_access or _explicit_helper_guard(call):
             return True
         return any(walk(d) for d in dep.dependencies)
     if walk(route.dependant):
         return True
-    try:
-        src = inspect.getsource(route.endpoint)
-    except (OSError, TypeError):
+    tree = _guard_tree(route.endpoint)
+    if tree is None:
         return False
+    # New helper families require a direct, unconditional body statement with
+    # exact argument forwarding; helper identity is resolved from real globals.
+    patterns = {'scope': ['db', 'user', 'workspace_id'],
+                'access': ['[workspace_id]', 'user', 'db'],
+                '_evidence_item': ['db', 'user', 'workspace_id', 'item_id'],
+                '_draft_review_item': ['db', 'user', 'workspace_id', 'item_id'],
+                '_measurement_item': ['db', 'user', 'workspace_id', 'item_id']}
+    import ast
+    for name, args in patterns.items():
+        helper = route.endpoint.__globals__.get(name)
+        if not _explicit_helper_guard(helper):
+            continue
+        for node in tree.body:
+            if _statement_call(node, name, args):
+                return True
+            # Measurement GET wraps the guarded item as state's second argument.
+            if name == '_measurement_item' and isinstance(node, ast.Return):
+                value = node.value
+                if (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+                        and value.func.id in ('state', 'create') and len(value.args) >= 2
+                        and _statement_call(ast.Expr(value=value.args[1]), name, args)):
+                    return True
+    # Existing legacy patterns unchanged; do not extend this substring list.
+    src = inspect.getsource(route.endpoint)
     return ("assert_workspace_access" in src or "_verify_session_workspace" in src
             or "_verify_issue_workspace" in src or "_guard_cross_workspace" in src
             or "require_workspace_access" in src)
