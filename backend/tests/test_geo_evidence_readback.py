@@ -195,3 +195,25 @@ def test_dfs_original_ordinal_persists_and_reads_back(isolated, prefix, expected
         assert result['citation_url'] == 'https://brand.test/page'
         assert result['references_complete'] is None
         assert result['observation_provenance'] == 'dataforseo_serp_cache/v1'
+
+
+def test_normalized_destination_provenance_survives_offline_readback(isolated):
+    import json
+    from test_geo_aio_parser_patch import dfs_cache
+    service, db, _ = isolated
+    cache = dfs_cache({'type': 'ai_overview', 'references': [
+        {'url': 'javascript:bad'},
+        {'url': 'https://google.com/goto?url=https%3A%2F%2Fpublisher.com%2Fa%3Ftoken%3DSECRET'},
+        {'url': 'https://google.com/goto?url=opaqueSECRET'}]})
+    row = observe('query', 'Brand', 'publisher.com', [], cache)
+    run_scan(service, db, [row], engines=('ai_overview',))
+    db.expunge_all()
+    result = service.get_latest_overview(1, db)['results'][0]
+    stored = db.query(AIVisibilityResult).one()
+    assert result['citation_url'] == 'https://publisher.com/a'
+    assert result['citation_position'] == 2 and result['is_cited'] is True
+    assert result['references_complete'] is None
+    assert result['source_references'] == stored.source_references == row['source_references']
+    assert [r['resolution_kind'] for r in result['source_references']] == [
+        'google_goto_url_candidate', 'unresolved_intermediary']
+    assert 'SECRET' not in json.dumps(result, default=str)

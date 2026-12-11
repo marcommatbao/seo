@@ -119,8 +119,20 @@ async def aio_diagnostic(
         elif (type(hostname) is not str or len(hostname) > 253 or
               reference_url_structure("https://" + hostname)["hostname"] != hostname):
             continue
-        diagnostics.append(dict(source_ordinal=ordinal, classification=kind,
-                                hostname=hostname, query_present=present, query_keys=list(keys)))
+        diagnostic = dict(source_ordinal=ordinal, classification=kind,
+                          hostname=hostname, query_present=present, query_keys=list(keys))
+        resolution = entry.get("resolution_kind")
+        if type(resolution) is str and resolution in (
+                "invalid", "direct_reference", "unresolved_intermediary", "google_goto_url_candidate"):
+            candidate = entry.get("candidate_url")
+            is_candidate = resolution == "google_goto_url_candidate"
+            if (type(entry.get("destination_candidate")) is bool and
+                    entry["destination_candidate"] == is_candidate and
+                    (not is_candidate or (type(candidate) is str and safe_url(candidate) == candidate and
+                     reference_url_structure(candidate)["classification"] == "direct_candidate"))):
+                diagnostic.update(resolution_kind=resolution, destination_candidate=is_candidate,
+                                  candidate_url=candidate if is_candidate else None)
+        diagnostics.append(diagnostic)
     return {
         "provider": "dataforseo",
         "observation_provenance": "dataforseo_serp_live/advanced",

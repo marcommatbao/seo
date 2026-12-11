@@ -23,6 +23,58 @@ def safe_url(value):
         return None
 
 
+def safe_reference_url(value):
+    """DFS-only candidate extraction, without fetching or recursive decoding.
+
+    Returns a sanitized URL and bounded provenance. Unresolved Google links
+    remain provider evidence but cannot establish a publisher citation.
+    """
+    original = safe_url(value)
+    if not original:
+        return None, "invalid"
+    parsed = urlsplit(value)
+    google = parsed.hostname in ("google.com", "www.google.com")
+    intermediary = google and parsed.path in ("/goto", "/url")
+    if not intermediary:
+        return original, "direct_reference"
+    unresolved = (original, "unresolved_intermediary")
+    if parsed.scheme != "https" or parsed.netloc not in ("google.com", "www.google.com") or parsed.path != "/goto":
+        return unresolved
+    try:
+        if re.search(r"%(?![0-9a-fA-F]{2})", parsed.query) or ";" in parsed.query:
+            return unresolved
+        fields = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True,
+                           max_num_fields=16, errors="strict")
+        if any(not key for key, _ in fields):
+            return unresolved
+        destinations = [v for k, v in fields if k == "url"]
+        if len(destinations) != 1:
+            return unresolved
+        destination = destinations[0]  # parse_qsl decodes exactly once.
+        sanitized = safe_url(destination)
+        if any(ord(c) < 33 or 127 <= ord(c) <= 159 for c in destination):
+            return unresolved
+        if not sanitized or "%" in destination:
+            return unresolved
+        target = urlsplit(destination)
+        hostname = target.hostname.encode("idna").decode("ascii").lower()
+        if hostname.encode("ascii").decode("idna").encode("idna").decode("ascii") != hostname:
+            return unresolved
+        labels = hostname.split(".")
+        if (len(hostname) > 253 or len(labels) < 2 or
+                not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}", labels[-1]) or
+                any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels) or
+                labels[-1] in {"localhost", "local", "internal", "lan", "home", "corp", "private", "intranet", "localdomain", "arpa", "test", "invalid", "example", "onion"} or
+                hostname in ("google.com", "www.google.com") and target.path in ("/goto", "/url") or
+                any(k.lower() in {"url", "q", "redirect", "redirect_url", "redirect_uri", "next", "target", "destination"}
+                    for k, _ in parse_qsl(target.query, max_num_fields=16, errors="strict"))):
+            return unresolved
+        # DNS syntax checks only: no lookup or claim of public address resolution.
+        return sanitized, "google_goto_url_candidate"
+    except (ValueError, UnicodeError):
+        return unresolved
+
+
 def reference_url_structure(value):
     """Bounded structural observation; never resolve or return query values."""
     invalid = dict(classification="invalid", hostname=None, query_present=False, query_keys=[])
@@ -39,8 +91,10 @@ def reference_url_structure(value):
                 any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
                     for label in labels)):
             return invalid
-        # Encoded query syntax is deliberately unsupported; no destination decoding.
-        if any(c in parsed.query for c in ("%", ";", "+")):
+        # Only the observed /goto shape allows encoding; values are never returned.
+        if ";" in parsed.query or (
+                any(c in parsed.query for c in ("%", "+")) and
+                not (hostname in ("google.com", "www.google.com") and parsed.path == "/goto")):
             return invalid
         fields = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True,
                            max_num_fields=16, errors="strict")
@@ -95,6 +149,10 @@ def observe(prompt, brand, domain, competitors, cache):
         url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
         if url:
             safe_refs.append({"url": url, "domain": urlsplit(url).hostname})
+            if ref.get("resolution_kind") in ("google_goto_url_candidate", "unresolved_intermediary"):
+                safe_refs[-1]["resolution_kind"] = ref["resolution_kind"]
+                if ref["resolution_kind"] == "unresolved_intermediary":
+                    complete = False
             # Adapter-owned ordinal counts raw entries before filtering/dedup.
             # Legacy caches have no ordinal; never use provider rank/position fields.
             ordinal = ref.get("_source_ordinal", source_position)
@@ -104,7 +162,7 @@ def observe(prompt, brand, domain, competitors, cache):
     row.update(source_references=safe_refs, references_complete=True if complete else None)
     target = host(domain)
     for i, ref in enumerate(safe_refs):
-        if target and host(ref["url"]) == target:
+        if ref.get("resolution_kind") != "unresolved_intermediary" and target and host(ref["url"]) == target:
             row.update(is_cited=True, citation_url=ref["url"], citation_position=positions[i])
             break
     if row["is_cited"] is None and complete and target:
@@ -114,7 +172,7 @@ def observe(prompt, brand, domain, competitors, cache):
         # Mention requires answer text, never a source URL or a generated snippet.
         row["is_mentioned"] = bool(brand.strip() and re.search(
             r"(?<!\w)" + re.escape(brand.strip()) + r"(?!\w)", text, re.I))
-    row["competitor_aio_domains"] = [host(c) for c in competitors if host(c) and any(host(r["url"]) == host(c) for r in safe_refs)]
+    row["competitor_aio_domains"] = [host(c) for c in competitors if host(c) and any(r.get("resolution_kind") != "unresolved_intermediary" and host(r["url"]) == host(c) for r in safe_refs)]
     return row
 
 

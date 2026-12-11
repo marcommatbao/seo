@@ -160,3 +160,17 @@ def test_structure_filter_no_values(setup):
     response = post(client)
     assert response.json()['reference_diagnostics'] == [good]
     assert 'SECRET' not in response.text
+
+
+def test_normalized_candidate_diagnostic_retains_original_structure(setup):
+    client, app, user, service, _ = setup
+    auth(app, user)
+    entry = dict(source_ordinal=4, classification='google_intermediary',
+        hostname='google.com', query_present=True, query_keys=['url'],
+        candidate_url='https://publisher.com/article',
+        resolution_kind='google_goto_url_candidate', destination_candidate=True)
+    service.return_value['query']['reference_diagnostics'] = [dict(entry, raw='SECRET')]
+    response = post(client)
+    assert response.json()['reference_diagnostics'] == [entry]
+    assert response.json()['limits']['max_tasks'] == 1
+    assert 'SECRET' not in response.text

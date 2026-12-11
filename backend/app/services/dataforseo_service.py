@@ -16,7 +16,7 @@ import logging
 from typing import Optional
 from urllib.parse import urlsplit
 
-from app.services.aio_integrity import safe_url, reference_url_structure
+from app.services.aio_integrity import safe_reference_url, reference_url_structure
 
 import httpx
 
@@ -728,16 +728,21 @@ class DataForSEOService:
                             return
                         for ref in raw:
                             source_ordinal += 1
+                            url, resolution = safe_reference_url(ref.get("url") if isinstance(ref, dict) else None)
                             if reference_diagnostics and source_ordinal <= 100:
                                 structure_diagnostics.append({
                                     "source_ordinal": source_ordinal,
                                     **reference_url_structure(ref.get("url") if isinstance(ref, dict) else None),
+                                    "candidate_url": url if resolution == "google_goto_url_candidate" else None,
+                                    "resolution_kind": resolution,
+                                    "destination_candidate": resolution == "google_goto_url_candidate",
                                 })
-                            url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
                             if url and url not in seen_reference_urls:
                                 seen_reference_urls.add(url)
                                 references.append({"domain": urlsplit(url).hostname, "url": url,
                                                    "_source_ordinal": source_ordinal})
+                                if resolution in ("google_goto_url_candidate", "unresolved_intermediary"):
+                                    references[-1]["resolution_kind"] = resolution
 
                     organic_results = []
                     serp_features = set()
