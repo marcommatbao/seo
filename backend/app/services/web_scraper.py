@@ -87,6 +87,7 @@ async def serp_via_serpapi(
         # AI Overview — step 1 may return only page_token+serpapi_link (async)
         aio_raw = data.get("ai_overview") or {}
         has_aio = bool(aio_raw)
+        aio_payloads = [aio_raw]
 
         # Step 2: follow serpapi_link if present (SerpAPI async AIO fetch)
         serpapi_link = aio_raw.get("serpapi_link", "")
@@ -96,10 +97,9 @@ async def serp_via_serpapi(
                     r2 = await client2.get(serpapi_link, params={"api_key": api_key})
                     r2.raise_for_status()
                     data2 = r2.json()
-                aio_raw = data2.get("ai_overview") or aio_raw
-                # Merge references from async response
-                if data2.get("ai_overview", {}).get("references"):
-                    aio_raw["references"] = data2["ai_overview"]["references"]
+                fetched_aio = data2.get("ai_overview")
+                if isinstance(fetched_aio, dict):
+                    aio_payloads.append(fetched_aio)
             except Exception as _e2:
                 logger.warning("SerpAPI async AIO fetch failed: %s", _e2)
 
@@ -126,19 +126,35 @@ async def serp_via_serpapi(
                             parts.append(li_snip)
             return " ".join(parts)
 
-        aio_text = _extract_serpapi_aio_text(aio_raw)
+        # Merge evidence in response order; a partial follow-up must not erase
+        # inline text or references from the initial response.
+        text_parts = [_extract_serpapi_aio_text(payload) for payload in aio_payloads]
+        aio_text = " ".join(dict.fromkeys(text for text in text_parts if text))
+
+        from app.services.aio_integrity import safe_url
 
         references = []
+        seen_urls = set()
+        source_ordinal = 0
         if has_aio:
-            # sources (step-1 response) or references (step-2 async response)
-            ref_list = aio_raw.get("sources") or aio_raw.get("references") or []
-            for src in ref_list:
-                link = src.get("link") or src.get("url", "")
-                name = src.get("name") or src.get("domain", "")
-                if link:
-                    from urllib.parse import urlparse as _urlparse
-                    domain = _urlparse(link).netloc.replace("www.", "")
-                    references.append({"domain": domain or name, "url": link})
+            for payload in aio_payloads:
+                for field in ("sources", "references"):
+                    ref_list = payload.get(field)
+                    if not isinstance(ref_list, list):
+                        continue
+                    for src in ref_list:
+                        source_ordinal += 1
+                        if not isinstance(src, dict):
+                            continue
+                        link = safe_url(src.get("link") or src.get("url"))
+                        if not link or link in seen_urls:
+                            continue
+                        seen_urls.add(link)
+                        references.append({
+                            "domain": urlparse(link).hostname.removeprefix("www."),
+                            "url": link,
+                            "_source_ordinal": source_ordinal,
+                        })
 
         # Organic top-10
         organic_results = []

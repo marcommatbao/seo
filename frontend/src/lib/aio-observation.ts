@@ -15,6 +15,8 @@ export type GeoAioKeyword = Observation & {
 export const aioText = {
   yes: 'Có', no: 'Không', unknown: 'Chưa xác minh', unavailable: 'Chưa có dữ liệu', error: 'Lỗi nguồn đo',
   legacy: 'Dữ liệu cũ chưa xác minh', noTime: 'Chưa có thời điểm ghi nhận',
+  // [ĐỀ XUẤT — chờ duyệt BA] Correct provenance labels; no inferred age.
+  serpapi: 'Google SERP qua SerpAPI (cache)', provenanceUnknown: 'Chưa xác định nguồn ghi nhận',
   cache: 'Google SERP qua DataForSEO (cache)', diagnostic: 'API chẩn đoán; chưa xác minh giao diện người dùng',
   missing: 'Thiếu dữ liệu đo', invalid: 'Dữ liệu nguồn không hợp lệ', failed: 'Nguồn đo chưa trả kết quả hợp lệ',
 };
@@ -34,7 +36,8 @@ export function signal(row: Observation, value: boolean | null | undefined): str
 export function observationNote(row: Observation): string {
   // Never echo raw provider/error strings or invent historical capture/model metadata.
   const source = row.observation_provenance === 'dataforseo_serp_cache/v1' ? aioText.cache
-    : aioText.legacy;
+    : row.observation_provenance === 'serpapi_serp_cache/v1' ? aioText.serpapi
+    : aioText.provenanceUnknown;
   const time = row.observed_at && Number.isFinite(Date.parse(row.observed_at))
     ? `${new Date(row.observed_at).toISOString()} (thời điểm ghi nhận)` : aioText.noTime;
   const reason = row.error_reason === 'missing_cache' ? aioText.missing : row.error_reason === 'invalid_cache' ? aioText.invalid : row.error_reason ? aioText.failed : '';
