@@ -144,18 +144,22 @@ export default function ContentItemModal({
  );
  if (!res.ok) {
  const errData = await res.json().catch(() => ({}));
- throw new Error(errData.detail || `HTTP ${res.status}`);
+ const code = errData?.detail?.code;
+ const messages: Record<string, string> = {
+ ARTICLE_DRAFT_REQUIRED: "Cần liên kết bản nháp bài viết trước khi kiểm tra. Mở bản nháp đã có để kiểm tra liên kết.",
+ ARTICLE_LINK_CONFLICT: "Liên kết bài viết không khớp. Nhờ quản trị viên kiểm tra liên kết.",
+ ARTICLE_CONTENT_TOO_SHORT: "Mở bản nháp đã liên kết và bổ sung ít nhất 50 ký tự nội dung trước khi kiểm tra.",
+ };
+ toast.error(messages[code] || (res.status === 401 || res.status === 403
+ ? "Bạn cần đăng nhập và có quyền truy cập workspace để kiểm tra."
+ : "Chưa thể kiểm tra chất lượng. Hãy thử lại sau."));
+ return;
  }
  const data = await res.json();
  setQualityResult(data);
- const verdictLabels: Record<string, string> = {
- safe: "🟢 An toàn",
- warning: "🟡 Cần chỉnh sửa",
- danger: "🔴 Dễ bị phát hiện AI",
- };
- toast.success(`Quality Check: ${verdictLabels[data.verdict] || data.verdict}`);
- } catch (err: any) {
- toast.error(`Lỗi quality check: ${err.message}`);
+ toast.success("Đã kiểm tra độ dễ đọc và độ tương đồng nội bộ; chưa đánh giá nguồn gốc AI.");
+ } catch {
+ toast.error("Chưa thể kiểm tra chất lượng. Hãy thử lại sau.");
  } finally {
  setQualityChecking(false);
  }
@@ -370,7 +374,7 @@ export default function ContentItemModal({
  {qualityResult && (
  <div className="px-6 py-3 border-t border-gray-800 bg-[#111315] shrink-0" role="status">
  <p className="text-sm text-gray-200">Kiểm tra nội bộ — không xác định nguồn gốc AI hoặc chứng minh không đạo văn.</p>
- <p className="text-xs text-gray-400">Độ tương đồng trong tập so sánh: {typeof qualityResult.internal_similarity === "number" ? `${qualityResult.internal_similarity.toFixed(1)}%` : "Chưa có dữ liệu so sánh"}</p>
+ <p className="text-xs text-gray-400">Độ tương đồng trong tập so sánh: {typeof qualityResult.plagiarism_score === "number" ? `${qualityResult.plagiarism_score.toFixed(1)}%` : "Chưa có dữ liệu so sánh"}</p>
  <p className="text-xs text-gray-400">Độ dễ đọc tham khảo: {typeof qualityResult.readability?.readability_score === "number" ? qualityResult.readability.readability_score : "Chưa đủ dữ liệu"}</p>
  {qualityResult.error && <p className="text-xs text-amber-300">Chưa hoàn tất kiểm tra. Hãy thử lại hoặc rà soát thủ công.</p>}
  </div>

@@ -1123,8 +1123,8 @@ async def run_quality_check(
     db:           Session = Depends(get_db),
 ):
     """
-    Chạy AI detection + internal plagiarism check cho content item (FREE).
-    Lưu kết quả vào DB.
+    Check local readability and workspace similarity for the linked Article.
+    No provider calls or AI-origin inference; record a generic activity event.
     """
     from app.services.content_quality_free import run_full_quality_check
 
@@ -1135,70 +1135,78 @@ async def run_quality_check(
     if not item:
         raise HTTPException(404, "Item not found")
 
-    # Lấy content từ brief hoặc title
-    content = ""
-    brief = db.query(ContentBrief).filter(
-        ContentBrief.item_id == item_id
-    ).first()
-    if brief and brief.content_html:
-        content = brief.content_html
-    elif item.notes:
-        content = item.notes
-    else:
-        content = item.title or ""
-
-    # Strip HTML tags
+    from app.models.article import Article
+    import hashlib
     import re
-    clean_text = re.sub(r'<[^>]+>', '', content)
+    from html import unescape
 
-    if len(clean_text.strip()) < 50:
-        raise HTTPException(
-            400,
-            "Nội dung quá ngắn để kiểm tra chất lượng (cần ít nhất 50 ký tự)",
-        )
+    def conflict():
+        raise HTTPException(409, detail={
+            "code": "ARTICLE_LINK_CONFLICT",
+            "message": "Liên kết bài viết không khớp. Nhờ quản trị viên kiểm tra liên kết trước khi thử lại.",
+        })
 
-    # Lấy các bài viết khác trong cùng workspace để check plagiarism nội bộ
-    all_other_items = db.query(CPItem).filter(
-        CPItem.workspace_id == workspace_id,
-        CPItem.id != item_id,
-        CPItem.status == "published"
-    ).limit(50).all()
-    
-    existing_items = []
-    for other in all_other_items:
-        other_brief = db.query(ContentBrief).filter(ContentBrief.item_id == other.id).first()
-        other_content = ""
-        if other_brief and other_brief.content_html:
-            other_content = re.sub(r'<[^>]+>', '', other_brief.content_html)
-        elif other.notes:
-            other_content = other.notes
-        
-        if other_content:
-            existing_items.append({
-                "id": other.id,
-                "title": other.title,
-                "content": other_content
-            })
+    if item.plan_id and not db.query(ContentPlan).filter(
+        ContentPlan.id == item.plan_id, ContentPlan.workspace_id == workspace_id,
+    ).first():
+        conflict()
+    reverse = db.query(Article).filter(Article.planner_item_id == item.id).limit(2).all()
+    article = db.query(Article).filter(Article.id == item.article_id).first() if item.article_id else None
+    if not article:
+        if reverse:
+            conflict()
+        raise HTTPException(409, detail={
+            "code": "ARTICLE_DRAFT_REQUIRED",
+            "message": "Cần liên kết bản nháp bài viết trước khi kiểm tra. Mở bản nháp đã có để kiểm tra liên kết.",
+        })
+    if (article.workspace_id != workspace_id or article.planner_item_id != item.id
+            or any(other.id != article.id for other in reverse)
+            or db.query(CPItem).filter(CPItem.article_id == article.id, CPItem.id != item.id).first()):
+        conflict()
 
-    # Chạy AI detection + internal plagiarism
-    import os
+    def plain_text(body):
+        body = re.sub(r'<(script|style)\b[^>]*>.*?</\1>', ' ', body or '', flags=re.I | re.S)
+        return unescape(re.sub(r'<[^>]+>', ' ', body)).strip()
+
+    content = article.content_html or ""
+    clean_text = plain_text(content)
+    if len(clean_text) < 50:
+        raise HTTPException(422, detail={
+            "code": "ARTICLE_CONTENT_TOO_SHORT",
+            "message": "Mở bản nháp đã liên kết và bổ sung nội dung bài viết (ít nhất 50 ký tự) trước khi kiểm tra.",
+        })
+
+    # Compare published Article bodies only, never planner notes or briefs.
+    corpus = db.query(Article).filter(
+        Article.workspace_id == workspace_id, Article.id != article.id,
+        Article.status == "published",
+    ).order_by(Article.id).limit(50).all()
+    existing_items = [
+        {"id": other.id, "title": other.title, "content": plain_text(other.content_html)}
+        for other in corpus if len(plain_text(other.content_html).split()) >= 5
+    ]
+
+    # Local deterministic checks only; the compatibility flag disables detectors.
     quality_result = await run_full_quality_check(
         clean_text,
         existing_items=existing_items,
         use_gptzero=False
     )
 
-    # Lưu kết quả vào item (nếu model có các columns)
-    if hasattr(item, "ai_score"):
-        item.ai_score = quality_result["ai_score"]
-    if hasattr(item, "human_score"):
-        item.human_score = quality_result["human_score"]
-    if hasattr(item, "plagiarism_score"):
-        item.plagiarism_score = quality_result["internal_similarity"]
-    if hasattr(item, "quality_verdict"):
-        item.quality_verdict = quality_result["verdict"]
-    if hasattr(item, "quality_checked_at"):
-        item.quality_checked_at = datetime.now(timezone.utc)
+    checked_at = datetime.now(timezone.utc)
+    # Current CPItem has no quality columns. Optional legacy NOT NULL columns
+    # must not receive unavailable measurements or invented zero values.
+    values = {
+        "ai_score": quality_result["ai_score"],
+        "human_score": quality_result["human_score"],
+        "plagiarism_score": quality_result["internal_similarity"],
+        "quality_verdict": quality_result["verdict"],
+        "quality_checked_at": checked_at,
+    }
+    for name, value in values.items():
+        column = item.__table__.columns.get(name)
+        if column is not None and (value is not None or column.nullable):
+            setattr(item, name, value)
 
     _log_activity(
         db, item_id, "quality_checked",
@@ -1207,6 +1215,10 @@ async def run_quality_check(
     db.commit()
 
     return {
+        "article_id": article.id,
+        "content_hash": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        "checked_at": checked_at.isoformat(),
+        "internal_similarity": quality_result["internal_similarity"],
         "ai_score":          quality_result["ai_score"],
         "human_score":       quality_result["human_score"],
         "plagiarism_score":  quality_result["internal_similarity"],

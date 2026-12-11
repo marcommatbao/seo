@@ -400,12 +400,19 @@ def _schedule_confirmed(db, article, scheduled_at):
 
 @router.get("/scheduling-capability")
 def scheduling_capability(workspace_id: int = Depends(require_workspace_access)):
-    from app.celery_app import celery_app
     from app.services.scheduling import capability
     db = SessionLocal()
     try:
         _require_active_workspace(db, workspace_id)
-        publication_check(db, workspace_id)()
+        try:
+            publication_check(db, workspace_id)()
+        except PublicationHeld:
+            # Keep historical HTTP 409 while reporting a safe capability reason.
+            raise HTTPException(409, detail={
+                "ready": False, "code": "WORKSPACE_PUBLICATION_HELD",
+                "message": "Workspace chưa được cho phép xuất bản",
+            }) from None
+        from app.celery_app import celery_app
         return capability(celery_app)
     finally:
         db.close()

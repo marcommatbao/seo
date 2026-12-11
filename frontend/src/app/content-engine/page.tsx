@@ -117,6 +117,7 @@ function ContentEngineContent() {
  const [newsMachuyenmuc, setNewsMachuyenmuc] = useState<number | "">("");
  const [newsHienthi, setNewsHienthi] = useState(true);
  const [scheduleReady, setScheduleReady] = useState(false);
+ const [scheduleReason, setScheduleReason] = useState("CAPABILITY_UNKNOWN");
  const [scheduleUnknown, setScheduleUnknown] = useState(false);
  const vietnamMin = () => new Intl.DateTimeFormat("sv-SE", {
    timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
@@ -156,11 +157,25 @@ function ContentEngineContent() {
  const API = process.env.NEXT_PUBLIC_API_URL ?? "";
  useEffect(() => {
    setScheduleReady(false);
+   setScheduleReason("CAPABILITY_UNKNOWN");
    if (!showNewsModal || !wsId) return;
    let cancelled = false;
    fetch(`${API}/api/v1/articles/scheduling-capability?workspace_id=${wsId}`)
-     .then(async r => r.ok ? r.json() : null)
-     .then(data => { if (!cancelled) setScheduleReady(data?.ready === true); })
+     .then(async r => {
+       const data = await r.json().catch(() => null);
+       if (r.ok) return data;
+       if (r.status === 409) {
+         const detail = data?.detail;
+         return detail === "workspace_publication_held"
+           ? { ready: false, code: "WORKSPACE_PUBLICATION_HELD" }
+           : { ready: false, code: detail?.code };
+       }
+       return null;
+     })
+     .then(data => { if (!cancelled) {
+       setScheduleReady(data?.ready === true);
+       setScheduleReason(data?.code || "CAPABILITY_UNKNOWN");
+     } })
      .catch(() => { if (!cancelled) setScheduleReady(false); });
    return () => { cancelled = true; };
  }, [showNewsModal, wsId]);
@@ -707,7 +722,11 @@ function ContentEngineContent() {
          </div>
        )}
 
-       {!scheduleReady && <p role="status" style={{ color: "#d9c98a", fontSize: "12px" }}>Chưa thể đặt lịch: dịch vụ đăng bài chưa sẵn sàng hoặc workspace chưa được phép xuất bản.</p>}
+       {!scheduleReady && <p role="status" style={{ color: "#d9c98a", fontSize: "12px" }}>{scheduleReason === "WORKSPACE_PUBLICATION_HELD"
+         ? "Workspace chưa được cho phép xuất bản. Liên hệ quản trị viên để kiểm tra quyền xuất bản trước khi đặt lịch."
+         : scheduleReason === "PUBLISH_WORKER_UNAVAILABLE"
+         ? "Dịch vụ đăng bài theo lịch chưa sẵn sàng. Liên hệ quản trị viên để kiểm tra worker."
+         : "Chưa xác định được khả năng đặt lịch. Hãy thử lại sau."}</p>}
        {scheduleUnknown && <p role="alert">Lịch chưa thể gửi lại. Tải lại bài để kiểm tra trạng thái đã lưu.</p>}
        {/* Đặt lịch toggle */}
        <div style={{ display: "flex", gap: "6px", marginBottom: "14px", marginTop: "4px" }}>
