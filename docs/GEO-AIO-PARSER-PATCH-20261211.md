@@ -142,3 +142,34 @@ Raw output: `/tmp/geo-aio-parser-patch-tenant-tests.log`.
 7. `docs/GEO-AIO-PARSER-PATCH-20261211.md` (this report)
 
 Total added regression cases: **42** (23 original + 19 ordinal correction cases). Existing tests were not weakened.
+
+## Publication and live verification — 2026-12-11
+
+Code commit `6d4188b` pushed to existing GitHub main; backend-only deployment
+`cmxinzmrd00xp0i5f0dc82nwx`, job `cmxinzmrq00y10i5f5kztp5ps` succeeded.
+Backend `/health` returned 200. No migration, configuration, role, historical row
+backfill or frontend source change was performed.
+
+One user-authorized quick scan, workspace 1 / matbao.in, one explicit prompt,
+returned **200** with **one unique prompt / two engine rows**. AIO response and
+subsequent authenticated overview both report **`google_aio_serpapi`** and
+**`serpapi_serp_cache/v1`**, verifying actual provider provenance and persisted
+readback rather than a fixed DataForSEO label. The AIO observation was `observed`
+but had zero source references, citation/position/completeness remained **null**.
+Coverage matched on scan and readback: **valid 1 / missing 1 / errors 0**,
+`measurement_complete=false`. No monetary cost was returned, so paid amount is
+unknown. Temporary safe-field-only result: `/tmp/geo-parser-live-6d4188b.json`.
+
+This verifies live SerpAPI provenance/readback and truthful missing evidence. It
+DOES NOT validate a real DataForSEO response with references, explain historical
+missing references, or establish complete engine coverage. DataForSEO extraction,
+unsafe URL filtering and ordinal persistence have offline fixture evidence only.
+Fresh Gemini rows have no AIO-specific measurement status in scan response;
+overview uses `legacy_unknown` for that absent status. That marker is not proof
+that this newly measured Gemini result is historical; future generic-engine
+status work must not infer age from the AIO-only helper fallback.
+
+The source review found GEO CDP/evaluation guards behind helper calls unrecognized
+by T2, without a new bypass demonstrated. Flags for unrelated modules remain
+unresolved; restricted non-admin live verification, BA decisions and full product
+acceptance are not claimed complete. Browsers closed after verification.
