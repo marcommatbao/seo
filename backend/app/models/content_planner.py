@@ -20,6 +20,8 @@ from sqlalchemy.orm import relationship
 
 from app.models.database import Base
 from app.models.workspace import Workspace
+from app.models.auth import User  # noqa: F401 — FK registration before create_all
+from app.geo_evaluations.models import GEOEvaluation  # noqa: F401 — baseline report FK
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -468,3 +470,22 @@ from sqlalchemy import event
 @event.listens_for(CPDraftReview, 'before_delete')
 def _immutable_draft_review(*args):
     raise ValueError('Draft review audit records are immutable')
+
+
+class CPMeasurementBaseline(Base):
+    """First M4 slice: one immutable baseline per item, never a comparison."""
+    __tablename__ = 'cp_measurement_baselines'
+    item_id = Column(Integer, ForeignKey('cp_items.id'), primary_key=True)
+    workspace_id = Column(Integer, ForeignKey('workspaces.id'), nullable=False)
+    article_id = Column(String(36), ForeignKey('articles.id'), nullable=False)
+    report_id = Column(String(36), ForeignKey('geo_evaluations.id'), nullable=False)
+    actor_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    payload = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+@event.listens_for(CPMeasurementBaseline, 'before_update')
+@event.listens_for(CPMeasurementBaseline, 'before_delete')
+def _immutable_measurement_baseline(*args):
+    raise ValueError('Measurement baseline is immutable')

@@ -1387,3 +1387,27 @@ def post_draft_review(item_id: int, body: DraftReviewWrite, workspace_id: int = 
                         payload=body.model_dump(mode='json', exclude={'expected_hash', 'decision'})))
     db.commit()
     return review_state(db, item, digest)
+
+
+# M4a: internal persisted baseline only; no publication or provider calls.
+from app.services.measurement_baseline import BaselineWrite
+
+
+def _measurement_item(db, user, workspace_id, item_id):
+    if workspace_id != 2:
+        raise HTTPException(403, 'Measurement baseline is limited to workspace 2')
+    return _evidence_item(db, user, workspace_id, item_id)
+
+
+@router.get('/items/{item_id}/measurement-baseline')
+def get_measurement_baseline(item_id: int, workspace_id: int = Query(..., gt=0),
+                             db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    from app.services.measurement_baseline import state
+    return state(db, _measurement_item(db, user, workspace_id, item_id), user)
+
+
+@router.post('/items/{item_id}/measurement-baseline')
+def post_measurement_baseline(item_id: int, body: BaselineWrite, workspace_id: int = Query(..., gt=0),
+                              db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    from app.services.measurement_baseline import create
+    return create(db, _measurement_item(db, user, workspace_id, item_id), user, body)
