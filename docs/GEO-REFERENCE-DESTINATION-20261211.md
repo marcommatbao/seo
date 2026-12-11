@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-The user supplied ACTUAL main-agent live structural evidence from deployed HEAD
+The main agent captured ACTUAL live structural evidence from deployed HEAD
 `b44bb17`: 27 raw references had exact host `google.com`, path `/goto`, a query,
 and the key `url`. Prior sanitization collapsed these to one
 `https://google.com/goto`. This evidence supports extracting a candidate from
@@ -94,3 +94,27 @@ to `/url`, different hosts/paths/query keys, recursive decoding or fetched-final
 publisher claims requires new structural evidence and explicit provider-contract
 and product-wording review. No current wording should claim that candidates
 were fetched, network verified or establish complete reference coverage.
+
+## Main deployment and live outcome
+
+Code `40e6a93` was pushed to existing GitHub main. First deployment
+`cmxisvqt903co0i5fp9urvp5v` failed during source transfer after 240 seconds; no
+build/code failure was established. Immediate retry was blocked by platform
+cooldown, without bypass. Subsequent deployment `cmxit3k4i03gb0i5fl2u4mc2a`,
+job `cmxit3k4v03gn0i5fmkd2lnhk`, succeeded. Backend health returned **200**.
+
+Main then made exactly one authorized diagnostic query in workspace 1, using
+existing scoped credentials. Response **200**, status `observed`, AIO present.
+**14 raw structural references** all reported `unresolved_intermediary`; sanitized
+references remained one `https://google.com/goto`, ordinal 1. No destination
+candidate passed the supported strict contract, `references_complete=null`.
+Safe result evidence: `/tmp/geo-destination-live-40e6a93.json`.
+
+Thus actual deployment/provider dispatch and fail-closed unknown behavior are
+verified, but **live final-source comparison is not complete**. The response does
+not expose which private raw-value constraint failed; do not infer whether values
+were opaque, nested or malformed. No raw URL values were printed, no redirect
+fetch or repeated paid query was attempted, and validation was not relaxed to
+manufacture success. Further resolution requires a provider-supported destination
+contract or sanitized structural failure reason reviewed without secret leakage.
+BA/Factory RBAC and Gate 2 gaps remain as recorded in the decision documents.
