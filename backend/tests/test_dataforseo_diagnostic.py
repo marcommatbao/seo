@@ -88,7 +88,7 @@ def test_one_scoped_call(setup):
     auth(app,user)
     r = post(client)
     assert r.status_code == 200, r.text
-    service.assert_awaited_once_with(['query'],location_code=2704,language_code='vi',depth=10)
+    service.assert_awaited_once_with(['query'],location_code=2704,language_code='vi',depth=10,reference_diagnostics=True)
     assert seen == [(7,'DATAFORSEO_LOGIN',None),(7,'DATAFORSEO_PASSWORD',None)]
     d = r.json()
     assert d['references'] == [{'url':'https://example.test/path','source_ordinal':3}]
@@ -146,3 +146,17 @@ def test_env_only_account_is_rejected(setup, monkeypatch):
     monkeypatch.setattr(credentials, '_load', load)
     assert post(client).status_code == 409
     service.assert_not_called()
+
+
+def test_structure_filter_no_values(setup):
+    client, app, user, service, _ = setup
+    auth(app, user)
+    good = dict(source_ordinal=2, classification='google_intermediary',
+                hostname='google.com', query_present=True, query_keys=['q', 'url'])
+    bad = [dict(good, source_ordinal=True), dict(good, hostname='google.com/?secret=x'),
+           dict(good, classification='secret'), dict(good, query_keys=['secret']),
+           dict(good, query_present=1), dict(good, hostname='127.0.0.1')]
+    service.return_value['query']['reference_diagnostics'] = [dict(good, raw='SECRET'), *bad]
+    response = post(client)
+    assert response.json()['reference_diagnostics'] == [good]
+    assert 'SECRET' not in response.text

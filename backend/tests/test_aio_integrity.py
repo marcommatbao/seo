@@ -163,3 +163,48 @@ def test_aggregate_citation_ratio_excludes_legacy_positive_from_numerator():
     assert mixed['geo_score'] == baseline['geo_score'] == 0
     assert mixed['total_citations'] == mixed['total_mentions'] == 0
     assert mixed['measurement_coverage']['citation_valid_count'] == 1
+
+
+@pytest.mark.parametrize('value', [
+    None, '', 'x' * 2049, 'https://google.com/url?bad',
+    'https://google.com/url?q=%ZZ', 'https://google.com/url?%71=SECRET',
+    'https://google.com/url?q=https%3A%2F%2Fsecret.test',
+    'https://google.com/url?' + '&'.join('q=SECRET' for _ in range(17)),
+    'https://google.com/url?q=SECRET+VALUE', 'https://google.com/url?=SECRET',
+    'https://xn--invalid-.test/url',
+    'https://google.com/url?q=x&&url=y', 'https://google.com/url?q=x;url=y',
+    'https://user:SECRET@google.com/url?q=x', 'https://127.0.0.1/url',
+    'https://[::1]/url', 'https://bad_host.test/url',
+])
+def test_structure_invalid_closed(value):
+    from app.services.aio_integrity import reference_url_structure
+    assert reference_url_structure(value) == dict(
+        classification='invalid', hostname=None, query_present=False, query_keys=[])
+
+
+@pytest.mark.parametrize('url,kind,hostname', [
+    ('https://GOOGLE.com/url?q=SECRET&url=SECRET&private=SECRET#SECRET', 'google_intermediary', 'google.com'),
+    ('https://www.google.com/goto?q=SECRET', 'google_intermediary', 'www.google.com'),
+    ('https://google.com/url/','other_google','google.com'),
+    ('https://google.com/search','other_google','google.com'),
+    ('https://google.com.evil.test/url','direct_candidate','google.com.evil.test'),
+    ('https://evilgoogle.com/url','direct_candidate','evilgoogle.com'),
+    ('https://news.google.com/url','direct_candidate','news.google.com'),
+    ('https://bücher.test/path','direct_candidate','xn--bcher-kva.test'),
+])
+def test_structure_fixed_schema_no_values(url, kind, hostname):
+    import json
+    from app.services.aio_integrity import reference_url_structure
+    result = reference_url_structure(url)
+    assert result['classification'] == kind and result['hostname'] == hostname
+    assert set(result) == {'classification', 'hostname', 'query_present', 'query_keys'}
+    assert 'SECRET' not in json.dumps(result)
+    assert set(result['query_keys']) <= {'q', 'url'}
+
+
+def test_structure_exact_bounds():
+    from app.services.aio_integrity import reference_url_structure as structure
+    assert structure('https://example.test/?' + '&'.join('q=x' for _ in range(16)))['classification'] == 'direct_candidate'
+    prefix = 'https://example.test/'
+    assert structure(prefix + 'x' * (2048-len(prefix)))['classification'] == 'direct_candidate'
+    assert structure(prefix + 'x' * (2049-len(prefix)))['classification'] == 'invalid'

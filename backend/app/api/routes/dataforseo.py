@@ -18,7 +18,7 @@ from app.core.credentials import resolve_field
 from app.core.geo_scan_context import geo_scan_scope
 from app.core.rate_limiter import limiter
 from app.models.database import get_db
-from app.services.aio_integrity import safe_url
+from app.services.aio_integrity import safe_url, reference_url_structure
 from app.middleware.auth_middleware import (
     assert_workspace_access, require_admin, require_mfa_if_admin,
 )
@@ -79,6 +79,7 @@ async def aio_diagnostic(
             result = await asyncio.wait_for(
                 dataforseo_service.check_serp_ai_overview(
                     [payload.keyword], location_code=2704, language_code="vi", depth=10,
+                    reference_diagnostics=True,
                 ), timeout=25.0,
             )
         except asyncio.TimeoutError:
@@ -98,6 +99,28 @@ async def aio_diagnostic(
                 ordinal = ref.get("_source_ordinal")
                 references.append({"url": url, "source_ordinal":
                     ordinal if type(ordinal) is int and ordinal > 0 else None})
+    diagnostics = []
+    raw_diagnostics = observation.get("reference_diagnostics") if observed else None
+    for entry in (raw_diagnostics if isinstance(raw_diagnostics, list) else [])[:100]:
+        if not isinstance(entry, dict):
+            continue
+        ordinal, kind = entry.get("source_ordinal"), entry.get("classification")
+        hostname, present, keys = entry.get("hostname"), entry.get("query_present"), entry.get("query_keys")
+        if (type(ordinal) is not int or not 1 <= ordinal <= 100 or
+                type(kind) is not str or kind not in
+                ("invalid", "google_intermediary", "other_google", "direct_candidate") or
+                type(present) is not bool or type(keys) is not list or len(keys) > 2 or
+                any(type(k) is not str or k not in ("q", "url") for k in keys) or
+                len(set(keys)) != len(keys)):
+            continue
+        if kind == "invalid":
+            if hostname is not None or present or keys:
+                continue
+        elif (type(hostname) is not str or len(hostname) > 253 or
+              reference_url_structure("https://" + hostname)["hostname"] != hostname):
+            continue
+        diagnostics.append(dict(source_ordinal=ordinal, classification=kind,
+                                hostname=hostname, query_present=present, query_keys=list(keys)))
     return {
         "provider": "dataforseo",
         "observation_provenance": "dataforseo_serp_live/advanced",
@@ -105,6 +128,7 @@ async def aio_diagnostic(
         "has_ai_overview": observation["has_ai_overview"] if observed else None,
         "references": references,
         "reference_count": len(references),
+        "reference_diagnostics": diagnostics,
         "references_complete": None,
         "limits": {"max_tasks": 1, "depth": 10, "language_code": "vi",
                    "location_code": 2704, "device": "desktop", "timeout_seconds": 25,

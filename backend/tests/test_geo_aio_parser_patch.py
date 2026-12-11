@@ -8,7 +8,7 @@ from app.services.ai_visibility_service import AIVisibilityService
 from app.services.aio_integrity import observe
 
 
-def dfs_cache(item):
+def dfs_cache(item, **options):
     class FixtureProvider(DataForSEOService):
         @property
         def _configured(self):
@@ -19,7 +19,7 @@ def dfs_cache(item):
         return {'tasks': [{'data': {'keyword': 'query'}, 'status_code': 20000,
                            'result': [{'items': [item]}]}]}
     provider._post = post
-    return asyncio.run(provider.check_serp_ai_overview(['query']))
+    return asyncio.run(provider.check_serp_ai_overview(['query'], **options))
 
 
 @pytest.mark.parametrize('nested', [False, True])
@@ -152,3 +152,23 @@ def test_adapter_ordinal_beyond_observation_bound_has_no_position():
     row = observe('query', 'Brand', 'brand.test', [], cache)
     assert row['is_cited'] is True
     assert row['citation_position'] is None
+
+
+def test_raw_structure_diagnostics_are_opt_in_bounded_and_before_dedup():
+    import json
+    item = {'type': 'ai_overview', 'references': [
+        {'url': 'https://google.com/url?q=SECRET_ONE#SECRET_FRAGMENT'},
+        {'url': 'https://google.com/url?url=SECRET_TWO'},
+        {'url': 'https://google.com/url?q=%53ECRET_THREE'},
+    ] + [{'url': 'https://example.test/page?q=SECRET_FOUR'}] * 102}
+    ordinary = dfs_cache(item)['query']
+    assert 'reference_diagnostics' not in ordinary
+    diagnostic = dfs_cache(item, reference_diagnostics=True)['query']
+    structures = diagnostic.pop('reference_diagnostics')
+    assert diagnostic == ordinary
+    assert len(structures) == 100
+    assert [d['source_ordinal'] for d in structures] == list(range(1, 101))
+    assert structures[0]['classification'] == structures[1]['classification'] == 'google_intermediary'
+    assert structures[2]['classification'] == 'invalid'
+    assert len(ordinary['references']) == 2
+    assert 'SECRET' not in json.dumps(structures)

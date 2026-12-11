@@ -1,7 +1,7 @@
 """Offline cache observation adapter; no provider calls or inferred evidence."""
 import re
 from datetime import datetime, timezone
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 FIELDS = ("has_ai_overview", "measurement_status", "error_reason", "observation_provenance",
           "observed_at", "references_complete", "source_references", "real_call_verified")
@@ -21,6 +21,38 @@ def safe_url(value):
         return urlunsplit((u.scheme, host, u.path, "", ""))
     except (ValueError, UnicodeError):
         return None
+
+
+def reference_url_structure(value):
+    """Bounded structural observation; never resolve or return query values."""
+    invalid = dict(classification="invalid", hostname=None, query_present=False, query_keys=[])
+    if not isinstance(value, str) or len(value) > 2048 or not safe_url(value):
+        return invalid
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname.encode("idna").decode("ascii").lower()
+        if hostname.encode("ascii").decode("idna").encode("idna").decode("ascii") != hostname:
+            return invalid
+        labels = hostname.split(".")
+        if (len(hostname) > 253 or len(labels) < 2 or
+                not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}", labels[-1]) or
+                any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                    for label in labels)):
+            return invalid
+        # Encoded query syntax is deliberately unsupported; no destination decoding.
+        if any(c in parsed.query for c in ("%", ";", "+")):
+            return invalid
+        fields = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True,
+                           max_num_fields=16, errors="strict")
+        if any(not key for key, _ in fields):
+            return invalid
+        kind = "direct_candidate"
+        if hostname in ("google.com", "www.google.com"):
+            kind = "google_intermediary" if parsed.path in ("/goto", "/url") else "other_google"
+        return dict(classification=kind, hostname=hostname, query_present=bool(parsed.query),
+                    query_keys=sorted({k for k, _ in fields if k in ("q", "url")}))
+    except (ValueError, UnicodeError):
+        return invalid
 
 
 def host(value):

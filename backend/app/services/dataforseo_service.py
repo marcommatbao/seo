@@ -16,7 +16,7 @@ import logging
 from typing import Optional
 from urllib.parse import urlsplit
 
-from app.services.aio_integrity import safe_url
+from app.services.aio_integrity import safe_url, reference_url_structure
 
 import httpx
 
@@ -663,6 +663,8 @@ class DataForSEOService:
         location_code: int = 2704,  # Vietnam
         language_code: str = "vi",
         depth: int = 50,
+        *,
+        reference_diagnostics: bool = False,
     ) -> dict[str, dict]:
         """
         Check actual presence of AI Overview on SERP for multiple keywords.
@@ -718,6 +720,7 @@ class DataForSEOService:
                     references = []
                     seen_reference_urls = set()
                     source_ordinal = 0
+                    structure_diagnostics = []
 
                     def add_references(raw):
                         nonlocal source_ordinal
@@ -725,6 +728,11 @@ class DataForSEOService:
                             return
                         for ref in raw:
                             source_ordinal += 1
+                            if reference_diagnostics and source_ordinal <= 100:
+                                structure_diagnostics.append({
+                                    "source_ordinal": source_ordinal,
+                                    **reference_url_structure(ref.get("url") if isinstance(ref, dict) else None),
+                                })
                             url = safe_url(ref.get("url")) if isinstance(ref, dict) else None
                             if url and url not in seen_reference_urls:
                                 seen_reference_urls.add(url)
@@ -780,6 +788,9 @@ class DataForSEOService:
                         "serp_features": list(serp_features),
                         "aio_text": aio_text_from_dfs if has_ai_overview else "",
                     }
+
+                    if reference_diagnostics:
+                        results[kw]["reference_diagnostics"] = structure_diagnostics
 
             except Exception as e:
                 logger.error("check_serp_ai_overview request failed")
