@@ -112,6 +112,91 @@ class GA4Service:
             raise ValueError(f"Workspace {workspace_id} không tồn tại")
         return ws
 
+    def get_measurement_diagnostics(self, workspace_id, start_date, end_date, limit=30):
+        """Bounded Data API reads; observed counts do not verify configuration."""
+        import math
+        import re
+        if workspace_id <= 0 or not 1 <= limit <= 50 or not 0 <= (end_date-start_date).days < 90:
+            raise ValueError("Invalid diagnostics bounds")
+        result = {
+            "success": False, "workspace_id": workspace_id,
+            "period": {"start": start_date.isoformat(), "end": end_date.isoformat()},
+            "limit": limit, "measurement_status": "configuration_unverified",
+            "configuration": {"status": "configuration_unverified", "configured_key_events": None,
+                              "counting_method": None, "source": None},
+            "streams": {"status": "configuration_unverified", "items": None},
+            "business_meaning": "owner_verification_required",
+            "customer_conversion_rate": None, "orders": None, "revenue": None, "events": None,
+        }
+        db = SessionLocal()
+        try:
+            ws = self._get_workspace(db, workspace_id)
+            client, property_id = get_ga4_client(ws)
+            if not property_id or not str(property_id).isdigit():
+                result["status"] = "property_not_configured"
+                return result
+            result["property_id"] = str(property_id)
+            metadata = client.get_metadata(request={"name": f"properties/{property_id}/metadata"},
+                                           timeout=15, retry=None)
+            supported = {m.api_name for m in metadata.metrics}
+            dimensions = {d.api_name for d in metadata.dimensions}
+            metrics = [n for n in ("eventCount", "keyEvents") if n in supported]
+            result["metric_support"] = {n: n in supported for n in ("eventCount", "keyEvents")}
+            if "eventCount" not in metrics or "eventName" not in dimensions:
+                result["status"] = "unsupported_schema"
+                return result
+            from google.analytics.data_v1beta.types import RunReportRequest, DateRange, Dimension, Metric, OrderBy
+            response = client.run_report(RunReportRequest(
+                property=f"properties/{property_id}", dimensions=[Dimension(name="eventName")],
+                metrics=[Metric(name=n) for n in metrics],
+                date_ranges=[DateRange(start_date=start_date.isoformat(), end_date=end_date.isoformat())],
+                order_bys=[OrderBy(metric=OrderBy.MetricOrderBy(metric_name=n), desc=True)
+                           for n in reversed(metrics)], limit=limit, keep_empty_rows=False,
+            ), timeout=20, retry=None)
+            headers = [h.name for h in response.metric_headers]
+            if not set(metrics).issubset(headers):
+                result["status"] = "invalid_response"
+                return result
+            def count(value):
+                try:
+                    n = float(value)
+                    return n if math.isfinite(n) and n >= 0 else None
+                except (TypeError, ValueError):
+                    return None
+            events = []
+            excluded = 0
+            for row in response.rows[:limit]:
+                if len(row.dimension_values) != 1 or len(row.metric_values) != len(headers):
+                    result["status"] = "invalid_response"
+                    return result
+                name = row.dimension_values[0].value
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", name):
+                    excluded += 1
+                    continue
+                values = dict(zip(headers, (count(v.value) for v in row.metric_values)))
+                events.append({"event_name": name, "event_count": values.get("eventCount"),
+                               "key_event_count": values.get("keyEvents"), "status": "observed",
+                               "configured_as_key_event": None, "counting_method": None})
+            result.update(success=True, status="observed", events=events,
+                          row_count=response.row_count, truncated=response.row_count > limit,
+                          excluded_unsafe_names=excluded,
+                          property_timezone=response.metadata.time_zone or None,
+                          data_quality={"subject_to_thresholding": response.metadata.subject_to_thresholding,
+                                        "data_loss_from_other_row": response.metadata.data_loss_from_other_row})
+            return result
+        except Exception as exc:
+            from google.api_core.exceptions import PermissionDenied, Unauthenticated
+            result["status"] = "permission_denied" if isinstance(exc, PermissionDenied) else (
+                "authentication_required" if isinstance(exc, Unauthenticated) else "upstream_error")
+            # Structured Google reason only; do not infer missing scope from all 403s.
+            reasons = {e.get("reason") for e in (getattr(exc, "errors", None) or []) if isinstance(e, dict)}
+            if "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons or "insufficientPermissions" in reasons:
+                result["status"] = "needs_scope"
+                result["required_scope"] = "https://www.googleapis.com/auth/analytics.readonly"
+            return result  # Never expose upstream exception text or replace failure with zero counts.
+        finally:
+            db.close()
+
     async def test_connection(self, workspace_id: int) -> dict:
         """Test GA4 connection for a workspace."""
         db = SessionLocal()
@@ -383,6 +468,12 @@ class GA4Service:
                 "new_users": new_users,
                 "conversions": conversions,
                 "conversion_rate": conversion_rate,
+                "conversion_rate_definition": "key_event_count_div_sessions_times_100_not_session_rate",
+                "event_per_session_ratio": conversions / sessions if sessions > 0 else None,
+                "session_key_event_rate": None,
+                "measurement_status": "configuration_unverified",
+                "customer_conversion_rate": None,
+                "revenue_definition": "GA4_totalRevenue_not_verified_order_revenue",
                 "revenue": revenue,
                 "period": {"start": start_date, "end": end_date},
             }

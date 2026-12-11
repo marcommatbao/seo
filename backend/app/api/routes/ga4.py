@@ -8,13 +8,15 @@ overview metrics, top pages, and traffic channels.
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Optional, Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, BeforeValidator
 
 from app.models.auth import User
-from app.middleware.auth_middleware import require_workspace_access, assert_workspace_access, get_current_active_user
+from app.middleware.auth_middleware import require_workspace_access, assert_workspace_access, get_current_active_user, require_admin
 
 logger = logging.getLogger(__name__)
 
@@ -134,3 +136,26 @@ async def ga4_traffic_channels(
     except Exception as e:
         logger.error("GA4 traffic channels error: %s", e, exc_info=True)
         raise HTTPException(500, f"Lỗi: {str(e)}")
+
+
+def _iso_date(value):
+    import re
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Use ISO YYYY-MM-DD dates")
+    return value
+
+
+@router.get("/measurement-diagnostics/{workspace_id}")
+def ga4_measurement_diagnostics(
+    workspace_id: int,
+    start_date: Annotated[date, BeforeValidator(_iso_date)],
+    end_date: Annotated[date, BeforeValidator(_iso_date)],
+    limit: int = Query(30, ge=1, le=50),
+    current_user: User = Depends(require_admin),
+):
+    """Admin-only aggregate diagnostics; guard applies on every router mount."""
+    assert_workspace_access(workspace_id, current_user)
+    if workspace_id <= 0 or not 0 <= (end_date - start_date).days < 90:
+        raise HTTPException(422, "Positive workspace and 1–90 days inclusive required")
+    from app.services.ga4_service import ga4_service
+    return ga4_service.get_measurement_diagnostics(workspace_id, start_date, end_date, limit)
